@@ -2,7 +2,7 @@
 <html lang="uk"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#2e5a22"><meta name="mobile-web-app-capable" content="yes"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><title>Звитяга: тридцять шість земель</title>
-<meta name="claude:search" content="Браузерна фентезійна тактична RPG: герой мандрує світом із 36 величезних клітинкових регіонів 60×44 з мінікартою (луки, ліси, гномські пагорби, орчі степи, пустелі, сніги, болота, мертві землі, вулкани), переходить порталами, відкриває карту світу, збирає скрині, знаки лідерства та понад 400 артефактів різної рідкості для інвентаря з 14 слотами. Прокачує ранги загонів (10 рангів, від новобранців до легенд), розвиває дерево навичок героя (Сила, Дух, Магія), наймає десятки видів військ 10 рас із бойовим духом зі здібностями (політ, вампіризм, регенерація, магія, отрута, оглушення, таран, розмах, вогняний подих, аури та інші) у замках, переглядає їхні картки в довіднику і б'ється з гоблінами, нежиттю, велетнями й чорним драконом у покрокових боях на гексах. Прототип у дусі King's Bounty чи Heroes.">
+<meta name="claude:search" content="Браузерна фентезійна тактична RPG: герой мандрує світом із 36 величезних клітинкових регіонів 120×88 з мінікартою (луки, ліси, гномські пагорби, орчі степи, пустелі, сніги, болота, мертві землі, вулкани), переходить порталами, відкриває карту світу, збирає скрині, знаки лідерства та понад 400 артефактів різної рідкості для інвентаря з 14 слотами. Прокачує ранги загонів (10 рангів, від новобранців до легенд), розвиває дерево навичок героя (Сила, Дух, Магія), наймає десятки видів військ 10 рас із бойовим духом зі здібностями (політ, вампіризм, регенерація, магія, отрута, оглушення, таран, розмах, вогняний подих, аури та інші) у замках, переглядає їхні картки в довіднику і б'ється з гоблінами, нежиттю, велетнями й чорним драконом у покрокових боях на гексах. Прототип у дусі King's Bounty чи Heroes.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Alegreya+Sans:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -141,7 +141,7 @@ button.main{background:var(--me);border-color:var(--me);color:#fff;font-weight:7
 </aside>
 </div>
 </div>
-<div class="dlg" id="worldDlg" hidden><div><div class="dh"><h2>Карта світу</h2><button data-close>Закрити</button></div><p class="small">36 земель, 9 країв. Що далі від Зелених долин, то сильніші вороги. Невідвідані землі приховані туманом.</p><p class="small legend"><span style="background:#e8b23a"></span>герой <span style="background:#c2283a"></span>вороги <span style="background:#f2c94c;border-radius:2px"></span>скрині <span style="background:#9b6cff;border-radius:2px"></span>скрині лідерства <span style="background:#b06cff"></span>прапорці <span style="background:#e8b23a;box-shadow:0 0 0 2px #fff inset"></span>артефакти <span style="background:#7a4ff0"></span>портали <span style="background:#2f5fd0;border-radius:2px"></span>замок</p><div class="world" id="world"></div></div></div>
+<div class="dlg" id="worldDlg" hidden><div><div class="dh"><h2>Карта світу</h2><button data-close>Закрити</button></div><p class="small">36 земель, 9 країв. Що далі від Зелених долин, то сильніші вороги. Невідвідані землі приховані туманом.</p><p class="small legend"><span style="background:#e8b23a"></span>герой <span style="background:#c2283a"></span>вороги <span style="background:#f2c94c;border-radius:2px"></span>скрині <span style="background:#9b6cff;border-radius:2px"></span>скрині лідерства <span style="background:#b06cff"></span>прапорці <span style="background:#e8b23a;box-shadow:0 0 0 2px #fff inset"></span>артефакти <span style="background:#3a6ad8"></span>таємничі сфери <span style="background:#7a4ff0"></span>портали <span style="background:#2f5fd0;border-radius:2px"></span>замок</p><div class="world" id="world"></div></div></div>
 <div class="dlg" id="invDlg" hidden><div><div class="dh"><h2>Інвентар героя</h2><button data-close>Закрити</button></div><p id="bonus" class="small"></p><div class="slots" id="slots"></div><h3>Покращення вдягнутого · до 5 рівня, рівень зберігається назавжди</h3><div id="upList" class="bag" style="margin-bottom:14px"></div><button id="bArts2" style="margin-bottom:10px">Довідник усіх артефактів</button><h3>Сумка · торкніться предмета, щоб вдягнути</h3><div id="bag" class="bag"></div><p id="invMsg" class="small"></p></div></div>
 <div class="dlg" id="unitDlg" hidden><div><div class="dh"><span></span><button data-close>Закрити</button></div><div id="unitBody"></div></div></div>
 <div class="dlg" id="bookDlg" hidden><div><div class="dh"><h2>Довідник військ</h2><button data-close>Закрити</button></div><div id="book"></div></div></div>
@@ -437,15 +437,15 @@ const BIO={
      D:{n:'Чорний дракон',ic:'dragon',boss:1,st:[['dragon',4],['demon',15],['troll',15]],gold:6000,exp:2500,lead:150,art:'dragonc'}}}
 };
 const GW=6,BT=[['meadow'],['meadow'],['forest'],['forest','hills'],['hills','steppe'],['steppe','desert'],['desert','snow'],['snow','swamp'],['swamp','dead'],['dead','volcano'],['volcano']];
-let VW=11;const MW=60,MH=44,TS=40,TY=28,VH=13,key=(m,c,r)=>m+'_'+c+'_'+r;
+let VW=11;const MW=120,MH=88,TS=40,TY=28,VH=13,key=(m,c,r)=>m+'_'+c+'_'+r;
 const NUSE={};
 const REG=[...Array(GW*GW)].map((_,i)=>{const r=Math.floor(i/GW),c=i%GW,t=r+c,L=BT[t],bn=L[(r>c?1:0)%L.length],b=BIO[bn],k=NUSE[bn]=(NUSE[bn]||0)+1;return{i,r,c,t,bn,b,p:b.p,castle:b.castle,shop:b.shop,n:b.names[(k-1)%b.names.length]+(k>b.names.length?' '+['II','III','IV'][Math.floor((k-1)/b.names.length)-1]:''),chest:150+100*t,sign:15+5*t}});
 const MINT={};REG.forEach(R=>MINT[R.bn]=Math.min(MINT[R.bn]??99,R.t));REG.forEach(R=>R.scale=1+.3*(R.t-MINT[R.bn]));
 function rng(seed){return()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function gen(R){const rnd=rng(R.i*7919+17),ri=(a,b)=>a+Math.floor(rnd()*(b-a+1));
  const ter=[...Array(MH)].map((_,r)=>[...Array(MW)].map((_,c)=>r===0||c===0||r===MH-1||c===MW-1?'T':'.'));
- for(let n=0;n<130;n++){const ch=R.b.obs[ri(0,R.b.obs.length-1)];let c=ri(2,MW-3),r=ri(2,MH-3);for(let s=ri(6,18);s--;){ter[r][c]=ch;const d=ri(0,3);c=Math.max(1,Math.min(MW-2,c+[1,-1,0,0][d]));r=Math.max(1,Math.min(MH-2,r+[0,0,1,-1][d]))}}
- const cas=[ri(15,MW-16),ri(10,MH-11)],portals={},inner=[],pts=[];
+ for(let n=0;n<520;n++){const ch=R.b.obs[ri(0,R.b.obs.length-1)];let c=ri(2,MW-3),r=ri(2,MH-3);for(let s=ri(6,18);s--;){ter[r][c]=ch;const d=ri(0,3);c=Math.max(1,Math.min(MW-2,c+[1,-1,0,0][d]));r=Math.max(1,Math.min(MH-2,r+[0,0,1,-1][d]))}}
+ const cas=[ri(30,MW-31),ri(20,MH-21)],portals={},inner=[],pts=[];
  const add=(c,r,ic,ir,to)=>{ter[r][c]='.';portals[key(R.i,c,r)]=to;inner.push([ic,ir]);pts.push([c,r])};
  const ey=(r,c)=>3+((r*7+c*3)%(MH-6)),sx=(r,c)=>4+((r*5+c*11)%(MW-8));
  if(R.c<GW-1){const y=ey(R.r,R.c);add(MW-1,y,MW-2,y,R.i+1)}
@@ -453,7 +453,7 @@ function gen(R){const rnd=rng(R.i*7919+17),ri=(a,b)=>a+Math.floor(rnd()*(b-a+1))
  if(R.r<GW-1){const x=sx(R.r,R.c);add(x,MH-1,x,MH-2,R.i+GW)}
  if(R.r>0){const x=sx(R.r-1,R.c);add(x,0,x,1,R.i-GW)}
  for(const[ic,ir]of inner){let c=cas[0],r=cas[1];while(c!==ic){ter[r][c]='=';c+=Math.sign(ic-c)}while(r!==ir){ter[r][c]='=';r+=Math.sign(ir-r)}ter[r][c]='='}
- for(let n=0;n<3;n++){const tc=ri(3,MW-4),tr=ri(3,MH-4);let c=cas[0],r=cas[1];while(r!==tr){ter[r][c]='=';r+=Math.sign(tr-r)}while(c!==tc){ter[r][c]='=';c+=Math.sign(tc-c)}ter[r][c]='='}
+ for(let n=0;n<8;n++){const tc=ri(3,MW-4),tr=ri(3,MH-4);let c=cas[0],r=cas[1];while(r!==tr){ter[r][c]='=';r+=Math.sign(tr-r)}while(c!==tc){ter[r][c]='=';c+=Math.sign(tc-c)}ter[r][c]='='}
  for(const[dc,dr]of[[0,0],[1,0],[-1,0],[0,1],[0,-1]]){const c=cas[0]+dc,r=cas[1]+dr;if(ter[r][c]!=='=')ter[r][c]='.'}
  const seen=new Set([cas[0]+','+cas[1]]),q=[cas];
  while(q.length){const[c,r]=q.shift();for(const[dc,dr]of[[1,0],[-1,0],[0,1],[0,-1]]){const nc=c+dc,nr=r+dr;if(nc<0||nr<0||nc>=MW||nr>=MH||seen.has(nc+','+nr)||!'.='.includes(ter[nr][nc]))continue;seen.add(nc+','+nr);q.push([nc,nr])}}
@@ -462,20 +462,22 @@ function gen(R){const rnd=rng(R.i*7919+17),ri=(a,b)=>a+Math.floor(rnd()*(b-a+1))
  const used=[],take=far=>{if(far)cand.sort((a,b)=>(Math.abs(b[0]-cas[0])+Math.abs(b[1]-cas[1]))-(Math.abs(a[0]-cas[0])+Math.abs(a[1]-cas[1])));const i=cand.findIndex(([c,r])=>used.every(([x,y])=>Math.abs(x-c)+Math.abs(y-r)>=2));if(i<0)return null;const p=cand.splice(i,1)[0];used.push(p);return key(R.i,p[0],p[1])};
  const foes=[],chests=[],signs=[],arts={};
  if(R.i===GW*GW-1){const k=take(true);if(k)foes.push({k,g:'D'})}
- for(let n=0;n<20;n++){const k=take();if(k)foes.push({k,g:'abc'[n%3]})}
- for(let n=0;n<12;n++){const k=take();if(k)chests.push(k)}
- for(let n=0;n<6;n++){const k=take();if(k)signs.push(k)}
+ for(let n=0;n<80;n++){const k=take();if(k)foes.push({k,g:'abc'[n%3]})}
+ for(let n=0;n<48;n++){const k=take();if(k)chests.push(k)}
+ for(let n=0;n<24;n++){const k=take();if(k)signs.push(k)}
  if(ART_AT[R.i]){const k=take();if(k)arts[k]=ART_AT[R.i]}
- const lchests=[];for(let n=0;n<4;n++){const k=take();if(k)lchests.push(k)}
- return{ter,cas,portals,foes,chests,signs,arts,lchests}}
+ const lchests=[];for(let n=0;n<16;n++){const k=take();if(k)lchests.push(k)}
+ const rarts=[];for(let n=0;n<10;n++){const k=take();if(k)rarts.push(k)}
+ return{ter,cas,portals,foes,chests,signs,arts,lchests,rarts}}
 const MAPS=REG.map(gen);
 const grp=(R,g)=>{const G=R.b.G[g];return{...G,st:G.st.map(([t,n])=>[t,Math.round(n*R.scale)]),gold:Math.round(G.gold*R.scale),exp:Math.round(G.exp*R.scale)}};
 
 /* ---------- state ---------- */
-const NEW=()=>({m:0,h:{c:MAPS[0].cas[0],r:MAPS[0].cas[1],lv:1,exp:0,lead:150,gold:400,mana:20,mm:20},army:{archer:22,sword:18,knight:5,priest:8,cav:0,vampire:0},took:[],beat:[],seen:[0],inv:{bag:[],eq:{}},found:[],sk:{},sp:2,sp3:1,ux:{}});
+const NEW=()=>({m:0,h:{c:MAPS[0].cas[0],r:MAPS[0].cas[1],lv:1,exp:0,lead:150,gold:400,mana:20,mm:20},army:{archer:22,sword:18,knight:5,priest:8,cav:0,vampire:0},took:[],beat:[],seen:[0],inv:{bag:[],eq:{}},found:[],sk:{},sp:2,sp3:1,ux:{},mapv:3});
 let S=null;try{S=JSON.parse(localStorage.getItem(SAVE))}catch(e){}
 if(!S||!S.h||!S.inv||S.m==null)S=NEW();
 S.inv.bag=S.inv.bag.filter(id=>ART[id]);for(const[sl,id]of Object.entries(S.inv.eq))if(id&&(!ART[id]||ART[id].slot!==sl)){if(ART[id])S.inv.bag.push(id);S.inv.eq[sl]=null}
+if(S.mapv!==3){S.mapv=3;S.took=[];S.beat=[];S.beatAt={};S.lt={};S.h.c=MAPS[S.m].cas[0];S.h.r=MAPS[S.m].cas[1];try{localStorage.setItem(SAVE,JSON.stringify(S))}catch(e){}}
 if(!S.sk){S.sk={};S.sp=S.h.lv}
 if(!S.sp3){S.sp=(S.sp||0)+2*S.h.lv-1;S.sp3=1}
 if(!S.ux)S.ux={};if(!S.alv)S.alv={};if(!S.lt)S.lt={};if(S.steps==null)S.steps=0;if(!S.beatAt){S.beatAt={};S.beat.forEach(k=>S.beatAt[k]=0)}if(!S.rv2){S.rv2=1;S.trans=0;for(const k in S.beatAt)S.beatAt[k]=0;for(const k in S.lt)S.lt[k]=0}
@@ -522,15 +524,16 @@ function drawMap(){const M=cur(),P=reg().p;let base=`<rect width="${MW*TS}" heig
  const chests=M.chests.map(kk=>`<g id="o${kk}" transform="${at(kk,20,23)}"><ellipse rx="12" ry="3" cy="9" fill="#0003"/><rect x="-11" y="-5" width="22" height="13" rx="2" fill="#8a5a2b"/><path d="M-11-5q11-9 22 0Z" fill="#a8703a"/><rect x="-2" y="-2" width="4" height="6" fill="#f2c94c"/></g>`).join('');
  const lch=M.lchests.map(kk=>`<g id="o${kk}" transform="${at(kk,20,23)}"><ellipse rx="12" ry="3" cy="9" fill="#0003"/><rect x="-11" y="-5" width="22" height="13" rx="2" fill="#6b3fa0"/><path d="M-11-5q11-9 22 0Z" fill="#8a5bc4"/><path d="M-5 6V0l2.5 2L0-1l2.5 3L5 0v6Z" fill="#e8b23a"/></g>`).join('');
  const signs=M.signs.map(kk=>`<g id="o${kk}" transform="${at(kk,18,22)}"><g class="bob"><ellipse cx="2" rx="9" ry="3" cy="13" fill="#0003"/><path d="M-4 13V-15" stroke="#3b2a1a" stroke-width="2"/><path d="M-4-15h17l-4 6 4 6H-4Z" fill="#7a3fc0"/><path d="M-1-12l2 3 2-3 2 3 2-3v5H-1Z" fill="#e8b23a"/></g></g>`).join('');
+ const rarts=M.rarts.map(kk=>`<g id="o${kk}" transform="${at(kk,20,20)}"><g class="bob"><ellipse cy="14" rx="10" ry="3" fill="#0003"/><circle r="14" fill="#7ad0ff" opacity=".3"/><circle r="10.5" fill="#3a6ad8" stroke="#e2f2ff" stroke-width="2"/><text y="4.5" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">?</text></g></g>`).join('');
  const arts=Object.entries(M.arts).map(([kk,id])=>`<g id="o${kk}" transform="${at(kk,20,20)}"><g class="bob"><ellipse cy="14" rx="10" ry="3" fill="#0003"/><circle r="14" fill="${RAR[ART[id].tier].c}" opacity=".35"/><circle r="11" fill="${RAR[ART[id].tier].c}" stroke="#fff6d8" stroke-width="2"/><g fill="none" stroke="#3b2600" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" transform="scale(.6)">${aInner(id)}</g></g></g>`).join('');
  const foes=M.foes.map(f=>{const g=reg().b.G[f.g],s=g.boss?1:.72,lead=g.st.reduce((a,x)=>T[x[0]].hp>T[a].hp?x[0]:a,g.st[0][0]);return`<g id="o${f.k}" transform="${at(f.k,20,38)} scale(${s})"><ellipse cy="2" rx="20" ry="7" fill="#0004"/><ellipse cy="0" rx="16" ry="5.5" fill="#c2283a" stroke="${g.boss?'#e8b23a':'#fff'}" stroke-width="2"/><g class="fig">${figSvg(lead,'foe')}</g></g>`}).join('');
  $('mapBoard').style.background=P.edge;
  $('msvg').setAttribute('viewBox',`0 0 ${VW*TS} ${VH*TY}`);
- $('msvg').innerHTML=`${defs}<g id="cam"><g>${base}</g><g pointer-events="none">${spr}${deco}${portals}${chests}${lch}${signs}${arts}${foes}<rect id="mark" width="${TS}" height="${TY}" fill="none" stroke="#e8b23a" stroke-width="3" rx="6" opacity="0"/><g id="hero"><g transform="scale(.72)"><ellipse cy="2" rx="20" ry="7" fill="#0004"/><ellipse cy="0" rx="16" ry="5.5" fill="#2f5fd0" stroke="#e8b23a" stroke-width="2.5"/><path d="M-16-24V-66" stroke="#3b2a1a" stroke-width="2.2"/><path d="M-16-66h18l-5 5 5 5h-18Z" fill="#2f5fd0" stroke="#e8b23a" stroke-width="1"/>${figSvg('knight','me')}</g></g></g></g>`;
+ $('msvg').innerHTML=`${defs}<g id="cam"><g>${base}</g><g pointer-events="none">${spr}${deco}${portals}${chests}${lch}${signs}${rarts}${arts}${foes}<rect id="mark" width="${TS}" height="${TY}" fill="none" stroke="#e8b23a" stroke-width="3" rx="6" opacity="0"/><g id="hero"><g transform="scale(.72)"><ellipse cy="2" rx="20" ry="7" fill="#0004"/><ellipse cy="0" rx="16" ry="5.5" fill="#2f5fd0" stroke="#e8b23a" stroke-width="2.5"/><path d="M-16-24V-66" stroke="#3b2a1a" stroke-width="2.2"/><path d="M-16-66h18l-5 5 5 5h-18Z" fill="#2f5fd0" stroke="#e8b23a" stroke-width="1"/>${figSvg('knight','me')}</g></g></g></g>`;
 }
 function placeHero(){const{c,r}=S.h;$('hero').style.transform=`translate(${c*TS+20}px,${r*TY+TY-4}px)`;
  const ox=Math.max(0,Math.min(c*TS+TS/2-VW*TS/2,(MW-VW)*TS)),oy=Math.max(0,Math.min(r*TY+TY/2-VH*TY/2,(MH-VH)*TY));CAM=[ox,oy];$('cam').style.transform=`translate(${-ox}px,${-oy}px)`;drawMM()}
-function syncObjects(){const M=cur();M.lchests.forEach(kk=>$('o'+kk).style.display=S.lt[kk]!=null?'none':'');[...M.chests,...M.signs,...Object.keys(M.arts)].forEach(kk=>$('o'+kk).style.display=S.took.includes(kk)?'none':'');M.foes.forEach(f=>$('o'+f.k).style.display=S.beat.includes(f.k)?'none':'')}
+function syncObjects(){const M=cur();M.lchests.forEach(kk=>$('o'+kk).style.display=S.lt[kk]!=null?'none':'');[...M.chests,...M.signs,...M.rarts,...Object.keys(M.arts)].forEach(kk=>$('o'+kk).style.display=S.took.includes(kk)?'none':'');M.foes.forEach(f=>$('o'+f.k).style.display=S.beat.includes(f.k)?'none':'')}
 function enterMap(m,c,r,t){S.trans=(S.trans||0)+1;if(sk('tax')){const g=40*sk('tax')*(REG[m].t+1);S.h.gold+=g;t+=` Податки: +${g} золота.`}if(sk('source')){S.h.mana=Math.min(MM(),S.h.mana+5*sk('source'));t+=` Джерело сили: +${5*sk('source')} мани.`}S.m=m;S.h.c=c;S.h.r=r;if(!S.seen.includes(m))S.seen.push(m);const[rn,rc]=respawn();drawMap();syncObjects();placeHero();msg={type:'text',t:t+(rn?` Тут відродилося ворожих загонів: ${rn}.`:'')+(rc?` Наповнилися скрині лідерства: ${rc}.`:'')};save();renderMap()}
 function gainArt(id){if(!S.found.includes(id))S.found.push(id);S.inv.bag.push(id);const sl=ART[id].slot;if(!S.inv.eq[sl]){S.inv.bag.splice(S.inv.bag.indexOf(id),1);S.inv.eq[sl]=id;return`Знайдено ${RAR[ART[id].tier].n} артефакт «${ART[id].n}» (${dsOf(id)}). Його вдягнуто в слот «${SLOTS.find(s=>s[0]===sl)[1]}».`}return`Знайдено ${RAR[ART[id].tier].n} артефакт «${ART[id].n}» (${dsOf(id)}). Він у сумці — відкрийте інвентар, щоб вдягнути.`}
 
@@ -547,9 +550,10 @@ function walk(p,done){mBusy=true;let i=0;const step=()=>{if(i>=p.length){mBusy=f
  if(M.chests.includes(kk)&&!S.took.includes(kk)){S.took.push(kk);const g=Math.round(reg().chest*gm);S.h.gold+=g;syncObjects();msg={type:'text',t:`Знайдено скриню: +${g} золота!`+(Math.random()<.5+.1*sk('loot')?' '+gainArt(rollArt(reg().t)):'')};renderMap()}
  if(M.lchests.includes(kk)&&S.lt[kk]==null){S.lt[kk]=S.trans||0;const v=10+4*reg().t;S.h.lead+=v;syncObjects();msg={type:'text',t:`Скриня лідерства: +${v} лідерства! Вона знову наповниться після 5 переходів між землями.`};renderMap()}
  if(M.signs.includes(kk)&&!S.took.includes(kk)){S.took.push(kk);S.h.lead+=reg().sign;syncObjects();msg={type:'text',t:`Знак лідерства: +${reg().sign} лідерства!`};renderMap()}
+ if(M.rarts.includes(kk)&&!S.took.includes(kk)){S.took.push(kk);syncObjects();msg={type:'text',t:'Таємнича сфера: '+gainArt(rollArt(reg().t))};renderMap()}
  if(M.arts[kk]&&!S.took.includes(kk)){S.took.push(kk);syncObjects();msg={type:'text',t:gainArt(M.arts[kk])};renderMap()}
  if(kk in M.portals){const to=M.portals[kk],back=Object.keys(MAPS[to].portals).find(x=>MAPS[to].portals[x]===S.m),[bc,br]=loc(back);mBusy=false;enterMap(to,bc,br,`Ви перейшли до землі «${REG[to].n}».`);return}
- placeHero();setTimeout(step,95)};step()}
+ placeHero();setTimeout(step,65)};step()}
 
 $('msvg').addEventListener('click',e=>{if(mBusy)return;const sv=$('msvg'),pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const p=pt.matrixTransform(sv.getScreenCTM().inverse());goTo(Math.floor((p.x+CAM[0])/TS),Math.floor((p.y+CAM[1])/TY))});
 function goTo(c,r){if(mBusy||c<0||r<0||c>=MW||r>=MH)return;const kk=key(S.m,c,r);
@@ -570,7 +574,7 @@ function renderMap(){renderStats();drawMM();
   const rate=ratio>2.5?'Легкий':ratio>1.2?'Рівний':ratio>.6?'Небезпечний':'Смертельний';
   h=`<h3>${g.n}</h3><p>${g.st.map(s=>`<button class="lnk" data-u="${s[0]}" data-side="foe">${uSvg(s[0],'foe',26)}${T[s[0]].n} ×${s[1]}</button>`).join(' ')}</p><p class="small">Оцінка: <b>${rate}</b> · Нагорода: ${Math.round(g.gold*(1+b.gold))} золота, ${g.exp} досвіду, +${g.lead} лідерства${g.art?`, артефакт «${ART[g.art].n}»`:''}</p><button class="main" data-fight="${msg.k}">Атакувати</button>`}}
  else if(msg.type==='text')h=`<p>${msg.t}</p>`;
- if(!h){const left=cur().foes.filter(f=>!S.beat.includes(f.k)).length;h=left?`<h3>${reg().n}</h3><p>Ворожих загонів тут: <b>${left}</b>. Торкніться мінікарти в кутку, щоб швидко піти в будь-яке місце; кнопка з картою ховає й показує її. Замок: найм і відновлення мани. Скрині дають золото, фіолетові скрині з короною й прапори — лідерство, кулі — артефакти. Переможені вороги й скрині лідерства відновлюються після 5 переходів між землями (зараз переходів: ${S.trans||0}).</p>`:`<h3>${reg().n}: зачищено!</h3><p>Усі вороги цієї землі переможені. Відкрийте карту світу й обирайте наступну.</p>`}
+ if(!h){const left=cur().foes.filter(f=>!S.beat.includes(f.k)).length;h=left?`<h3>${reg().n}</h3><p>Ворожих загонів тут: <b>${left}</b>. Торкніться мінікарти в кутку, щоб швидко піти в будь-яке місце; кнопка з картою ховає й показує її. Замок: найм і відновлення мани. Скрині дають золото, фіолетові скрині з короною й прапори — лідерство, кулі — артефакти, сині сфери зі знаком питання — випадковий артефакт. Переможені вороги й скрині лідерства відновлюються після 5 переходів між землями (зараз переходів: ${S.trans||0}).</p>`:`<h3>${reg().n}: зачищено!</h3><p>Усі вороги цієї землі переможені. Відкрийте карту світу й обирайте наступну.</p>`}
  $('mapMsg').innerHTML=h}
 const xpBar=t=>{const r=rankOf(t),a=RANKS[r][1],b=RANKS[r+1]?.[1];return b?`<span class="xp"><i style="width:${Math.min(100,(uxp(t)-a)/(b-a)*100)}%"></i></span>`:'<span class="xp"><i style="width:100%"></i></span>'};
 const uClick=e=>{const b=e.target.closest('[data-u]');if(b){openUnit(b.dataset.u,b.dataset.side||(MINE.includes(b.dataset.u)||b.dataset.u==='captain'?'me':'foe'));return true}const d=e.target.closest('[data-dis]');if(d){const t=d.dataset.dis;if(armed===t){S.army[t]=0;armed=null;save()}else armed=t;renderMap();return true}return false};
@@ -703,6 +707,7 @@ function mini(i,big){const M=MAPS[i];let s=`<image href="${miniImg(i)}" width="$
  for(const kk of M.chests)if(!S.took.includes(kk)){const[c,r]=loc(kk);s+=`<rect x="${c-.1}" y="${r+.1}" width="1.2" height=".9" fill="#f2c94c" stroke="#5a3b00" stroke-width=".2"/>`}
  for(const kk of M.lchests)if(S.lt[kk]==null){const[c,r]=loc(kk);s+=`<rect x="${c-.1}" y="${r+.1}" width="1.2" height=".9" fill="#9b6cff" stroke="#fff" stroke-width=".2"/>`}
  for(const kk of M.signs)if(!S.took.includes(kk)){const[c,r]=loc(kk);s+=`<path d="M${c+.2} ${r+1.2}V${r-.4}h1.1l-.3.4.3.4h-1.1" fill="#b06cff" stroke="#3b2a1a" stroke-width=".18"/>`}
+ for(const kk of M.rarts)if(!S.took.includes(kk)){const[c,r]=loc(kk);s+=`<circle cx="${c+.5}" cy="${r+.5}" r=".85" fill="#3a6ad8" stroke="#fff" stroke-width=".3"/>`}
  for(const[kk,id]of Object.entries(M.arts))if(!S.took.includes(kk)){const[c,r]=loc(kk);s+=`<circle cx="${c+.5}" cy="${r+.5}" r=".85" fill="${RAR[ART[id].tier].c}" stroke="#fff" stroke-width=".3"/>`}
  for(const f of M.foes)if(!S.beat.includes(f.k)){const[c,r]=loc(f.k);s+=`<circle cx="${c+.5}" cy="${r+.5}" r="${f.g==='D'?1.1:.7}" fill="#c2283a" stroke="#fff" stroke-width=".2"/>`}
  if(i===S.m){s+=`<circle cx="${S.h.c+.5}" cy="${S.h.r+.5}" r="${big?1.6:1.4}" fill="#e8b23a" stroke="#fff" stroke-width=".5"/>`;if(big)s+=`<rect x="${CAM[0]/TS}" y="${CAM[1]/TY}" width="${VW}" height="${VH}" fill="none" stroke="#fff" stroke-width=".5"/>`}
