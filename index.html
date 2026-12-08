@@ -469,7 +469,7 @@ const foeAt=kk=>cur().foes.find(f=>f.k===kk&&!S.beat.includes(kk));
 const pass=(c,r)=>c>=0&&r>=0&&c<MW&&r<MH&&'.='.includes(cur().ter[r][c])&&!foeAt(key(S.m,c,r));
 const loc=kk=>kk.split('_').slice(1).map(Number);
 let CAM=[0,0],mBusy=false,msg={type:'hint'},armed=null;
-const uSvg=(t,side,sz=44)=>`<svg class="uic" width="${sz}" height="${sz}" viewBox="-24 -24 48 48" aria-hidden="true"><circle r="21" fill="var(--${side})" stroke="#fff" stroke-width="2.5"/><g class="ic">${ICON[T[t].ic]}</g></svg>`;
+const uSvg=(t,side,sz=44)=>{const ar=(LOOK[t]||['man'])[0],bust=['man','ghost','ent'].includes(ar),fh=figH(t),sc=bust?58/fh:Math.min(1.1,42/fh),ty=bust?fh*sc-21:Math.min(20,fh*sc/2+4),bg=side==='me'?['#dfe8ff','#9fb6ee']:['#ffe0e0','#eea0a0'];return`<svg class="uic" width="${sz}" height="${sz}" viewBox="-24 -24 48 48" aria-hidden="true"><rect x="-23" y="-23" width="46" height="46" rx="11" fill="${bg[0]}"/><ellipse cy="19" rx="20" ry="7" fill="${bg[1]}"/><g transform="translate(0 ${ty.toFixed(1)}) scale(${sc.toFixed(3)})">${figSvg(t,side)}</g><rect x="-23" y="-23" width="46" height="46" rx="11" fill="none" stroke="${side==='me'?'#2f5fd0':'#c2283a'}" stroke-width="2.5"/></svg>`};
 
 /* ---------- map view ---------- */
 function drawMap(){const M=cur(),P=reg().p;let base=`<rect width="${MW*TS}" height="${MH*TY}" fill="url(#gr)"/>`,deco='',spr='';
@@ -864,7 +864,7 @@ function render(){const s=order[oi],mine=!over&&s&&s.side==='me'&&!busy,sp=spell
  $('hint').textContent=h;
  $('bDef').disabled=$('bRun').disabled=!mine;$('bWait').disabled=!mine||(!s.mv&&s.wait);$('bWait').textContent=s&&s.mv&&!over?'Кінець ходу':'Чекати';
  $('spells').innerHTML=spells().map(x=>`<button data-id="${x.id}" class="${spellMode===x.id?'on':''}" ${!mine||spellUsed>=maxSp()||S.h.mana<x.cost?'disabled':''}>${x.n} · ${x.cost}<small>${spds(x)}</small></button>`).join('');
- $('queue').innerHTML=over?'':order.slice(oi).filter(u=>u.count>0).map((u,i)=>`<span class="q${i?'':' now'}"><span class="dot" style="background:var(--${u.side})"></span>${nm(u)}</span>`).join('');
+ $('queue').innerHTML=over?'':order.slice(oi).filter(u=>u.count>0).map((u,i)=>`<span class="q${i?'':' now'}">${uSvg(u.t,u.side,24)}${nm(u)}</span>`).join('');
  const army=side=>units.filter(u=>u.side===side).map(u=>`<div class="row${u.count?'':' gone'}"><button class="lnk" data-u="${u.t}" data-side="${side}">${nm(u)} ×${u.count}</button><div class="hp"><i style="width:${tot(u)/(u.n0*T[u.t].hp)*100}%;background:var(--${side})"></i></div></div>`).join('');
  $('armyMe').innerHTML=army('me');$('armyFoe').innerHTML=army('foe');
  $('log').innerHTML=log.map(l=>`<li style="color:${l.side?`var(--${l.side})`:'inherit'}">${l.txt}</li>`).join('');
