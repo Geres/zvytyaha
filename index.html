@@ -203,13 +203,41 @@ Object.assign(T,{
  shaman:{n:'Шамани',ic:'shaman',hp:30,a:7,d:5,dmg:[5,8],sp:2,init:5,shots:6,magic:1,lead:25,price:100},
  yeti:{n:'Йєті',ic:'yeti',hp:100,a:11,d:9,dmg:[11,16],sp:4,init:5,tough:1,lead:50,price:250}
 });
+Object.assign(T,{
+ pike:{n:'Списоносці',ic:'jav',hp:28,a:6,d:7,dmg:[3,6],sp:3,init:5,counter:1,lead:10,price:32},
+ inquis:{n:'Інквізитори',ic:'cross',hp:45,a:9,d:8,dmg:[6,9],sp:3,init:6,holy:1,healer:1,lead:32,price:140},
+ ranger:{n:'Слідопити',ic:'bow',hp:22,a:7,d:5,dmg:[4,6],sp:4,init:8,shots:10,crit:1,evade:1,lead:16,price:60},
+ blade:{n:'Танцюристи клинків',ic:'sword',hp:35,a:9,d:6,dmg:[5,8],sp:5,init:9,twice:1,evade:1,lead:22,price:90},
+ runepriest:{n:'Рунні жерці',ic:'cross',hp:30,a:7,d:7,dmg:[5,8],sp:2,init:4,shots:6,magic:1,healer:1,lead:28,price:115},
+ dberserk:{n:'Гноми-берсерки',ic:'barb',hp:45,a:10,d:6,dmg:[6,10],sp:3,init:5,rage:1,fearless:1,lead:20,price:80},
+ ballista:{n:'Гномські балісти',ic:'xbow',hp:60,a:10,d:5,dmg:[12,18],sp:1,init:2,shots:5,pierce:1,fearless:1,lead:55,price:260},
+ wolfrider:{n:'Вершники на вовках',ic:'wolf',hp:40,a:8,d:5,dmg:[5,8],sp:6,init:7,charge:1,noret:1,lead:18,price:70},
+ orcshaman:{n:'Орчі шамани',ic:'shaman',hp:30,a:7,d:5,dmg:[5,8],sp:2,init:4,shots:6,magic:1,stun:1,lead:24,price:95},
+ warlord:{n:'Орчі ватажки',ic:'orc',hp:90,a:12,d:9,dmg:[12,16],sp:4,init:6,aura:1,rage:1,lead:60,price:300},
+ valkyrie:{n:'Валькірії',ic:'jav',hp:40,a:10,d:7,dmg:[7,10],sp:6,init:9,fly:1,crit:1,lead:30,price:140},
+ mammoth:{n:'Мамонти',ic:'bear',hp:220,a:12,d:10,dmg:[18,26],sp:4,init:3,charge:1,stun:1,lead:110,price:600},
+ huntress:{n:'Мисливиці півночі',ic:'bow',hp:25,a:8,d:5,dmg:[4,7],sp:3,init:7,shots:8,double:1,lead:18,price:75},
+ naga:{n:'Наги',ic:'lizard',hp:60,a:10,d:8,dmg:[8,12],sp:4,init:6,twice:1,poison:1,lead:40,price:200},
+ lizmage:{n:'Жерці-ящери',ic:'lizard',hp:28,a:7,d:5,dmg:[5,8],sp:2,init:5,shots:6,magic:1,poison:1,lead:26,price:110},
+ raptor:{n:'Раптори',ic:'lizard',hp:30,a:8,d:4,dmg:[5,8],sp:7,init:9,noret:1,crit:1,lead:15,price:60},
+ deathknight:{n:'Лицарі смерті',ic:'helm',hp:90,a:12,d:11,dmg:[11,16],sp:5,init:6,charge:1,drain:1,fearless:1,undead:1,lead:70,price:380},
+ banshee:{n:'Баньші',ic:'ghost',hp:30,a:8,d:5,dmg:[5,9],sp:5,init:7,shots:5,fly:1,magic:1,undead:1,lead:25,price:120},
+ bat:{n:'Кажани-вампіри',ic:'imp',hp:14,a:6,d:3,dmg:[2,4],sp:7,init:9,fly:1,drain:1,lead:6,price:22},
+ cerberus:{n:'Цербери',ic:'hound',hp:70,a:11,d:7,dmg:[9,13],sp:6,init:8,breath:1,twice:1,lead:45,price:230},
+ pitlord:{n:'Повелителі безодні',ic:'demon',hp:260,a:15,d:13,dmg:[25,35],sp:4,init:5,cleave:1,aura:1,fearless:1,lead:150,price:1000},
+ hellcaster:{n:'Пекельні чаклуни',ic:'succ',hp:40,a:10,d:6,dmg:[8,12],sp:2,init:6,shots:6,magic:1,breath:1,lead:35,price:170},
+ boar:{n:'Вепри',ic:'wolf',hp:40,a:8,d:6,dmg:[5,9],sp:5,init:6,charge:1,rage:1,lead:16,price:60},
+ eagle:{n:'Велетенські орли',ic:'griffin',hp:35,a:9,d:5,dmg:[6,9],sp:7,init:9,fly:1,crit:1,lead:22,price:90},
+ greendragon:{n:'Зелені дракони',ic:'gdragon',hp:320,a:14,d:12,dmg:[25,38],sp:6,init:6,fly:1,poison:1,breath:1,lead:320,price:1800},
+ wyvern:{n:'Віверни',ic:'gdragon',hp:120,a:11,d:9,dmg:[12,18],sp:6,init:7,fly:1,poison:1,lead:90,price:450}
+});
 Object.assign(T.goblin,{lead:3,price:8});Object.assign(T.orcbow,{lead:6,price:22});Object.assign(T.orc,{lead:14,price:50});Object.assign(T.troll,{lead:45,price:200,regen:1});Object.assign(T.ogre,{lead:30,price:120});
 Object.assign(T.skeleton,{lead:6,price:20});Object.assign(T.skelbow,{lead:7,price:30});Object.assign(T.ghost,{lead:15,price:55});Object.assign(T.lich,{lead:50,price:260});Object.assign(T.demon,{lead:60,price:320});Object.assign(T.giant,{lead:90,price:500});Object.assign(T.xbow,{lead:9,price:35});
 const ABMAP={noret:'vampire wolf hound ghost',poison:'spider scorp lizthrow zombie',stun:'golem ogre giant basilisk troll',pierce:'xbow thunder demon orcbow',cleave:'barbarian hydra giant ent',breath:'dragon golddragon hound',rage:'orc bear yeti demon',crit:'bandit dryad imp archer',charge:'knight cav unicorn',shieldwall:'sword dwarf lizard golem mummy',fearless:'paladin dwarf barbarian skeleton skelbow zombie ghost lich mummy golem',evade:'ghost dryad imp elf goblin',twice:'griffin lizard',healer:'priest druid shaman',aura:'paladin unicorn lich'};
 for(const[a,l]of Object.entries(ABMAP))for(const t of l.split(' '))T[t][a]=1;
 T.captain={n:'Архівампір',ic:'captain',hp:200,a:10,d:10,dmg:[15,22],sp:4,init:7,aura:1,counter:1,fearless:1,drain:1,undead:1,captain:1};
 const RACE={hero:'Командир',human:'Люди',elf:'Ельфи',dwarf:'Гноми',orc:'Орки',north:'Північ',lizard:'Ящіролюди',undead:'Нежить',demon:'Демони',beast:'Звірі',dragon:'Дракони'};
-const RMAP={hero:'captain',human:'archer sword knight priest cav paladin mage xbow bandit',elf:'elf druid dryad unicorn griffin ent',dwarf:'dwarf thunder golem bear',orc:'goblin orcbow orc troll ogre',north:'barbarian shaman yeti giant',lizard:'lizard lizthrow basilisk hydra',undead:'vampire skeleton skelbow zombie ghost lich mummy',demon:'imp hound succubus demon',beast:'wolf spider scorp',dragon:'golddragon dragon'};
+const RMAP={hero:'captain',human:'archer sword pike knight priest inquis cav paladin mage xbow bandit',elf:'elf ranger blade druid dryad unicorn griffin ent',dwarf:'dwarf dberserk thunder runepriest ballista golem bear',orc:'goblin orcbow orc wolfrider orcshaman troll ogre warlord',north:'barbarian huntress shaman valkyrie yeti giant mammoth',lizard:'lizard lizthrow raptor lizmage naga basilisk hydra',undead:'skeleton skelbow zombie bat ghost banshee vampire mummy deathknight lich',demon:'imp hound succubus hellcaster cerberus demon pitlord',beast:'wolf boar spider scorp eagle',dragon:'wyvern greendragon golddragon dragon'};
 for(const[r,l]of Object.entries(RMAP))for(const t of l.split(' '))T[t].race=r;
 const HATE={human:['undead','demon'],elf:['undead','demon','orc'],dwarf:['undead','demon','orc'],orc:['elf','dwarf'],north:['undead','demon']};
 const morale=(t,types)=>{const r=T[t].race;if(types.length>1&&types.every(x=>T[x].race===r))return 1;if(!T[t].fearless&&types.some(x=>(HATE[r]||[]).includes(T[x].race)))return -1;return 0};
@@ -250,6 +278,7 @@ const MINE=Object.keys(T).filter(t=>T[t].price),MAXST=7,SLOT=[[0,1],[1,2],[1,4],
 const LORE={archer:'Сільські стрільці з тисовими луками. Дешеві й незамінні на початку походу.',sword:'Піхота королівства в кольчугах. Тримають лінію і прикривають стрільців.',knight:'Важкоозброєні вершники-дворяни. Сильний удар і міцна броня.',priest:'Служителі світла, що б’ють святим вогнем на відстані.',cav:'Закуті в лати вершники на бойових конях. Їхні рани гояться просто в бою.',vampire:'Шляхетні кровопивці. Що більше шкоди завдають, то швидше повертаються до сил.',elf:'Лісові стрільці, що випускають дві стріли швидше, ніж ворог моргне.',dwarf:'Підземні воїни у важких обладунках. Удари ворогів ковзають по їхніх щитах.',mage:'Учені чарівники. Їхні вогняні кулі пропалюють будь-яку броню.',griffin:'Крилаті звірі, що перелітають через ряди ворогів просто на їхніх стрільців.',ent:'Давні деревні велетні. Повільні, але відповідають на кожен удар.',paladin:'Святі воїни ордену. Нищівні проти нежиті.',golddragon:'Найсильніші створіння світу. Служать лише героям, гідним легенд.',goblin:'Дрібні, злі й численні. Беруть кількістю.',orcbow:'Орки, що метають важкі дротики з-за спин родичів.',wolf:'Швидкі хижаки, що першими налітають на слабких.',bandit:'Лісові грабіжники з кийками й ножами.',xbow:'Найманці з арбалетами. Влучно б’ють з далекої відстані.',orc:'Кремезні воїни орди з ятаганами.',scorp:'Панцирні пустельні хижаки з отруйним жалом.',mummy:'Стародавні вартові гробниць, загорнуті в саван.',giant:'Велетні з вічної криги. Один удар здатен знести цілий загін.',skeleton:'Кістяні воїни, підняті некромантією.',skelbow:'Мертві стрільці, що не знають утоми.',zombie:'Повільні, але живучі мерці.',ghost:'Безтілесні тіні, які пролітають крізь будь-які перешкоди.',spider:'Велетенські павуки з лісових нетрів.',lich:'Мертві чаклуни, чия магія ігнорує броню.',demon:'Створіння полум’я з глибин вулкана.',troll:'Здоровенні тролі з кам’яними кийками.',ogre:'Тупі та сильні людожери з гір.',dragon:'Володар Вогняних гір. Найнебезпечніший ворог королівства.'};
 Object.assign(LORE,{druid:'Хранителі пущі, що б’ють силою самої природи.',dryad:'Лісові духи, швидкі й невловимі, як вітер у кронах.',unicorn:'Священні звірі ельфів. Їхній ріг палить нежить.',thunder:'Гноми з громовими рушницями. Міцні, як скеля.',golem:'Залізні вартові гномських брам, виковані рунними майстрами.',bear:'Гномські бойові ведмеді, що відповідають на кожен удар.',imp:'Дрібні крилаті біси, вісники пекла.',hound:'Вогнедишні пси, що першими зриваються в атаку.',succubus:'Спокусливі демониці, що п’ють життя на відстані.',lizard:'Лускаті воїни боліт зі щитами з черепашачих панцирів.',lizthrow:'Ящіролюди, що метають отруйні списи.',basilisk:'Важкі рептилії з кам’яною шкірою.',hydra:'Багатоголові чудовиська. Голови відростають, а гнів не вщухає.',barbarian:'Люті воїни півночі. Сильний удар, мало броні.',shaman:'Шамани льоду, що кличуть духів предків.',yeti:'Сніжні велетні з шерстю, крізь яку не пробитися.'});
 Object.assign(LORE,{captain:'Древній володар ночі, що присягнув на вірність герою. Один воїн, але сильніший за цілий загін: п’є кров ворогів, загоюючи рани просто в бою, росте в силі разом із героєм і після кожної битви знову стає до лав.'});
+Object.assign(LORE,{pike:'Ополченці з довгими списами. Стримують натиск і відповідають на кожен удар.',inquis:'Суворі воїни віри: б’ють нежить і лікують побратимів.',ranger:'Мовчазні лісові стрільці, що влучають у слабкі місця й зникають у тіні.',blade:'Ельфійські майстри меча, що кружляють у бою, наче в танці.',runepriest:'Гномські жерці, що вирізьблюють руни сили й зцілення.',dberserk:'Гноми, що впадають у лють і не знають страху.',ballista:'Важкі гномські метальні машини, що пробивають будь-яку броню.',wolfrider:'Гобліни й орки верхи на вовках — швидкі й підступні.',orcshaman:'Шамани орди, чиє закляття оглушує ворога.',warlord:'Ватажки орчих кланів: їхній рик надихає воїнів поруч.',valkyrie:'Крилаті діви півночі, що падають на ворога з небес.',mammoth:'Велетенські мамонти, що розтоптують ряди ворогів.',huntress:'Північні мисливиці, що випускають по дві стріли.',naga:'Змієтілі воїни боліт з двома отруйними клинками.',lizmage:'Жерці ящерів, що кидають отруйні закляття.',raptor:'Швидкі хижі ящери, що налітають і зникають без відповіді.',deathknight:'Мертві лицарі на чорних конях, що п’ють життя ворогів.',banshee:'Крикливі привиди, чий плач ранить крізь будь-яку броню.',bat:'Зграї кажанів, що живляться кров’ю.',cerberus:'Триголові пекельні пси, що двічі кусають і дихають вогнем.',pitlord:'Володарі пекельних легіонів. Їхній розмах косить цілі загони.',hellcaster:'Демонічні чаклуни, що обрушують вогонь на ворогів.',boar:'Розлючені вепри, що таранять усе на шляху.',eagle:'Велетенські гірські орли з гострими пазурами.',greendragon:'Отруйні дракони боліт і лісів.',wyvern:'Менші родичі драконів з отруйним жалом на хвості.'});
 const ABL={shots:['Стрілець','атакує здалеку; поруч із ворогом б’ється врукопашну з половинною шкодою; на відстані понад 6 клітинок — половинна шкода'],regen:['Регенерація','на початку свого ходу повністю лікує пораненого бійця'],drain:['Вампіризм','лікується на половину завданої шкоди й піднімає полеглих до початкової кількості'],double:['Подвійний постріл','стріляє двічі за один хід'],tough:['Стійкість','отримує на 30% менше шкоди'],magic:['Магічна атака','ігнорує захист цілі'],fly:['Політ','перелітає через загони й каміння'],counter:['Невтомний','відповідає на кожну атаку, а не лише на першу'],holy:['Святий удар','+50% шкоди проти нежиті'],undead:['Нежить','вразлива до святого удару паладинів'],captain:['Особливий юніт героя','не займає місця загону й не потребує лідерства; сила росте з рівнем героя; після бою завжди повертається з повним здоров’ям'],
  noret:['Без відповіді','ворог не відповідає на її удари'],poison:['Отрута','отруєна ціль 3 ходи втрачає по 20% завданої шкоди'],stun:['Оглушення','20% шанс, що ціль пропустить наступний хід'],pierce:['Бронебійність','ігнорує половину захисту цілі'],cleave:['Розмах','у ближньому бою б’є ще й усіх інших ворогів поруч на 50%'],breath:['Вогняний подих','обпікає ворогів довкола цілі на 50% шкоди'],rage:['Лють','+50% шкоди, коли в загоні лишилося менше половини бійців'],crit:['Критичний удар','20% шанс завдати подвійної шкоди'],charge:['Таран','+10% шкоди за кожну клітинку розгону перед атакою'],shieldwall:['Стіна щитів','отримує вдвічі менше шкоди від стрільців'],fearless:['Безстрашність','дух ніколи не падає нижче звичайного'],evade:['Ухилення','20% шанс повністю уникнути удару'],twice:['Подвійний удар','у ближньому бою б’є двічі'],healer:['Цілитель','на початку ходу лікує найбільш пораненого союзника (4 HP за бійця) і може піднімати полеглих'],aura:['Бойова аура','союзники поруч отримують +2 до атаки й захисту']};
 const ICON={
@@ -366,42 +395,42 @@ const aSvg=id=>`<svg class="aic" viewBox="-16 -16 32 32" aria-hidden="true"><cir
 function rollArt(t){const r=Math.random(),p3=Math.min(.6,.05+.1*t),p1=Math.max(0,.8-.15*t),tier=r<p3?3:r<p3+p1?1:2,un=x=>GEN[x].filter(id=>!(S.found||[]).includes(id));let L=un(tier);if(!L.length)for(const x of[2,3,1])if(un(x).length){L=un(x);break}if(!L.length)L=GEN[tier];return L[Math.floor(Math.random()*L.length)]}
 /* ---------- world ---------- */
 const BIO={
- meadow:{castle:'Королівський замок',shop:['archer','sword','knight','priest','cav'],obs:'TTT~^',
+ meadow:{castle:'Королівський замок',shop:['archer','sword','pike','knight','priest','inquis','cav'],obs:'TTT~^',
   p:{g:['#7bb04f','#76aa4b'],road:'#d9c48f',tree:['#2c6627','#3f8a36'],wat:'#3d84c4',wave:'#a6d4f5',mnt:'#8e9b6f',edge:'#2e5a22',hx:['#74a64c','#6c9d45'],bg:['#5f9440','#3c6a28']},
   names:['Зелені долини','Медові луки','Річкові плеса','Королівські поля'],
-  G:{a:{n:'Банда гоблінів',ic:'gob',st:[['orcbow',16],['goblin',45],['wolf',14]],gold:250,exp:120,lead:15},b:{n:'Вовча зграя',ic:'wolf',st:[['wolf',20],['wolf',18],['goblin',25]],gold:200,exp:100,lead:12}}},
- forest:{castle:'Ельфійський гай',shop:['elf','druid','dryad','unicorn','griffin','ent'],obs:'TTTT~',
+  G:{a:{n:'Банда гоблінів',ic:'gob',st:[['orcbow',16],['goblin',45],['wolf',14]],gold:250,exp:120,lead:15},b:{n:'Вовча зграя',ic:'wolf',st:[['wolf',20],['wolf',18],['goblin',25]],gold:200,exp:100,lead:12},c:{n:'Бунтівники',st:[['xbow',14],['pike',30],['bandit',25]],gold:210,exp:110,lead:13}}},
+ forest:{castle:'Ельфійський гай',shop:['elf','ranger','blade','druid','dryad','unicorn','griffin','ent'],obs:'TTTT~',
   p:{g:['#5f8f45','#5a8941'],road:'#b9a274',tree:['#1d4a24','#2b6332'],wat:'#2f6f8f',wave:'#8fc4dc',mnt:'#6e7a5c',edge:'#1d3b19',hx:['#5d8c44','#56853f'],bg:['#4a7536','#2a4a20']},
   names:['Сутінковий ліс','Вовчі хащі','Дубовий край','Сріблясті гаї','Місячна пуща','Ельфійські стежки'],
-  G:{a:{n:'Розбійники',ic:'bandit',st:[['xbow',22],['bandit',40],['bandit',30]],gold:400,exp:180,lead:18},b:{n:'Лісові орки',ic:'orc',st:[['orcbow',25],['orc',22],['spider',20]],gold:450,exp:200,lead:20}}},
- hills:{castle:'Гномська фортеця',shop:['dwarf','thunder','bear','golem'],obs:'^^^TT~',
+  G:{a:{n:'Розбійники',ic:'bandit',st:[['xbow',22],['bandit',40],['bandit',30]],gold:400,exp:180,lead:18},b:{n:'Лісові орки',ic:'orc',st:[['orcbow',25],['orc',22],['spider',20]],gold:450,exp:200,lead:20},c:{n:'Лісові відступники',st:[['ranger',20],['blade',15],['spider',20]],gold:430,exp:195,lead:19}}},
+ hills:{castle:'Гномська фортеця',shop:['dwarf','dberserk','thunder','runepriest','bear','ballista','golem'],obs:'^^^TT~',
   p:{g:['#8fa86a','#89a265'],road:'#c2b28a',tree:['#3d5e2f','#557a40'],wat:'#4a8ab8',wave:'#b8dcf2',mnt:'#7d7468',edge:'#3f4a32',hx:['#879f63','#80985d'],bg:['#6b8250','#414f2f']},
   names:['Ковальські пагорби','Рудні вершини','Кам’яні копальні','Гранітні схили','Мідні шахти'],
-  G:{a:{n:'Печерні тролі',ic:'troll',st:[['goblin',80],['troll',4],['spider',25]],gold:550,exp:240,lead:20},b:{n:'Гірські огри',ic:'ogre',st:[['orcbow',30],['ogre',8],['orc',30]],gold:600,exp:250,lead:22}}},
- steppe:{castle:'Орчий табір',shop:['goblin','orcbow','orc','ogre','troll'],obs:'T^~',
+  G:{a:{n:'Печерні тролі',ic:'troll',st:[['goblin',80],['troll',4],['spider',25]],gold:550,exp:240,lead:20},b:{n:'Гірські огри',ic:'ogre',st:[['orcbow',30],['ogre',8],['orc',30]],gold:600,exp:250,lead:22},c:{n:'Гірські звірі',st:[['eagle',12],['boar',20],['bear',6]],gold:580,exp:245,lead:21}}},
+ steppe:{castle:'Орчий табір',shop:['goblin','orcbow','orc','wolfrider','orcshaman','ogre','troll','warlord'],obs:'T^~',
   p:{g:['#c2b46a','#bbad64'],road:'#9c8455',tree:['#6b7a3a','#86964a'],wat:'#4a8fae',wave:'#c4e2ee',mnt:'#8f7656',edge:'#6a5a30',hx:['#bcae66','#b3a55f'],bg:['#a39350','#6b5f30']},
   names:['Орчі степи','Ковилові рівнини','Пустир черепів','Попелясті поля','Ікласта рівнина'],
-  G:{a:{n:'Орча орда',ic:'orc',st:[['orcbow',45],['orc',40],['wolf',40]],gold:700,exp:300,lead:24},b:{n:'Степові тролі',ic:'troll',st:[['orcbow',35],['goblin',100],['troll',8]],gold:750,exp:320,lead:25}}},
- desert:{castle:'Фортеця в оазі',shop:['xbow','priest','mage','paladin','cav'],obs:'^^^T~',
+  G:{a:{n:'Орча орда',ic:'orc',st:[['orcbow',45],['orc',40],['wolf',40]],gold:700,exp:300,lead:24},b:{n:'Степові тролі',ic:'troll',st:[['orcbow',35],['goblin',100],['troll',8]],gold:750,exp:320,lead:25},c:{n:'Вовча кіннота',st:[['orcshaman',12],['wolfrider',25],['warlord',4]],gold:720,exp:310,lead:24}}},
+ desert:{castle:'Фортеця в оазі',shop:['xbow','priest','mage','paladin','cav','boar','eagle'],obs:'^^^T~',
   p:{g:['#dcc283','#d5bb7c'],road:'#b89560',tree:['#4f7a3a','#6a9a4a'],wat:'#3d9ac4',wave:'#bfe6f7',mnt:'#a07850',edge:'#7a5a30',hx:['#d3b97a','#cbb173'],bg:['#b8975a','#7d6235']},
   names:['Золоті дюни','Скорпіонова пустка','Сухі каньйони','Червоні скелі','Оаза міражів','Піщане море'],
-  G:{a:{n:'Кочівники',ic:'bandit',st:[['xbow',45],['bandit',80],['scorp',18]],gold:850,exp:350,lead:26},b:{n:'Варта гробниці',ic:'mummy',st:[['skelbow',55],['mummy',30],['scorp',18]],gold:900,exp:370,lead:27}}},
- snow:{castle:'Північна цитадель',shop:['barbarian','shaman','yeti','giant'],obs:'TT^~~',
+  G:{a:{n:'Кочівники',ic:'bandit',st:[['xbow',45],['bandit',80],['scorp',18]],gold:850,exp:350,lead:26},b:{n:'Варта гробниці',ic:'mummy',st:[['skelbow',55],['mummy',30],['scorp',18]],gold:900,exp:370,lead:27},c:{n:'Піщані хижаки',st:[['eagle',20],['scorp',20],['boar',25]],gold:870,exp:360,lead:26}}},
+ snow:{castle:'Північна цитадель',shop:['barbarian','huntress','shaman','valkyrie','yeti','giant','mammoth'],obs:'TT^~~',
   p:{g:['#e9eff3','#e0e8ed'],road:'#b9c2c8',tree:['#2c5a4a','#3d7563'],wat:'#8fc0e0',wave:'#ffffff',mnt:'#8a96a0',edge:'#5a6a78',hx:['#dde6ec','#d2dce3'],bg:['#aebcc6','#6e7f8c']},
   names:['Крижаний перевал','Сніжна тундра','Льодовий фіорд','Біла пустеля','Хуртовинні гори'],
-  G:{a:{n:'Крижані велетні',ic:'giant',st:[['orcbow',60],['wolf',65],['giant',8]],gold:1000,exp:420,lead:28},b:{n:'Варвари півночі',ic:'barb',st:[['shaman',25],['barbarian',50],['yeti',8]],gold:1050,exp:440,lead:30}}},
- swamp:{castle:'Ящіряче капище',shop:['lizard','lizthrow','basilisk','hydra'],obs:'~~TT^',
+  G:{a:{n:'Крижані велетні',ic:'giant',st:[['orcbow',60],['wolf',65],['giant',8]],gold:1000,exp:420,lead:28},b:{n:'Варвари півночі',ic:'barb',st:[['shaman',25],['barbarian',50],['yeti',8]],gold:1050,exp:440,lead:30},c:{n:'Діти зими',st:[['huntress',40],['valkyrie',20],['mammoth',6]],gold:1020,exp:430,lead:29}}},
+ swamp:{castle:'Ящіряче капище',shop:['lizard','lizthrow','raptor','lizmage','naga','basilisk','hydra'],obs:'~~TT^',
   p:{g:['#6e7556','#687051'],road:'#9c9170',tree:['#3b3a30','#55513f'],wat:'#4e6b4f',wave:'#8fb08a',mnt:'#6b6a62',edge:'#2b2e24',hx:['#6f775a','#677054'],bg:['#565d45','#30352a']},
   names:['Туманні трясовини','Гнилі мангри','Зміїні багна','Чорні очерети','Жаб’ячі озера'],
-  G:{a:{n:'Ящіролюди',ic:'lizard',st:[['lizthrow',50],['lizard',70],['basilisk',10]],gold:1200,exp:500,lead:32},b:{n:'Гніздо гідр',ic:'hydra',st:[['spider',50],['lizard',60],['hydra',3]],gold:1250,exp:520,lead:33}}},
- dead:{castle:'Темна вежа',shop:['skeleton','skelbow','ghost','vampire','lich'],obs:'TT~^',
+  G:{a:{n:'Ящіролюди',ic:'lizard',st:[['lizthrow',50],['lizard',70],['basilisk',10]],gold:1200,exp:500,lead:32},b:{n:'Гніздо гідр',ic:'hydra',st:[['spider',50],['lizard',60],['hydra',3]],gold:1250,exp:520,lead:33},c:{n:'Наги',st:[['lizmage',30],['naga',35],['raptor',30]],gold:1220,exp:510,lead:32}}},
+ dead:{castle:'Темна вежа',shop:['skeleton','skelbow','bat','ghost','banshee','vampire','deathknight','lich'],obs:'TT~^',
   p:{g:['#8a8a82','#83837b'],road:'#6d6a60',tree:['#3a3833','#4f4c45'],wat:'#3e4a4a',wave:'#7f9494',mnt:'#5c5a55',edge:'#25241f',hx:['#85857d','#7d7d75'],bg:['#5f5f58','#33332e']},
   names:['Мертві землі','Цвинтар королів','Кістяні пустища','Сірий морок'],
-  G:{a:{n:'Нежить',ic:'lich',st:[['lich',10],['skeleton',140],['zombie',80]],gold:1400,exp:580,lead:35},b:{n:'Привиди й вампіри',ic:'ghost',st:[['ghost',70],['skeleton',120],['vampire',25]],gold:1450,exp:600,lead:36}}},
- volcano:{castle:'Пекельна цитадель',shop:['imp','hound','succubus','demon','golddragon'],obs:'^^~~T',
+  G:{a:{n:'Нежить',ic:'lich',st:[['lich',10],['skeleton',140],['zombie',80]],gold:1400,exp:580,lead:35},b:{n:'Привиди й вампіри',ic:'ghost',st:[['ghost',70],['skeleton',120],['vampire',25]],gold:1450,exp:600,lead:36},c:{n:'Лицарі смерті',st:[['banshee',25],['deathknight',20],['bat',60]],gold:1420,exp:590,lead:35}}},
+ volcano:{castle:'Пекельна цитадель',shop:['imp','hound','succubus','hellcaster','cerberus','demon','pitlord','wyvern','greendragon','golddragon'],obs:'^^~~T',
   p:{g:['#9a6f55','#93694f'],road:'#c9a27a',tree:['#4a3a2c','#5e4a38'],wat:'#e0582a',wave:'#ffc069',mnt:'#5a4a44',edge:'#3a221a',hx:['#a07658','#986f52'],bg:['#7a523d','#4a2c20']},
   names:['Попелище','Вогняні гори','Лавові ріки'],
-  G:{a:{n:'Демонічний легіон',ic:'succ',st:[['succubus',30],['imp',120],['hound',40]],gold:1700,exp:700,lead:40},b:{n:'Огри й демони',ic:'demon',st:[['ogre',35],['demon',16],['hound',40]],gold:1750,exp:720,lead:42},
+  G:{a:{n:'Демонічний легіон',ic:'succ',st:[['succubus',30],['imp',120],['hound',40]],gold:1700,exp:700,lead:40},b:{n:'Огри й демони',ic:'demon',st:[['ogre',35],['demon',16],['hound',40]],gold:1750,exp:720,lead:42},c:{n:'Пекельна знать',st:[['hellcaster',30],['pitlord',6],['cerberus',20]],gold:1720,exp:710,lead:41},
      D:{n:'Чорний дракон',ic:'dragon',boss:1,st:[['dragon',4],['demon',15],['troll',15]],gold:6000,exp:2500,lead:150,art:'dragonc'}}}
 };
 const GW=6,BT=[['meadow'],['meadow'],['forest'],['forest','hills'],['hills','steppe'],['steppe','desert'],['desert','snow'],['snow','swamp'],['swamp','dead'],['dead','volcano'],['volcano']];
@@ -430,7 +459,7 @@ function gen(R){const rnd=rng(R.i*7919+17),ri=(a,b)=>a+Math.floor(rnd()*(b-a+1))
  const used=[],take=far=>{if(far)cand.sort((a,b)=>(Math.abs(b[0]-cas[0])+Math.abs(b[1]-cas[1]))-(Math.abs(a[0]-cas[0])+Math.abs(a[1]-cas[1])));const i=cand.findIndex(([c,r])=>used.every(([x,y])=>Math.abs(x-c)+Math.abs(y-r)>=2));if(i<0)return null;const p=cand.splice(i,1)[0];used.push(p);return key(R.i,p[0],p[1])};
  const foes=[],chests=[],signs=[],arts={};
  if(R.i===GW*GW-1){const k=take(true);if(k)foes.push({k,g:'D'})}
- for(let n=0;n<20;n++){const k=take();if(k)foes.push({k,g:n%2?'b':'a'})}
+ for(let n=0;n<20;n++){const k=take();if(k)foes.push({k,g:'abc'[n%3]})}
  for(let n=0;n<12;n++){const k=take();if(k)chests.push(k)}
  for(let n=0;n<6;n++){const k=take();if(k)signs.push(k)}
  if(ART_AT[R.i]){const k=take();if(k)arts[k]=ART_AT[R.i]}
@@ -565,8 +594,16 @@ const LOOK={
  demon:['man','#8a1e1e','axe',{horns:1,wings:'#5a1010',skin:'#a8302a',huge:1}],lizard:['man','#3f7a5a','sword',{sh:1,skin:'#5fa07a',tail:1}],lizthrow:['man','#3f7a5a','spear',{skin:'#5fa07a',tail:1}],
  basilisk:['serpent','#5f7a3a'],hydra:['hydra','#3f6a5a'],barbarian:['man','#8a5a3a','axe',{skin:'#e0b08a',big:1}],shaman:['man','#6a7a8a','staff',{hood:1,skin:'#e0b08a',orb:'#bfe6ff'}],
  yeti:['man','#eef2f5','none',{skin:'#dfe7ee',huge:1,fur:1}],spider:['bug','#2f2f38',null,{spider:1}],lich:['man','#3a2f5a','staff',{bone:1,robe:1,crown:1,orb:'#a68cff'}],
- captain:['man','#2a1420','sword',{cape:'#b01c30',pale:1,crown:1}]};
-const figH=t=>{const[a,,,o={}]=LOOK[t]||['man'];if(a==='man')return 50*(o.huge?1.45:o.big?1.15:o.small?.75:o.short?.85:1)+(o.hat?12:0);return{rider:58,beast:o.bear?40:32,winged:48,ghost:40,ent:52,dragon:64,serpent:44,hydra:50,bug:o.scorp?34:28}[a]||46};
+ captain:['man','#2a1420','sword',{cape:'#b01c30',pale:1,crown:1}],
+ pike:['man','#7a8a9a','spear',{helm:1,sh:1}],inquis:['man','#e8e2cf','hammer',{robe:1,hood:1}],ranger:['man','#2f5a2a','bow',{hood:1,ears:1}],blade:['man','#5a8a6a','sword',{ears:1}],
+ runepriest:['man','#6a5a8a','staff',{short:1,beard:'#d9d0c0',robe:1,orb:'#7ad0ff'}],dberserk:['man','#9a4a2a','axe',{short:1,beard:'#e07a2a'}],ballista:['siege','#7a5a3a'],
+ wolfrider:['rider','#5e4b32','spear',{skin:'#6f9a48',mount:'#7d7f86',wolf:1}],orcshaman:['man','#5a3a2a','staff',{skin:'#6f9a48',hood:1,orb:'#ff8a3a'}],warlord:['man','#3a2a1a','axe',{skin:'#6f9a48',big:1,helm:1,horns:1}],
+ valkyrie:['man','#c9d2dc','spear',{helm:1,wings:'#eef2f5',sh:1}],mammoth:['beast','#7a5a3a',null,{mammoth:1}],huntress:['man','#8a9aa8','bow',{hood:1,skin:'#e0b08a'}],
+ naga:['man','#2f6a6a','sword',{skin:'#4fa0a0',tail:1,sh:1}],lizmage:['man','#3a5a3a','staff',{skin:'#5fa07a',robe:1,orb:'#9bff6a',tail:1}],raptor:['beast','#6a8a3a',null,{raptor:1}],
+ deathknight:['rider','#2a2a33','lance',{helm:1,pale:1,mount:'#1c1c22'}],banshee:['ghost','#cfd8ff'],bat:['winged','#3a2a3a'],
+ cerberus:['beast','#3a1010',null,{flame:1,heads:1}],pitlord:['man','#5a0a0a','axe',{huge:1,horns:1,wings:'#3a0808',skin:'#8a1a1a'}],hellcaster:['man','#3a0a2a','staff',{horns:1,robe:1,skin:'#c0302a',orb:'#ff6a2a'}],
+ boar:['beast','#5a3a2a',null,{boar:1}],eagle:['winged','#6b4a2a'],greendragon:['dragon','#3f8a3a'],wyvern:['dragon','#6a7a3a']};
+const figH=t=>{const[a,,,o={}]=LOOK[t]||['man'];if(a==='man')return 50*(o.huge?1.45:o.big?1.15:o.small?.75:o.short?.85:1)+(o.hat?12:0);return{siege:36,rider:58,beast:o.mammoth?54:o.bear?40:32,winged:48,ghost:40,ent:52,dragon:64,serpent:44,hydra:50,bug:o.scorp?34:28}[a]||46};
 const shade=(c,k)=>{const n=parseInt(c.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const f=x=>Math.max(0,Math.min(255,Math.round(k<0?x*(1+k):x+(255-x)*k)));return'#'+[f(r),f(g),f(b)].map(x=>x.toString(16).padStart(2,'0')).join('')};
 function weapon(w,o){const st='stroke-linecap="round"';
  switch(w){case'sword':return`<path d="M10-16L14-40" stroke="#dfe6ee" stroke-width="2.6" ${st}/><path d="M8-21h6" stroke="#8a6a3a" stroke-width="2.4" ${st}/>`;
@@ -604,7 +641,7 @@ function man(c,w,o,side){const sk=o.skin||(o.pale?'#eaded8':o.bone?'#ece6d2':'#e
  s+=weapon(w,o);
  if(o.sh)s+=`<path d="M-15-28h9v7c0 5-2 8-4.5 9-2.5-1-4.5-4-4.5-9Z" fill="${sd}" stroke="#fff" stroke-width="1"/>`;
  return`<g transform="scale(${sc})">${s}</g>`}
-function beast(c,o){const dk=shade(c,-.3);let s='';const big=o.bear?1.15:1;
+function beast(c,o){const dk=shade(c,-.3);let s='';const big=o.mammoth?1.55:o.bear?1.15:1;
  s+=`<path d="M-13-12C-18-10-20-16-18-20" fill="none" stroke="${o.flame?'#ff8a2a':c}" stroke-width="3" stroke-linecap="round"/>`;
  s+=`<rect x="-10" y="-12" width="4" height="12" rx="1.5" fill="${dk}"/><rect x="-4" y="-12" width="4" height="12" rx="1.5" fill="${dk}"/><rect x="4" y="-12" width="4" height="12" rx="1.5" fill="${dk}"/><rect x="9" y="-12" width="4" height="12" rx="1.5" fill="${dk}"/>`;
  s+=`<ellipse cy="-16" rx="14" ry="${o.bear?9:7}" fill="${c}"/>`;
@@ -613,6 +650,10 @@ function beast(c,o){const dk=shade(c,-.3);let s='';const big=o.bear?1.15:1;
  s+=`<circle cx="${o.horse?18:16.5}" cy="${o.horse?-28:-22.5}" r="1.1" fill="#111"/>`;
  if(o.horn)s+=`<path d="M19-31L25-42" stroke="#e8c45a" stroke-width="2" stroke-linecap="round"/>`;
  if(o.flame)s+=`<path d="M-8-22c2-5 5-4 4-9 4 3 6 6 5 10Z" fill="#ff9a2a"/>`;
+ if(o.heads)s+=`<circle cx="10" cy="-25" r="5" fill="${c}"/><circle cx="20" cy="-14" r="5" fill="${c}"/><circle cx="12" cy="-26" r="1" fill="#ffcf3a"/><circle cx="22" cy="-15" r="1" fill="#ffcf3a"/>`;
+ if(o.mammoth)s+=`<path d="M19-18C22-10 20-4 17-2" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round"/><path d="M17-17C24-14 26-8 22-6" fill="none" stroke="#f4efe0" stroke-width="2.4" stroke-linecap="round"/><path d="M-12-22c4-4 10-4 14-2" stroke="${dk}" stroke-width="2" fill="none"/>`;
+ if(o.boar)s+=`<path d="M20-19l4-3M19-17l5 0" stroke="#f4efe0" stroke-width="1.6" stroke-linecap="round"/><path d="M-6-23l2-4 2 3 2-4 2 4" stroke="${dk}" stroke-width="1.2" fill="none"/>`;
+ if(o.raptor)s+=`<path d="M-14-14C-20-12-24-18-26-16" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`;
  return`<g transform="scale(${big})">${s}</g>`}
 function winged(c){const dk=shade(c,-.3);return`<path d="M-4-20C-14-44 6-48 8-30C10-40 22-40 14-20Z" fill="${shade(c,.15)}" stroke="${dk}" stroke-width=".8"/>`+beast(c,{})+`<path d="M19-23l6 2-6 2Z" fill="#e8b23a"/>`}
 function ghost(c){return`<g opacity=".88"><path d="M-10 0V-28a10 10 0 0 1 20 0V0l-4-4-3 4-3-4-3 4-3-4Z" fill="${c}"/><circle cx="-3.5" cy="-27" r="2" fill="#1a2a3a"/><circle cx="3.5" cy="-27" r="2" fill="#1a2a3a"/><path d="M-3-21q3 2 6 0" fill="none" stroke="#1a2a3a" stroke-width="1.2"/></g>`}
@@ -623,8 +664,8 @@ function hydra(c){const dk=shade(c,-.3);return`<ellipse cy="-10" rx="16" ry="9" 
 function bug(c,o){if(o.spider)return`${[-1,1].map(d=>[0,1,2,3].map(i=>`<path d="M0-12L${d*(10+i*2)}-${18-i*5}L${d*(13+i*2)}${i>1?-2:-6}" fill="none" stroke="${c}" stroke-width="1.8"/>`).join('')).join('')}<circle cy="-12" r="7" fill="${c}"/><circle cx="7" cy="-14" r="4.5" fill="${c}"/><circle cx="9" cy="-15" r="1" fill="#e23"/><circle cx="7" cy="-16" r="1" fill="#e23"/>`;
  return`<path d="M-6-10C-16-12-18-26-10-30l4 3" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round"/><path d="M-10-30l-3-3 5 1Z" fill="#2a1a0a"/><ellipse cy="-8" rx="10" ry="5" fill="${c}"/><path d="M8-10l8-4 2 3-6 3ZM8-6l8 2 0 3-7-2Z" fill="${shade(c,-.2)}"/>${[-6,-2,2].map(x=>`<path d="M${x}-6l-2 6M${x+2}-6l2 6" stroke="${shade(c,-.3)}" stroke-width="1.5"/>`).join('')}`}
 function figSvg(t,side){const L=LOOK[t]||['man','#888','sword',{}],[a,c,w,o={}]=L;let s;
- switch(a){case'man':s=man(c,w,o,side);break;case'rider':s=`<g transform="translate(-2 0)">${beast(o.barding?shade(c,-.1):'#6b4a30',{horse:1})}</g><g transform="translate(-3 -14) scale(.8)">${man(c,w,{...o,noLegs:1},side)}</g>`;break;
-  case'beast':s=beast(c,o);break;case'winged':s=winged(c);break;case'ghost':s=ghost(c);break;case'ent':s=ent(c);break;case'dragon':s=dragon(c);break;case'serpent':s=serpent(c);break;case'hydra':s=hydra(c);break;case'bug':s=bug(c,o);break;default:s=man(c,w,o,side)}
+ switch(a){case'man':s=man(c,w,o,side);break;case'rider':s=`<g transform="translate(-2 0)">${beast(o.mount||(o.barding?shade(c,-.1):'#6b4a30'),o.wolf?{}:{horse:1})}</g><g transform="translate(-3 -14) scale(.8)">${man(c,w,{...o,noLegs:1},side)}</g>`;break;
+  case'beast':s=beast(c,o);break;case'winged':s=winged(c);break;case'ghost':s=ghost(c);break;case'ent':s=ent(c);break;case'dragon':s=dragon(c);break;case'serpent':s=serpent(c);break;case'hydra':s=hydra(c);break;case'bug':s=bug(c,o);break;case'siege':s=`<path d="M-14-6h28" stroke="#6b4a2a" stroke-width="5" stroke-linecap="round"/><circle cx="-10" cy="-3" r="4.5" fill="#4a3a2a"/><circle cx="10" cy="-3" r="4.5" fill="#4a3a2a"/><path d="M-10-8L4-22M4-22L16-26" stroke="#7a5a3a" stroke-width="3" stroke-linecap="round"/><path d="M6-34Q20-24 6-12" fill="none" stroke="#5a3a1a" stroke-width="3"/><path d="M6-34L6-12" stroke="#eee" stroke-width=".8"/><path d="M-2-23L20-23" stroke="#c9d2dc" stroke-width="2"/>`;break;default:s=man(c,w,o,side)}
  return side==='foe'?`<g transform="scale(-1 1)">${s}</g>`:s}
 const ped=(side,cap)=>`<ellipse cy="2" rx="20" ry="7.5" fill="#0005"/><ellipse class="ped" cy="0" rx="17" ry="6" fill="${side==='me'?'#2f5fd0':'#c2283a'}" stroke="${cap?'#e8b23a':'#fff'}" stroke-width="${cap?2.5:1.5}"/>`;
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
