@@ -21,6 +21,10 @@ button{font:inherit;min-height:44px;border-radius:10px;border:1px solid var(--li
 button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}button[disabled]{opacity:.4;cursor:default}
 button.main{background:var(--me);border-color:var(--me);color:#fff;font-weight:700}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.pcur{fill:none;stroke:#ffd54a;stroke-width:3.5;pointer-events:none;filter:drop-shadow(0 0 4px #ffd54a)}
+.pf{outline:3px solid #ffd54a!important;outline-offset:2px;box-shadow:0 0 0 6px #ffd54a44!important}
+#padHint{position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:60;background:#0d1a0ee6;color:#f3f0dc;border:1px solid #ffd54a77;border-radius:14px;padding:4px 12px;font-size:13px;white-space:nowrap;max-width:98vw;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+body.pad{padding-bottom:30px}
 </style></head><body>
 <style>
 .wrap{max-width:1240px;margin:0 auto;padding:14px max(3vw,12px) 40px}
@@ -956,6 +960,68 @@ function render(){const s=order[oi],mine=!over&&s&&s.side==='me'&&!busy,sp=spell
 drawMap();syncObjects();placeHero();setTimeout(fitView,60);
 if(S.h.c===cur().cas[0]&&S.h.r===cur().cas[1])msg={type:'castle'};
 renderMap();
+
+// ===== Геймпад (Steam Deck, Xbox, PlayStation) =====
+const PAD={on:false,prev:[],rep:{},cur:[4,3],last:null,f:null,ctx:''};
+const padHint=document.createElement('div');padHint.id='padHint';padHint.hidden=true;document.body.appendChild(padHint);
+const pcur=document.createElementNS(NS,'polygon');pcur.id='pcur';pcur.setAttribute('class','pcur');
+function padDlg(){const o=[...document.querySelectorAll('.dlg')].filter(d=>!d.hidden);return o[o.length-1]||null}
+function padVis(e){if(!e.isConnected)return false;const r=e.getBoundingClientRect();return r.width>2&&r.height>2&&getComputedStyle(e).visibility!=='hidden'}
+const PSEL='button:not([disabled]),[data-sk],[data-af],[data-ar],[data-tab],[data-un],[data-up]:not([disabled]),[data-sell],[data-eq],[data-u],[data-dis]';
+function padItems(root){return[...root.querySelectorAll(PSEL)].filter(e=>padVis(e)&&!(e.parentElement&&e.parentElement.closest(PSEL)))}
+function padSet(e){if(PAD.f)PAD.f.classList.remove('pf');PAD.f=e;if(e){e.classList.add('pf');try{e.focus({preventScroll:true})}catch(_){}e.scrollIntoView({block:'nearest',inline:'nearest'})}}
+function cen(e){const r=e.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]}
+function padMove(root,dx,dy){const it=padItems(root);if(!it.length)return;if(!PAD.f||!it.includes(PAD.f)){padSet(it[0]);return}
+ const[x,y]=cen(PAD.f);let best=null,bs=1e9;for(const e of it){if(e===PAD.f)continue;const[ex,ey]=cen(e),px=(ex-x)*dx+(ey-y)*dy,ox=Math.abs((ex-x)*dy)+Math.abs((ey-y)*dx);if(px<4)continue;const s=px+ox*2.5;if(s<bs){bs=s;best=e}}
+ if(best)padSet(best);else{const i=it.indexOf(PAD.f),n=it[(i+(dx+dy>0?1:-1)+it.length)%it.length];if(dy)padSet(n)}}
+function padPress(root){const e=PAD.f;if(!e||!root.contains(e))return;const[x,y]=cen(e),sel=e.id?'#'+e.id:null,txt=e.textContent;e.click();
+ requestAnimationFrame(()=>{if(PAD.f&&PAD.f.isConnected&&padVis(PAD.f))return;const r=padDlg()||root;if(!r.isConnected)return;const it=padItems(r);let b=sel&&it.find(i=>'#'+i.id===sel)||it.find(i=>i.textContent===txt);
+  if(!b){let bd=1e9;for(const i of it){const[a,c]=cen(i),d=Math.hypot(a-x,c-y);if(d<bd){bd=d;b=i}}}padSet(b||null)})}
+function padCur(){const pts=hexEls.find(h=>h.dataset.k===k(...PAD.cur));if(!pts){pcur.remove();return}pcur.setAttribute('points',pts.getAttribute('points'));if(pcur.parentNode!==bsvg||bsvg.lastChild!==pcur)bsvg.appendChild(pcur)}
+function padHex(dx,dy){let[c,r]=PAD.cur;if(dy){const odd=r&1;r+=dy;if(dx>0&&odd)c++;else if(dx<0&&!odd)c--}else c+=dx;
+ PAD.cur=[Math.max(0,Math.min(C-1,c)),Math.max(0,Math.min(RW-1,r))];padCur()}
+function padShowHint(){let t='';const d=padDlg();
+ if(d)t='✥ вибір · Ⓐ натиснути · Ⓑ закрити · R-стік прокрутка';
+ else if(!$('battleView').hidden)t=over?'Ⓐ на карту':'✥ клітинка · Ⓐ вибрати · Ⓑ скасувати · Ⓧ захист · Ⓨ чекати · LB/RB чари · Start меню';
+ else t='✥ рух · Ⓐ дія · LB/RB вибір кнопки · Ⓧ навички · Ⓨ інвентар · View карта світу · Start меню';
+ if(t!==PAD.ctx){PAD.ctx=t;padHint.textContent=t}}
+function padBtn(i,g){
+ const d=padDlg(),bat=!$('battleView').hidden;
+ if(i===9){if(d&&d.id==='menuDlg')d.hidden=true;else if(!bat){document.querySelectorAll('.dlg').forEach(x=>x.hidden=true);$('bMenu').click()}return}
+ if(i===8){if(d&&d.id==='worldDlg')d.hidden=true;else if(!bat&&!$('bWorld').disabled){document.querySelectorAll('.dlg').forEach(x=>x.hidden=true);$('bWorld').click()}return}
+ if(d){if(i===0)padPress(d);else if(i===1){const c=d.querySelector('[data-close]');c?c.click():d.hidden=true;padSet(null)}
+  else if(i===4||i===5){const t=[...d.querySelectorAll('[data-tab],[data-ar]')].filter(padVis);if(t.length){const j=t.findIndex(e=>e.classList.contains('on')||e.getAttribute('aria-selected')==='true');t[(Math.max(0,j)+(i===5?1:-1)+t.length)%t.length].click()}}return}
+ if(bat){if(over){if(i===0)$('toMap').click();return}
+  if(i===0){const el=hexEls.find(h=>h.dataset.k===k(...PAD.cur));el&&el.dispatchEvent(new MouseEvent('click',{bubbles:true}))}
+  else if(i===1){if(spellMode){spellMode=null;hintMsg='';render()}}
+  else if(i===2)$('bDef').click();else if(i===3)$('bWait').click();
+  else if(i===4||i===5){const ids=[null,...[...$('spells').querySelectorAll('button')].filter(x=>!x.disabled).map(x=>x.dataset.id)];if(ids.length<2)return;const j=Math.max(0,ids.indexOf(spellMode||null));spellMode=ids[(j+(i===5?1:-1)+ids.length)%ids.length];hintMsg='';render()}
+  return}
+ const mm=$('mapMsg');
+ if(i===0){if(PAD.f&&mm.contains(PAD.f)&&padVis(PAD.f))padPress(mm);else{const it=padItems(mm).filter(e=>e.tagName==='BUTTON'&&!e.disabled),b=it.find(e=>e.classList.contains('main'))||it.find(e=>!e.dataset.u&&!e.dataset.dis);if(b)b.click();else if(it.length)padSet(it[0])}}
+ else if(i===1)padSet(null);
+ else if(i===2){if(!$('bSkill').disabled)$('bSkill').click()}
+ else if(i===3){if(!$('bInv').disabled)$('bInv').click()}
+ else if(i===4||i===5){const it=padItems(mm);if(!it.length)return;const j=it.indexOf(PAD.f);padSet(it[(j<0?(i===5?0:it.length-1):(j+(i===5?1:-1)+it.length)%it.length)])}}
+function padDir(dx,dy){const d=padDlg();
+ if(d){padMove(d,dx,dy);return}
+ if(!$('battleView').hidden){if(!over)padHex(dx,dy);return}
+ if(mBusy)return;if(PAD.f)padSet(null);goTo(S.h.c+dx,S.h.r+dy)}
+function padLoop(t){const gs=navigator.getGamepads?[...navigator.getGamepads()].filter(Boolean):[];
+ if(gs.length){if(!PAD.on){PAD.on=true;document.body.classList.add('pad');padHint.hidden=false}
+  const g=gs[0],b=g.buttons.map(x=>x.pressed||x.value>.5),ax=g.axes;
+  for(let i=0;i<b.length;i++)if(b[i]&&!PAD.prev[i]&&i<12)padBtn(i,g);PAD.prev=b;
+  const dirs=[['u',b[12]||ax[1]<-.5,0,-1],['d',b[13]||ax[1]>.5,0,1],['l',b[14]||ax[0]<-.5,-1,0],['r',b[15]||ax[0]>.5,1,0]];
+  for(const[n,p,dx,dy]of dirs){if(!p){delete PAD.rep[n];continue}const r=PAD.rep[n];if(!r){PAD.rep[n]=t+260;padDir(dx,dy)}else if(t>=r){PAD.rep[n]=t+(padDlg()||!$('battleView').hidden?130:90);padDir(dx,dy)}}
+  const sy=ax[3]||0,sx=ax[2]||0;if(Math.abs(sy)>.25||Math.abs(sx)>.25){const d=padDlg(),el=d?d.firstElementChild:null;const vy=sy*14,vx=sx*14;if(el&&el.scrollHeight>el.clientHeight)el.scrollBy(vx,vy);else scrollBy(vx,vy)}
+  if(!$('battleView').hidden&&!over){const s=order&&order[oi];if(s&&s!==PAD.last){PAD.last=s;if(s.side==='me'){PAD.cur=[s.c,s.r]}}padCur()}else pcur.remove();
+  padShowHint()}
+ else if(PAD.on){PAD.on=false;document.body.classList.remove('pad');padHint.hidden=true;pcur.remove();padSet(null)}
+ requestAnimationFrame(padLoop)}
+addEventListener('gamepadconnected',()=>{PAD.prev=[]});
+requestAnimationFrame(padLoop);
+document.addEventListener('pointerdown',()=>{if(PAD.f)padSet(null)},true);
+
 }
 </script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{setInterval(()=>r.update().catch(()=>{}),15*60*1000)}).catch(()=>{})})</script>
