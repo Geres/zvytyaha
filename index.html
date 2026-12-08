@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#2e5a22"><meta name="mobile-web-app-capable" content="yes"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><title>Звитяга: тридцять шість земель</title>
+<meta name="claude:search" content="Браузерна фентезійна тактична RPG: герой мандрує світом із 36 величезних клітинкових регіонів 60×44 з мінікартою (луки, ліси, гномські пагорби, орчі степи, пустелі, сніги, болота, мертві землі, вулкани), переходить порталами, відкриває карту світу, збирає скрині, знаки лідерства та понад 400 артефактів різної рідкості для інвентаря з 14 слотами. Прокачує ранги загонів (10 рангів, від новобранців до легенд), розвиває дерево навичок героя (Сила, Дух, Магія), наймає десятки видів військ 10 рас із бойовим духом зі здібностями (політ, вампіризм, регенерація, магія, отрута, оглушення, таран, розмах, вогняний подих, аури та інші) у замках, переглядає їхні картки в довіднику і б'ється з гоблінами, нежиттю, велетнями й чорним драконом у покрокових боях на гексах. Прототип у дусі King's Bounty чи Heroes.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Alegreya+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: fairy-tale war table, brisk and readable
+   IDEA: a painted campaign map and battle board on a commander's table
+   PICTURE: tile world map with castle, forests, chests and goblin bands; hex battlefield
+   COLOUR and TYPE: meadow greens, royal blue vs crimson, gold for the hero; Cinzel + Alegreya Sans
+   LAYOUT: stats strip, then board with command panel below (beside it on wide screens) */
+:root{color-scheme:light dark;--bg:light-dark(#e6ede0,#0e140d);--ink:light-dark(#17200f,#e5ecdb);--panel:light-dark(#fff,#18211a);--line:light-dark(#c8d3bd,#2b3a29);--muted:light-dark(#566050,#9aa792);--me:#2f5fd0;--foe:#c2283a;--gold:#e8b23a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+h1{font:700 clamp(26px,5vw,38px)/1.05 Cinzel,Georgia,serif;margin:0}
+h3{font:700 15px/1.2 "Alegreya Sans",sans-serif;margin:0 0 8px;color:var(--muted)}
+button{font:inherit;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}button[disabled]{opacity:.4;cursor:default}
+button.main{background:var(--me);border-color:var(--me);color:#fff;font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.wrap{max-width:1240px;margin:0 auto;padding:14px max(3vw,12px) 40px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.stats{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:4px 11px;font-size:14px;white-space:nowrap}.chip b{font-size:15px}
+.game{display:grid;gap:14px}
+@media(min-width:900px){.game{grid-template-columns:minmax(0,1fr) 340px;align-items:start}}
+.board{position:relative;border-radius:18px;padding:8px;box-shadow:0 10px 30px -12px #0006,inset 0 0 0 2px #0002;background:linear-gradient(160deg,#5f9440,#3c6a28)}
+.board svg{display:block;width:100%;height:auto;touch-action:manipulation}
+.map{background:#2e5a22;padding:6px}.map svg{border-radius:12px}
+#cam,#hero{transition:transform .14s linear}
+#msvg{cursor:pointer}.mmb{position:absolute;top:12px;right:12px;width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:10px;border:2px solid #fff;background:#1f2a1ccc;color:#fff;box-shadow:0 4px 14px #0007}.mmb svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}.mmb[aria-pressed=false]{background:#e8b23a;color:#2a1c00}
+.mm{position:absolute;top:12px;right:62px;width:clamp(96px,30%,170px);border:2px solid #fff;border-radius:6px;overflow:hidden;box-shadow:0 4px 14px #0007;cursor:crosshair;background:#0004}.mm svg{display:block;width:100%;height:auto}
+.bob{animation:bob 1.6s ease-in-out infinite}.spin{animation:spin 4s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}@keyframes bob{50%{transform:translateY(-3px)}}
+.side{display:grid;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.card p{margin:0 0 8px}.small{font-size:14px;color:var(--muted)}
+.hire{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.hire small{display:block;color:var(--muted);font-size:13px}.hb{display:flex;gap:6px}.hb button{padding:0 10px}
+.arow{display:flex;justify-content:space-between;gap:8px;font-size:15px;padding:4px 0}.arow span:last-child{white-space:nowrap;color:var(--muted)}
+.note{font-size:13px;color:var(--muted);margin:8px 2px 0}
+.tb{display:flex;gap:8px;flex-wrap:wrap}
+.hb2{display:inline-flex;align-items:center;gap:6px}.hb2 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.menu button{min-height:56px;font-weight:700}.menu #newGame{grid-column:1/-1;color:var(--foe)}
+.rot{display:none;margin:0 0 6px;padding:6px 10px;border-radius:10px;background:var(--gold);color:#2a1c00;font-size:14px}
+.fs .wrap{max-width:none;padding:6px 10px 10px}.fs .top{margin-bottom:4px}.fs h1{font-size:20px}.fs .fsl{display:none}
+.fs .stats{gap:4px;margin-bottom:6px}.fs .chip{font-size:12px;padding:1px 8px}.fs .chip b{font-size:13px}.fs .note{display:none}
+@media (orientation:portrait){.fs .rot{display:block}}
+.land .wrap{max-width:none;padding:4px 10px 6px}.land .top{margin-bottom:4px}.land h1{font-size:20px}.land .stats{margin-bottom:4px;gap:4px}.land .chip{font-size:12px;padding:1px 8px}.land .note{display:none}
+.land .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px}.land .top{grid-column:2;grid-row:1;margin:0}.land h1,.land .fsl{display:none}.land .chip{flex:none}.land .stats{grid-column:1;grid-row:1;flex-wrap:nowrap;overflow-x:auto;margin:0;align-self:center;scrollbar-width:none}.land .rot{grid-column:1/-1}.land .game{grid-column:1/-1;margin-top:6px;grid-template-columns:minmax(0,1fr) minmax(250px,31%);align-items:start;gap:10px}
+.land .board{height:calc(100dvh - var(--hd,90px));display:flex;align-items:center;justify-content:center;padding:4px}
+.land .board svg{width:100%;height:100%}
+.land .side{max-height:calc(100dvh - var(--hd,90px));overflow:auto;gap:8px}.land .card{padding:8px 10px}
+.dlg{position:fixed;inset:0;z-index:20;background:#000a;display:grid;place-items:center;padding:12px}
+.dlg>div{background:var(--panel);border-radius:18px;width:min(660px,100%);max-height:92vh;overflow:auto;padding:16px}
+.dh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}h2{font:700 24px/1.1 Cinzel,Georgia,serif;margin:0}
+.world{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.wc{border:2px solid var(--line);border-radius:8px;padding:3px;font-size:10.5px;overflow-wrap:anywhere;hyphens:auto;line-height:1.2;text-align:center;background:var(--bg)}.wc.here{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.wc svg{display:block;width:100%;height:auto;border-radius:6px}.wc b{display:block;margin-top:3px}.wc span{color:var(--muted)}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:10px 0 14px}
+.slot{min-height:84px;padding:6px!important;display:grid;place-items:center;align-content:center;gap:4px;text-align:center;padding:8px;font-size:13px;line-height:1.2;border-style:dashed}.slot.full{border-style:solid;border-color:var(--gold)}
+.slot small{color:var(--muted)}.aic{width:36px;height:36px;flex:none}
+.lnk{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:2px 8px 2px 2px;border-radius:20px;text-align:left;line-height:1.2}
+.uic{flex:none;display:block}.uic .ic{fill:none;stroke:#fff;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+.dis{min-height:32px;padding:0 8px;font-size:13px;margin-left:6px;color:var(--foe)}
+.arow{align-items:center}.row .lnk{min-height:30px;padding:0 6px;border:0;background:none;font-size:14px}
+.uhead{display:flex;gap:14px;align-items:center;margin-bottom:8px}.uhead p{margin:2px 0 0}
+.ust{width:100%;border-collapse:collapse;margin:8px 0 12px}.ust td{padding:6px 4px;border-bottom:1px solid var(--line)}.ust td:last-child{text-align:right;font-weight:700}
+.abl{padding-left:18px;margin:0 0 10px}.abl li{margin-bottom:6px}
+.bk{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}.mor{display:block;font-size:12px;color:var(--muted)}.mor.m1{color:#2f8f4a}.mor.m-1{color:var(--foe)}
+#unitDlg{z-index:30}#artDlg{z-index:25}
+.tk.capt{stroke:#e8b23a;stroke-width:4}.arow.cap{background:color-mix(in srgb,var(--gold) 14%,transparent);border-radius:10px;padding:4px 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chips button{min-height:34px;padding:0 10px;font-size:13px;border-radius:17px}.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}.chips button[style*="--rc"]{border-color:var(--rc)}
+.afl{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;margin-top:8px}.afi{display:flex;gap:10px;align-items:flex-start;padding:8px;border:1px solid var(--line);border-radius:12px;font-size:14px;line-height:1.25}.afi small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}.afi.nf{opacity:.5}.afi.nf .aic{filter:grayscale(1)}
+.rk{fill:#2a1c00;font:700 8.5px "Alegreya Sans",sans-serif;text-anchor:middle}.rkl{display:block;font-size:12px;color:#b07d12}.xp{display:block;height:4px;width:100%;min-width:80px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:3px}.xp i{display:block;height:100%;background:var(--gold)}
+.badge{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:11px;background:var(--gold);color:#2a1c00;font-weight:700;font-size:13px;margin-left:4px}
+.sktabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}.sktabs button{font-weight:700;border-width:2px}.sktabs button.on{background:var(--bc);border-color:var(--bc);color:#fff}.sktabs small{opacity:.8}
+.sktree{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,128px);gap:0;margin:6px 0 12px}
+.sklines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.skn{position:relative;margin:8px auto;width:min(104px,96%);display:grid;justify-items:center;align-content:center;gap:2px;padding:6px 4px;font-size:12.5px;line-height:1.15;text-align:center;background:var(--panel);border:2px solid var(--line)}
+.skn svg{width:40px;height:40px}.skn circle{fill:var(--line)}.skn g{fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.skn.open{border-color:var(--bc)}.skn.open circle{fill:color-mix(in srgb,var(--bc) 45%,#888)}.skn.got{border-color:var(--bc);box-shadow:0 0 0 2px var(--bc)}.skn.got circle{fill:var(--bc)}
+.skn.lock{opacity:.55}.skn.sel{outline:3px solid var(--gold);outline-offset:2px}.pips{color:var(--bc);letter-spacing:2px;font-size:12px}
+.bag{display:grid;gap:8px}.bi{display:flex;gap:6px}.bi .item{flex:1}.sell{flex:none;padding:0 10px;font-size:14px;line-height:1.1}.sell small{display:block;color:var(--muted)}.bi div.item{border:1px solid var(--line);border-radius:10px;flex:1}.item{display:flex;align-items:center;gap:10px;text-align:left;padding:8px 10px;min-height:56px}.item small{display:block;color:var(--muted)}
+</style>
+<div class="wrap">
+<header class="top"><h1>Звитяга</h1><div class="tb"><button id="bMenu" class="hb2"><svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M-8-6h16M-8 0h16M-8 6h16"/></svg>Меню</button><button id="bFull" class="hb2" aria-pressed="false" title="На весь екран, альбомний режим"><svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M-9-4v-5h5M4-9h5v5M9 4v5H4M-4 9h-5V4"/></svg><span class="fsl">На весь екран</span></button></div></header><p class="rot">Поверніть телефон горизонтально для альбомного режиму.</p>
+<div class="stats" id="stats"></div>
+
+<div class="game" id="mapView">
+<section><div class="board map" id="mapBoard"><svg id="msvg" aria-label="Карта землі"></svg><div class="mm" id="mm" title="Мінікарта: торкніться, щоб піти туди"></div><button class="mmb" id="mmBtn" type="button" aria-label="Мінікарта" aria-pressed="true"><svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M-9-6l6-3 6 3 6-3v15l-6 3-6-3-6 3ZM-3-9v15M3-6v15"/></svg></button></div>
+<p class="note">Торкніться клітинки, щоб іти. Фіолетові портали ведуть у сусідні регіони, золоті кулі — артефакти. Ліс, гори, вода, лід і лава непрохідні. Прогрес зберігається в цьому браузері.</p></section>
+<aside class="side">
+<div class="card" id="mapMsg"></div>
+<div class="card"><h3>Армія · ліміт загону = лідерство ÷ вартість бійця</h3><div id="armyList"></div></div>
+</aside>
+</div>
+
+<style>
+.h{fill:var(--hx1,#74a64c);stroke:#2e5220;stroke-width:1.2;cursor:pointer;transition:fill .2s}.h.alt{fill:var(--hx2,#6c9d45)}
+.h.re{fill:#b4da85}.h.act{fill:#f2cd63}.h.tg{fill:#ef8f7c}.h.st{fill:#a9c5ff}
+.u{pointer-events:none;transition:transform .32s ease,opacity .6s}.u.dead{opacity:0}
+.tk{fill:var(--me);stroke:#fff;stroke-width:2.5}.foe .tk{fill:var(--foe)}#bBoard{perspective:900px}#mapBoard::after,#bBoard::after{content:"";position:absolute;inset:6px;border-radius:12px;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,transparent 58%,rgba(0,0,0,.32))}.mm,.mmb{z-index:2}.over{z-index:3}#bBoard svg{transform:rotateX(16deg);transform-origin:50% 100%}.tkb{fill:#1f3b8a}.foe .tkb{fill:#7c1724}.hs{fill:#0000004d;stroke:#0000004d;stroke-width:1}
+.u.on .ped{stroke:var(--gold);stroke-width:3.5;animation:pulse 1.1s ease-in-out infinite}.u.df .ped{stroke-dasharray:5 3}@keyframes pulse{50%{stroke-width:6}}.fig{animation:breath 2.6s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}@keyframes breath{50%{transform:scaleY(1.03)}}.bd2{transform-box:view-box}
+.ic{fill:none;stroke:#fff;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+.bd{fill:#101810e0}.bt{fill:#fff;font:700 11px "Alegreya Sans",sans-serif;text-anchor:middle}
+.fl{font:700 15px "Alegreya Sans",sans-serif;text-anchor:middle;paint-order:stroke;stroke:#000a;stroke-width:3;animation:up 1s ease-out forwards;pointer-events:none}
+@keyframes up{to{transform:translateY(-28px);opacity:0}}
+.over{position:absolute;inset:0;display:none;place-items:center;background:#0008;border-radius:18px}
+.over.show{display:grid}.over>div{background:var(--panel);padding:22px 26px;border-radius:16px;text-align:center;max-width:86%}
+.over b{display:block;font:700 28px/1.1 Cinzel,serif;margin-bottom:8px}
+#turn{font-weight:700;font-size:17px;display:flex;align-items:center;gap:8px}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.mana{display:flex;align-items:center;gap:10px;margin:8px 0 4px;font-size:14px}
+.bar{flex:1;height:10px;background:var(--line);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:#4a7bea}
+#hint{margin:6px 0 0;font-size:15px;color:var(--muted);min-height:2.6em}
+.acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px}.acts button{padding:0 6px}
+.spells{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.spells button{text-align:left;padding:6px 10px;line-height:1.25}.spells small{display:block;color:var(--muted);font-size:13px}
+.spells button.on{border-color:#4a7bea;box-shadow:inset 0 0 0 2px #4a7bea}
+.queue{display:flex;flex-wrap:wrap;gap:6px}
+.q{display:flex;align-items:center;gap:5px;font-size:13px;padding:3px 8px;border-radius:20px;border:1px solid var(--line)}.q.now{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+.armies{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row{font-size:14px;margin-bottom:6px}.row.gone{opacity:.4;text-decoration:line-through}
+.hp{height:6px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:2px}.hp i{display:block;height:100%}
+#log{margin:0;padding-left:18px;font-size:14px;max-height:180px;overflow:auto}#log li{margin-bottom:3px}
+</style>
+<div class="game" id="battleView" hidden>
+<section><div class="board" id="bBoard"><svg id="bsvg" aria-label="Поле бою"></svg><div class="over" id="over"><div><b id="overT"></b><p id="overP"></p><button class="main" id="toMap">На карту</button></div></div></div>
+<p class="note">Світлі клітинки: куди можна піти. Червоні: кого можна атакувати.</p></section>
+<aside class="side">
+<div class="card"><div id="turn"></div><div class="mana"><span>Мана</span><div class="bar"><i id="mbar"></i></div><b id="mtxt"></b></div><p id="hint"></p></div>
+<div class="card"><div class="acts"><button id="bDef">Захист</button><button id="bWait">Чекати</button><button id="bRun">Відступ</button></div><h3>Книга заклинань · одне за раунд</h3><div id="spells" class="spells"></div></div>
+<div class="card"><h3>Черга ходів</h3><div id="queue" class="queue"></div></div>
+<div class="card armies"><div><h3>Ваша армія</h3><div id="armyMe"></div></div><div><h3>Вороги</h3><div id="armyFoe"></div></div></div>
+<div class="card"><h3>Журнал бою</h3><ol id="log"></ol></div>
+</aside>
+</div>
+</div>
+<div class="dlg" id="worldDlg" hidden><div><div class="dh"><h2>Карта світу</h2><button data-close>Закрити</button></div><p class="small">36 земель, 9 країв. Що далі від Зелених долин, то сильніші вороги. Невідвідані землі приховані туманом.</p><div class="world" id="world"></div></div></div>
+<div class="dlg" id="invDlg" hidden><div><div class="dh"><h2>Інвентар героя</h2><button data-close>Закрити</button></div><p id="bonus" class="small"></p><div class="slots" id="slots"></div><h3>Покращення вдягнутого · до 5 рівня, рівень зберігається назавжди</h3><div id="upList" class="bag" style="margin-bottom:14px"></div><button id="bArts2" style="margin-bottom:10px">Довідник усіх артефактів</button><h3>Сумка · торкніться предмета, щоб вдягнути</h3><div id="bag" class="bag"></div><p id="invMsg" class="small"></p></div></div>
+<div class="dlg" id="unitDlg" hidden><div><div class="dh"><span></span><button data-close>Закрити</button></div><div id="unitBody"></div></div></div>
+<div class="dlg" id="bookDlg" hidden><div><div class="dh"><h2>Довідник військ</h2><button data-close>Закрити</button></div><div id="book"></div></div></div>
+<div class="dlg" id="skillDlg" hidden><div><div class="dh"><h2>Навички героя</h2><button data-close>Закрити</button></div><p class="small" id="skPts"></p><div class="sktabs" id="skTabs"></div><p class="small" id="skDesc"></p><div class="sktree" id="skTree"></div><div class="card" id="skInfo"></div></div></div>
+<div class="dlg" id="menuDlg" hidden><div><div class="dh"><h2>Меню</h2><button data-close>Закрити</button></div><div class="menu"><button id="bWorld">Карта світу</button><button id="bSkill">Навички</button><button id="bInv">Інвентар</button><button id="bBook">Довідник військ</button><button id="bArts">Довідник артефактів</button><button id="bFull2">На весь екран</button><button id="newGame">Нова гра</button></div><p class="small" style="margin-top:10px">Альбомний режим: поверніть телефон горизонтально — карта розтягнеться на всю ширину, а панелі стануть праворуч.</p></div></div>
+<div class="dlg" id="artDlg" hidden><div><div class="dh"><h2>Довідник артефактів</h2><button data-close>Закрити</button></div><p class="small" id="afCount"></p><div class="chips" id="afSlots"></div><div class="chips" id="afRars"></div><div class="afl" id="afList"></div></div></div>
+<script>
+{
+const $=s=>document.getElementById(s),NS='http://www.w3.org/2000/svg',SAVE='zvytyaha-save-v5';
+const T={
+ archer:{n:'Лучники',ic:'bow',hp:14,a:4,d:3,dmg:[2,4],sp:2,init:6,shots:8,lead:5,price:15},
+ sword:{n:'Мечники',ic:'sword',hp:30,a:5,d:6,dmg:[3,5],sp:3,init:5,lead:8,price:25},
+ knight:{n:'Лицарі',ic:'helm',hp:60,a:8,d:8,dmg:[7,10],sp:4,init:7,lead:25,price:100},
+ priest:{n:'Священики',ic:'cross',hp:24,a:5,d:5,dmg:[4,6],sp:2,init:4,shots:6,lead:15,price:50},
+ cav:{n:'Важка кавалерія',ic:'horse',hp:70,a:9,d:9,dmg:[8,12],sp:5,init:7,lead:35,price:150,regen:1},
+ vampire:{n:'Вампіри',ic:'vamp',hp:45,a:7,d:6,dmg:[5,8],sp:4,init:6,lead:25,price:90,drain:1,undead:1},
+ elf:{n:'Ельфи-лучники',ic:'elf',hp:20,a:6,d:4,dmg:[3,5],sp:3,init:7,shots:10,double:1,lead:12,price:45},
+ dwarf:{n:'Гноми-захисники',ic:'dwarf',hp:50,a:6,d:10,dmg:[4,7],sp:2,init:3,tough:1,lead:18,price:60},
+ mage:{n:'Маги',ic:'mage',hp:30,a:7,d:4,dmg:[6,9],sp:2,init:5,shots:5,magic:1,lead:30,price:120},
+ griffin:{n:'Грифони',ic:'griffin',hp:55,a:8,d:7,dmg:[7,11],sp:6,init:8,fly:1,lead:30,price:130},
+ ent:{n:'Енти',ic:'ent',hp:140,a:9,d:12,dmg:[10,16],sp:2,init:2,counter:1,lead:60,price:250},
+ paladin:{n:'Паладини',ic:'paladin',hp:90,a:12,d:12,dmg:[12,18],sp:4,init:6,holy:1,lead:70,price:350},
+ golddragon:{n:'Золоті дракони',ic:'gdragon',hp:400,a:16,d:14,dmg:[30,45],sp:7,init:6,fly:1,lead:400,price:2500},
+ goblin:{n:'Гобліни',ic:'gob',hp:10,a:3,d:2,dmg:[1,3],sp:3,init:4},
+ orcbow:{n:'Орки-метальники',ic:'jav',hp:16,a:4,d:3,dmg:[2,4],sp:2,init:3,shots:6},
+ wolf:{n:'Вовки',ic:'wolf',hp:22,a:6,d:3,dmg:[3,5],sp:5,init:6},
+ bandit:{n:'Розбійники',ic:'bandit',hp:20,a:5,d:4,dmg:[3,5],sp:3,init:5},
+ xbow:{n:'Арбалетники',ic:'xbow',hp:18,a:6,d:4,dmg:[3,6],sp:2,init:3,shots:6},
+ orc:{n:'Орки',ic:'orc',hp:35,a:7,d:5,dmg:[5,8],sp:3,init:4},
+ scorp:{n:'Скорпіони',ic:'scorp',hp:45,a:8,d:8,dmg:[6,9],sp:4,init:4},
+ mummy:{n:'Мумії',ic:'mummy',hp:50,a:7,d:7,dmg:[6,10],sp:2,init:2,undead:1},
+ giant:{n:'Крижані велетні',ic:'giant',hp:150,a:11,d:9,dmg:[18,26],sp:3,init:3},
+ skeleton:{n:'Скелети',ic:'skull',hp:18,a:5,d:6,dmg:[3,5],sp:3,init:4,undead:1},
+ skelbow:{n:'Скелети-лучники',ic:'bbow',hp:15,a:5,d:4,dmg:[3,5],sp:2,init:3,shots:8,undead:1},
+ zombie:{n:'Зомбі',ic:'zombie',hp:40,a:4,d:4,dmg:[4,6],sp:2,init:2,undead:1},
+ ghost:{n:'Привиди',ic:'ghost',hp:25,a:7,d:6,dmg:[4,7],sp:5,init:5,fly:1,undead:1},
+ spider:{n:'Велетенські павуки',ic:'spider',hp:30,a:7,d:5,dmg:[4,7],sp:5,init:5},
+ lich:{n:'Лічі',ic:'lich',hp:60,a:10,d:8,dmg:[10,15],sp:2,init:4,shots:6,magic:1,undead:1},
+ demon:{n:'Демони',ic:'demon',hp:120,a:12,d:10,dmg:[15,22],sp:4,init:5},
+ troll:{n:'Тролі',ic:'troll',hp:110,a:9,d:6,dmg:[14,20],sp:3,init:4},
+ ogre:{n:'Огри',ic:'ogre',hp:80,a:9,d:7,dmg:[10,14],sp:3,init:3},
+ dragon:{n:'Чорні дракони',ic:'dragon',hp:600,a:15,d:12,dmg:[40,60],sp:6,init:5,fly:1}
+};
+Object.assign(T,{
+ druid:{n:'Друїди',ic:'druid',hp:35,a:7,d:6,dmg:[5,8],sp:2,init:5,shots:6,magic:1,lead:28,price:110},
+ dryad:{n:'Дріади',ic:'dryad',hp:18,a:5,d:5,dmg:[3,5],sp:6,init:9,fly:1,lead:10,price:40},
+ unicorn:{n:'Єдинороги',ic:'unicorn',hp:85,a:10,d:10,dmg:[9,13],sp:5,init:7,holy:1,lead:60,price:300},
+ thunder:{n:'Громовержці',ic:'thunder',hp:35,a:8,d:8,dmg:[6,9],sp:2,init:4,shots:6,tough:1,lead:25,price:100},
+ golem:{n:'Залізні големи',ic:'golem',hp:130,a:9,d:14,dmg:[10,14],sp:2,init:2,tough:1,lead:65,price:280},
+ bear:{n:'Бойові ведмеді',ic:'bear',hp:70,a:10,d:8,dmg:[8,12],sp:4,init:6,counter:1,lead:35,price:150},
+ imp:{n:'Біси',ic:'imp',hp:14,a:5,d:3,dmg:[2,4],sp:5,init:8,fly:1,lead:6,price:20},
+ hound:{n:'Пекельні пси',ic:'hound',hp:40,a:9,d:5,dmg:[6,9],sp:6,init:8,lead:20,price:70},
+ succubus:{n:'Суккуби',ic:'succ',hp:45,a:9,d:6,dmg:[7,10],sp:3,init:6,shots:6,drain:1,lead:30,price:130},
+ lizard:{n:'Ящіролюди-воїни',ic:'lizard',hp:35,a:7,d:7,dmg:[5,8],sp:3,init:5,lead:14,price:45},
+ lizthrow:{n:'Ящіролюди-метальники',ic:'lizjav',hp:25,a:7,d:5,dmg:[4,7],sp:3,init:5,shots:8,lead:12,price:45},
+ basilisk:{n:'Василіски',ic:'basilisk',hp:90,a:10,d:10,dmg:[10,15],sp:3,init:4,tough:1,lead:45,price:220},
+ hydra:{n:'Гідри',ic:'hydra',hp:250,a:13,d:11,dmg:[20,30],sp:3,init:3,counter:1,regen:1,lead:110,price:700},
+ barbarian:{n:'Варвари',ic:'barb',hp:40,a:9,d:4,dmg:[6,10],sp:4,init:6,lead:15,price:50},
+ shaman:{n:'Шамани',ic:'shaman',hp:30,a:7,d:5,dmg:[5,8],sp:2,init:5,shots:6,magic:1,lead:25,price:100},
+ yeti:{n:'Йєті',ic:'yeti',hp:100,a:11,d:9,dmg:[11,16],sp:4,init:5,tough:1,lead:50,price:250}
+});
+Object.assign(T.goblin,{lead:3,price:8});Object.assign(T.orcbow,{lead:6,price:22});Object.assign(T.orc,{lead:14,price:50});Object.assign(T.troll,{lead:45,price:200,regen:1});Object.assign(T.ogre,{lead:30,price:120});
+Object.assign(T.skeleton,{lead:6,price:20});Object.assign(T.skelbow,{lead:7,price:30});Object.assign(T.ghost,{lead:15,price:55});Object.assign(T.lich,{lead:50,price:260});Object.assign(T.demon,{lead:60,price:320});Object.assign(T.giant,{lead:90,price:500});Object.assign(T.xbow,{lead:9,price:35});
+const ABMAP={noret:'vampire wolf hound ghost',poison:'spider scorp lizthrow zombie',stun:'golem ogre giant basilisk troll',pierce:'xbow thunder demon orcbow',cleave:'barbarian hydra giant ent',breath:'dragon golddragon hound',rage:'orc bear yeti demon',crit:'bandit dryad imp archer',charge:'knight cav unicorn',shieldwall:'sword dwarf lizard golem mummy',fearless:'paladin dwarf barbarian skeleton skelbow zombie ghost lich mummy golem',evade:'ghost dryad imp elf goblin',twice:'griffin lizard',healer:'priest druid shaman',aura:'paladin unicorn lich'};
+for(const[a,l]of Object.entries(ABMAP))for(const t of l.split(' '))T[t][a]=1;
+T.captain={n:'Архівампір',ic:'captain',hp:200,a:10,d:10,dmg:[15,22],sp:4,init:7,aura:1,counter:1,fearless:1,drain:1,undead:1,captain:1};
+const RACE={hero:'Командир',human:'Люди',elf:'Ельфи',dwarf:'Гноми',orc:'Орки',north:'Північ',lizard:'Ящіролюди',undead:'Нежить',demon:'Демони',beast:'Звірі',dragon:'Дракони'};
+const RMAP={hero:'captain',human:'archer sword knight priest cav paladin mage xbow bandit',elf:'elf druid dryad unicorn griffin ent',dwarf:'dwarf thunder golem bear',orc:'goblin orcbow orc troll ogre',north:'barbarian shaman yeti giant',lizard:'lizard lizthrow basilisk hydra',undead:'vampire skeleton skelbow zombie ghost lich mummy',demon:'imp hound succubus demon',beast:'wolf spider scorp',dragon:'golddragon dragon'};
+for(const[r,l]of Object.entries(RMAP))for(const t of l.split(' '))T[t].race=r;
+const HATE={human:['undead','demon'],elf:['undead','demon','orc'],dwarf:['undead','demon','orc'],orc:['elf','dwarf'],north:['undead','demon']};
+const morale=(t,types)=>{const r=T[t].race;if(types.length>1&&types.every(x=>T[x].race===r))return 1;if(!T[t].fearless&&types.some(x=>(HATE[r]||[]).includes(T[x].race)))return -1;return 0};
+const MORN={2:'бойовий',1:'високий',0:'звичайний','-1':'низький'};
+const BR=[['Сила','#c2283a','Військова справа: атака, захист і бій'],['Дух','#2f8f4a','Командування: лідерство, золото й бойовий дух'],['Магія','#2f5fd0','Чарівництво: мана, сила й нові заклинання']];
+const SKI={skull:'<circle r="8" cy="-3"/><path d="M-4 5v6h8V5M-3-3h.1M3-3h.1"/>',banner:'<path d="M-8 12V-12M-8-11h15l-3 5 3 5H-8M-3-8v4"/>',sword:'<path d="M-8 9L7-6M2-8l7-1-1 7M-8 1l8 8"/>',shield:'<path d="M0-11l9 3v6c0 7-4 11-9 13-5-2-9-6-9-13v-6Z"/>',bow:'<path d="M-5-11Q10 0-5 11M-5-11V11M-10 0H9"/>',fist:'<path d="M-7 10V-4h14v14ZM-7-4v-6M-3-4v-8M1-4v-8M5-4v-6"/>',axes:'<path d="M-9 11L7-5M9 11L-7-5M5-9c4 0 6 3 6 6M-5-9c-4 0-6 3-6 6"/>',crown:'<path d="M-10 8h20V-6l-5 5-5-8-5 8-5-5Z"/>',flag:'<path d="M-6 12V-12M-6-12h14l-4 5 4 5H-6"/>',coin:'<circle r="9"/><path d="M0-5v10M-3-3h5a2 2 0 0 1 0 4h-4a2 2 0 0 0 0 4h5"/>',cross:'<path d="M-3-10h6v7h7v6h-7v7h-6V3h-7v-6h7Z"/>',sun:'<circle r="5"/><path d="M0-12v3M0 9v3M-12 0h3M9 0h3M-8-8l2 2M6 6l2 2M8-8l-2 2M-6 6l-2 2"/>',chest:'<path d="M-10-2h20v11h-20ZM-10-2c0-6 20-6 20 0M-2 0h4v4h-4Z"/>',star:'<path d="M0-11l3 7h8l-6 5 2 8-7-4-7 4 2-8-6-5h8Z"/>',book:'<path d="M-10-8c4-2 7-2 10 0 3-2 6-2 10 0v16c-4-2-7-2-10 0-3-2-6-2-10 0ZM0-8v16"/>',bolt:'<path d="M2-12L-7 2h7l-3 10 10-14H0Z"/>',eye:'<circle r="9"/><circle r="3"/><path d="M0-12v-1"/>',flame:'<path d="M0 11c-6 0-8-4-8-8 0-5 4-7 4-12 3 2 4 5 4 7 1-2 2-3 2-5 4 3 6 6 6 10 0 4-3 8-8 8Z"/>',hour:'<path d="M-7-11h14M-7 11h14M-6-11c0 7 12 7 12 11s-12 4-12 11M6-11c0 7-12 7-12 11s12 4 12 11"/>',hat:'<path d="M-11 9h22M-7 9L1-12 7 9"/><path d="M5-10l1.5 3h3l-2.5 2 1 3-3-2"/>'};
+const SK=[
+ {id:'atk',b:0,p:[0,0],ic:'sword',n:'Напад',max:3,ds:r=>`+${r} до атаки всіх військ`},
+ {id:'def',b:0,p:[0,2],ic:'shield',n:'Стійкість',max:3,ds:r=>`+${r} до захисту всіх військ`},
+ {id:'archery',b:0,p:[1,0],ic:'bow',n:'Лучництво',max:3,ds:r=>`стрільці завдають +${10*r}% шкоди`,req:[['atk',1]]},
+ {id:'fist',b:0,p:[1,1],ic:'fist',n:'Залізний кулак',max:3,ds:r=>`ближній бій +${10*r}% шкоди`,req:[['atk',2]]},
+ {id:'ctr',b:0,p:[1,2],ic:'axes',n:'Контрудар',max:2,ds:r=>`відповіді на удари +${25*r}% шкоди`,req:[['def',2]]},
+ {id:'gen',b:0,p:[2,1],ic:'crown',n:'Полководець',max:1,ds:()=>'+1 до швидкості й ініціативи всіх військ',req:[['fist',2],['ctr',1]]},
+ {id:'lead',b:1,p:[0,0],ic:'flag',n:'Лідерство',max:3,ds:r=>`+${30*r} лідерства`},
+ {id:'legion',b:1,p:[0,1],ic:'banner',n:'Розширена армія',max:2,ds:r=>`+${r} загін в армії (${5+r} замість 5)`},
+ {id:'trade',b:1,p:[0,2],ic:'coin',n:'Торгівля',max:3,ds:r=>`найм військ дешевший на ${10*r}%`},
+ {id:'aid',b:1,p:[1,0],ic:'cross',n:'Перша допомога',max:3,ds:r=>`після перемоги повертається ${15*r}% полеглих`,req:[['lead',1]]},
+ {id:'insp',b:1,p:[1,1],ic:'sun',n:'Натхнення',max:2,ds:r=>r<2?'низький дух більше не знижує шкоду':'+1 до духу всіх загонів',req:[['lead',2]]},
+ {id:'loot',b:1,p:[1,2],ic:'chest',n:'Шукач скарбів',max:2,ds:r=>`+${15*r}% золота, трофеї частіше на ${10*r}%`,req:[['trade',1]]},
+ {id:'fame',b:1,p:[2,1],ic:'star',n:'Слава',max:1,ds:()=>'+50% досвіду за перемоги',req:[['insp',1],['loot',1]]},
+ {id:'wis',b:2,p:[0,0],ic:'book',n:'Мудрість',max:3,ds:r=>`+${5*r} до запасу мани`},
+ {id:'pow',b:2,p:[0,2],ic:'bolt',n:'Сила чар',max:3,ds:r=>`заклинання сильніші на ${15*r}%`},
+ {id:'med',b:2,p:[1,0],ic:'eye',n:'Медитація',max:3,ds:r=>`після бою +${5*r} мани`,req:[['wis',1]]},
+ {id:'time',b:2,p:[1,1],ic:'hour',n:'Магія часу',max:1,ds:()=>'нове заклинання «Уповільнення»: −2 до швидкості ворога',req:[['pow',2]]},
+ {id:'fire',b:2,p:[1,2],ic:'flame',n:'Вогняна магія',max:1,ds:()=>'нове заклинання «Вогняна куля»: шкода цілі та всім ворогам поруч',req:[['pow',1]]},
+ {id:'tact',b:0,p:[0,1],ic:'hour',n:'Тактика',max:2,ds:r=>`+${r} до ініціативи всіх військ`},
+ {id:'sniper',b:0,p:[2,0],ic:'bow',n:'Снайпер',max:2,ds:r=>`стрільці: +${r} постр., без штрафу за відстань`,req:[['archery',2]]},
+ {id:'wall',b:0,p:[2,2],ic:'shield',n:'Залізна стіна',max:3,ds:r=>`війська отримують на ${5*r}% менше шкоди`,req:[['def',3]]},
+ {id:'necro',b:1,p:[2,0],ic:'skull',n:'Некромантія',max:3,ds:r=>`після перемоги ${4*r}% убитих ворогів встають скелетами у вашій армії`,req:[['aid',2]]},
+ {id:'tax',b:1,p:[2,2],ic:'coin',n:'Податки',max:3,ds:r=>`при переході в іншу землю +${40*r}×(рівень землі) золота`,req:[['loot',1]]},
+ {id:'source',b:2,p:[0,1],ic:'eye',n:'Джерело сили',max:3,ds:r=>`при переході в іншу землю +${5*r} мани`},
+ {id:'bloodmag',b:2,p:[2,0],ic:'flame',n:'Магія крові',max:1,ds:()=>'нове заклинання «Кривава жага»: загін п’є кров до кінця бою',req:[['med',2]]},
+ {id:'armag',b:2,p:[2,2],ic:'bolt',n:'Армагеддон',max:1,ds:()=>'нове заклинання «Армагеддон»: шкода всім ворогам на полі',req:[['pow',3],['fire',1]]},
+ {id:'arch',b:2,p:[2,1],ic:'hat',n:'Архімаг',max:1,ds:()=>'два заклинання за раунд замість одного',req:[['med',2],['fire',1]]}
+];
+const SKM=Object.fromEntries(SK.map(x=>[x.id,x]));
+const MINE=Object.keys(T).filter(t=>T[t].price),MAXST=7,SLOT=[[0,1],[1,2],[1,4],[0,5],[0,3],[1,6],[1,0]],FSLOT=[[8,1],[7,2],[7,4],[8,5],[8,3]];
+const LORE={archer:'Сільські стрільці з тисовими луками. Дешеві й незамінні на початку походу.',sword:'Піхота королівства в кольчугах. Тримають лінію і прикривають стрільців.',knight:'Важкоозброєні вершники-дворяни. Сильний удар і міцна броня.',priest:'Служителі світла, що б’ють святим вогнем на відстані.',cav:'Закуті в лати вершники на бойових конях. Їхні рани гояться просто в бою.',vampire:'Шляхетні кровопивці. Що більше шкоди завдають, то швидше повертаються до сил.',elf:'Лісові стрільці, що випускають дві стріли швидше, ніж ворог моргне.',dwarf:'Підземні воїни у важких обладунках. Удари ворогів ковзають по їхніх щитах.',mage:'Учені чарівники. Їхні вогняні кулі пропалюють будь-яку броню.',griffin:'Крилаті звірі, що перелітають через ряди ворогів просто на їхніх стрільців.',ent:'Давні деревні велетні. Повільні, але відповідають на кожен удар.',paladin:'Святі воїни ордену. Нищівні проти нежиті.',golddragon:'Найсильніші створіння світу. Служать лише героям, гідним легенд.',goblin:'Дрібні, злі й численні. Беруть кількістю.',orcbow:'Орки, що метають важкі дротики з-за спин родичів.',wolf:'Швидкі хижаки, що першими налітають на слабких.',bandit:'Лісові грабіжники з кийками й ножами.',xbow:'Найманці з арбалетами. Влучно б’ють з далекої відстані.',orc:'Кремезні воїни орди з ятаганами.',scorp:'Панцирні пустельні хижаки з отруйним жалом.',mummy:'Стародавні вартові гробниць, загорнуті в саван.',giant:'Велетні з вічної криги. Один удар здатен знести цілий загін.',skeleton:'Кістяні воїни, підняті некромантією.',skelbow:'Мертві стрільці, що не знають утоми.',zombie:'Повільні, але живучі мерці.',ghost:'Безтілесні тіні, які пролітають крізь будь-які перешкоди.',spider:'Велетенські павуки з лісових нетрів.',lich:'Мертві чаклуни, чия магія ігнорує броню.',demon:'Створіння полум’я з глибин вулкана.',troll:'Здоровенні тролі з кам’яними кийками.',ogre:'Тупі та сильні людожери з гір.',dragon:'Володар Вогняних гір. Найнебезпечніший ворог королівства.'};
+Object.assign(LORE,{druid:'Хранителі пущі, що б’ють силою самої природи.',dryad:'Лісові духи, швидкі й невловимі, як вітер у кронах.',unicorn:'Священні звірі ельфів. Їхній ріг палить нежить.',thunder:'Гноми з громовими рушницями. Міцні, як скеля.',golem:'Залізні вартові гномських брам, виковані рунними майстрами.',bear:'Гномські бойові ведмеді, що відповідають на кожен удар.',imp:'Дрібні крилаті біси, вісники пекла.',hound:'Вогнедишні пси, що першими зриваються в атаку.',succubus:'Спокусливі демониці, що п’ють життя на відстані.',lizard:'Лускаті воїни боліт зі щитами з черепашачих панцирів.',lizthrow:'Ящіролюди, що метають отруйні списи.',basilisk:'Важкі рептилії з кам’яною шкірою.',hydra:'Багатоголові чудовиська. Голови відростають, а гнів не вщухає.',barbarian:'Люті воїни півночі. Сильний удар, мало броні.',shaman:'Шамани льоду, що кличуть духів предків.',yeti:'Сніжні велетні з шерстю, крізь яку не пробитися.'});
+Object.assign(LORE,{captain:'Древній володар ночі, що присягнув на вірність герою. Один воїн, але сильніший за цілий загін: п’є кров ворогів, загоюючи рани просто в бою, росте в силі разом із героєм і після кожної битви знову стає до лав.'});
+const ABL={shots:['Стрілець','атакує здалеку; поруч із ворогом б’ється врукопашну з половинною шкодою; на відстані понад 6 клітинок — половинна шкода'],regen:['Регенерація','на початку свого ходу повністю лікує пораненого бійця'],drain:['Вампіризм','лікується на половину завданої шкоди й піднімає полеглих до початкової кількості'],double:['Подвійний постріл','стріляє двічі за один хід'],tough:['Стійкість','отримує на 30% менше шкоди'],magic:['Магічна атака','ігнорує захист цілі'],fly:['Політ','перелітає через загони й каміння'],counter:['Невтомний','відповідає на кожну атаку, а не лише на першу'],holy:['Святий удар','+50% шкоди проти нежиті'],undead:['Нежить','вразлива до святого удару паладинів'],captain:['Особливий юніт героя','не займає місця загону й не потребує лідерства; сила росте з рівнем героя; після бою завжди повертається з повним здоров’ям'],
+ noret:['Без відповіді','ворог не відповідає на її удари'],poison:['Отрута','отруєна ціль 3 ходи втрачає по 20% завданої шкоди'],stun:['Оглушення','20% шанс, що ціль пропустить наступний хід'],pierce:['Бронебійність','ігнорує половину захисту цілі'],cleave:['Розмах','у ближньому бою б’є ще й усіх інших ворогів поруч на 50%'],breath:['Вогняний подих','обпікає ворогів довкола цілі на 50% шкоди'],rage:['Лють','+50% шкоди, коли в загоні лишилося менше половини бійців'],crit:['Критичний удар','20% шанс завдати подвійної шкоди'],charge:['Таран','+10% шкоди за кожну клітинку розгону перед атакою'],shieldwall:['Стіна щитів','отримує вдвічі менше шкоди від стрільців'],fearless:['Безстрашність','дух ніколи не падає нижче звичайного'],evade:['Ухилення','20% шанс повністю уникнути удару'],twice:['Подвійний удар','у ближньому бою б’є двічі'],healer:['Цілитель','на початку ходу лікує найбільш пораненого союзника (4 HP за бійця) і може піднімати полеглих'],aura:['Бойова аура','союзники поруч отримують +2 до атаки й захисту']};
+const ICON={
+ captain:'<path d="M-11 11L0-4 11 11M-6 4h12M-3 4l1 5M3 4l-1 5M-8-5l2-6 3 4 2-5 2 5 3-4 2 6"/>',
+ druid:'<path d="M-6 12L4-8M4-8c4-1 7 1 7 5-4 1-6-1-7-5Z"/>',
+ dryad:'<circle r="3"/><path d="M0-3c-2-5 2-9 0-9M3 0c5-2 9 2 9 0M0 3c2 5-2 9 0 9M-3 0c-5 2-9-2-9 0"/>',
+ unicorn:'<path d="M-7 11L-3 1-7-4l7-2 4-4 2 3 6-6-3 8 2 4-4 2v9"/>',
+ thunder:'<path d="M2-12L-7 2h7l-3 10 10-14H0Z"/>',
+ golem:'<path d="M-8-10h16v12h-16ZM-4-5h.1M4-5h.1M-4-1h8M-10 4v8M10 4v8"/>',
+ bear:'<circle r="6" cy="4"/><circle r="2.5" cx="-7" cy="-4"/><circle r="2.5" cx="-2.5" cy="-8"/><circle r="2.5" cx="2.5" cy="-8"/><circle r="2.5" cx="7" cy="-4"/>',
+ imp:'<circle r="6" cy="-2"/><path d="M-4-7l-3-5M4-7l3-5M0 4c0 6 6 6 8 3l2 2"/>',
+ hound:'<path d="M-10-4l6-6 4 4h8l2 5-6 3-3 7h-6l-1-7Z"/>',
+ succ:'<path d="M0 8C-6 3-8-1-5-4s5 0 5 2c0-2 2-5 5-2s1 7-5 12ZM-6-4l-6-6M6-4l6-6"/>',
+ lizard:'<path d="M-11 4c4-6 10-8 15-6l7 3-7 3c-5 2-11 2-15 0ZM3-2h.1M-11 4l-1 6"/>',
+ lizjav:'<path d="M0 12V-8M-6-12v6h12v-6M0-12v4"/>',
+ basilisk:'<path d="M-11 0c6-8 16-8 22 0-6 8-16 8-22 0Z"/><circle r="3"/>',
+ hydra:'<path d="M-6 12c0-8-6-8-6-16M0 12V-10M6 12c0-8 6-8 6-16"/><circle cx="-12" cy="-5" r="2"/><circle cx="0" cy="-11" r="2"/><circle cx="12" cy="-5" r="2"/>',
+ barb:'<path d="M-9 11L7-5M9 11L-7-5M5-9c4 0 6 3 6 6M-5-9c-4 0-6 3-6 6"/>',
+ shaman:'<path d="M0 12V-3"/><circle r="5" cy="-7"/><path d="M5-10l6-2M5-6h6"/>',
+ yeti:'<path d="M-9 8l-2-10 4-6 3 3 4-4 4 4 3-3 4 6-2 10Z"/><path d="M-4-1h.1M4-1h.1M-3 4h6"/>',
+ elf:'<path d="M-10 10C-10-2-2-10 10-10C10 2 2 10-10 10ZM-10 10L5-5"/>',
+ dwarf:'<path d="M-8-2a8 7 0 0 1 16 0ZM-8-2l-4-7M8-2l4-7M-6-2l6 13 6-13"/>',
+ mage:'<path d="M-11 9h22M-7 9L1-12 7 9M-3 1h7"/>',
+ griffin:'<path d="M-11 6C-6-8 4-11 11-10C6-6 6-2 9 2C3 1 1 4 2 8C-2 5-7 5-11 6Z"/>',
+ ent:'<path d="M0 12V-1M0 3l-6-5M0 0l5-4M-9-5a9 8 0 0 1 18 0c0 4-4 6-9 6s-9-2-9-6"/>',
+ paladin:'<path d="M0-11l9 3v6c0 7-4 11-9 13-5-2-9-6-9-13v-6ZM0-6v12M-4-1h8"/>',
+ gdragon:'<path d="M-11 4l6-9 9-3 7 5-5 1 4 4-8-1-3 6ZM-1-5h.1"/>',
+ jav:'<path d="M-11 11L9-9M9-9l-7 1M9-9l-1 7M-5 5l-4-1M-5 5l1 4"/>',
+ xbow:'<path d="M-10-5H10M0-10V11M-10-5Q0 5 10-5"/>',
+ mummy:'<circle r="9"/><path d="M-9-3l18-3M-9 3l18-3M-8 7l14-3"/>',
+ giant:'<path d="M0-12V12M-10-6l20 12M-10 6l20-12M-3-12l3 3 3-3M-3 12l3-3 3 3"/>',
+ bbow:'<path d="M-5-9Q10 0-5 9M-5-9V9"/><circle r="2.5" cx="-5" cy="-10"/><circle r="2.5" cx="-5" cy="10"/>',
+ zombie:'<path d="M-6 12V0l-3-8M-6 0V-10M-2 0V-11M2 0V-10M6 2V-6M-6 12h9l5-10"/>',
+ spider:'<circle r="5"/><path d="M-4-3l-6-5-2 4M4-3l6-5 2 4M-5 0h-7M5 0h7M-4 3l-6 5-2-3M4 3l6 5 2-3"/>',
+ lich:'<circle r="7" cy="1"/><path d="M-7-5l2-7 3 4 2-5 2 5 3-4 2 7M-3 9v3M3 9v3"/>',
+ demon:'<path d="M-6-3a6 7 0 0 0 12 0v6a6 7 0 0 1-12 0ZM-6-3c-3-3-4-7-3-10M6-3c3-3 4-7 3-10"/>',
+ sword:'<path d="M-8 9L7-6M2-8l7-1-1 7M-8 1l8 8M-11 12l3-3"/>',
+ bow:'<path d="M-5-11Q10 0-5 11M-5-11V11M-10 0H9M5-4l4 4-4 4"/>',
+ helm:'<path d="M-9 9V-1Q-9-11 0-11Q9-11 9-1V9ZM-9 0H9M0 0V9"/>',
+ cross:'<path d="M0-12V12M-8-4H8"/>',
+ horse:'<path d="M-7 11L-2-1-5-10 2-7 9-2 7 2 1 0 3 11"/>',
+ vamp:'<path d="M-11 10L0-11 11 10M-6 1h12M-3 1l1 5M3 1l-1 5"/>',
+ gob:'<circle r="6" cy="1"/><path d="M-6-1L-13-8-4-5M6-1l7-7-9 3"/>',
+ wolf:'<path d="M-9-10L-4-3H4L9-10 7 5 0 11-7 5Z"/>',
+ bandit:'<path d="M-9 0a9 9 0 0 1 18 0M-9 0h18M-7 11L7-3"/>',
+ orc:'<circle r="7" cy="-1"/><path d="M-4 3l-2 6M4 3l2 6M-10-4h20"/>',
+ scorp:'<path d="M-8 8h10a5 5 0 0 0 0-10h-3a4 4 0 0 1 0-8l3 2M-10 4l-3 3M-6 8l-2 4"/>',
+ skull:'<circle r="7" cy="-3"/><path d="M-4 4v6h8V4"/>',
+ ghost:'<path d="M-8 10V-2a8 8 0 0 1 16 0v12l-4-3-4 3-4-3Z"/>',
+ troll:'<path d="M-9 11L3-4"/><ellipse cx="5" cy="-7" rx="6" ry="5"/><path d="M1-11l-2-3M9-11l2-3"/>',
+ ogre:'<circle r="8" cy="-2"/><path d="M-5 0h10M-8 11h16"/>',
+ dragon:'<path d="M-12 3L-3-2 0-11 3-2 12 3 3 2 0 11-3 2Z"/>'
+};
+/* ---------- artifacts ---------- */
+const AIC={shoulder:'<path d="M-12 6c0-10 6-14 12-14s12 4 12 14M-12 6h24"/>',mount:'<path d="M-7 11L-2-1-5-10 2-7 9-2 7 2 1 0 3 11"/>',banner:'<path d="M-8 12V-12M-8-11h15l-3 5 3 5H-8"/>',relic:'<path d="M-7 10h14M-5 10V0h10v10M-7 0h14M0-11l4 6H-4Z"/>',weapon:'<path d="M-8 9L7-6M2-8l7-1-1 7M-8 1l8 8M-11 12l3-3"/>',helm:'<path d="M-9 9V-1Q-9-11 0-11Q9-11 9-1V9ZM-9 0H9M0 0V9"/>',armor:'<path d="M-10-7l5-4h10l5 4-3 6h-3v12h-8V-1h-3Z"/>',shield:'<path d="M0-11l9 3v6c0 7-4 11-9 13-5-2-9-6-9-13v-6Z"/>',gloves:'<path d="M-7 10V-4h14v14ZM-7-4v-6M-3-4v-8M1-4v-8M5-4v-6"/>',belt:'<path d="M-12-3h24v6h-24ZM-4-5h8v10h-8Z"/>',boots:'<path d="M-6-11h7v12l8 4v4h-15Z"/>',cloak:'<path d="M-4-11h8l7 22h-22ZM0-11v22"/>',amulet:'<path d="M-7-12Q0 0 7-12"/><circle r="5" cy="4"/>',ring:'<circle r="7" cy="3"/><path d="M-3-7l3-4 3 4-3 3Z"/>'};
+const SLOTS=[['weapon','Зброя'],['helm','Шолом'],['armor','Броня'],['shield','Щит'],['gloves','Рукавиці'],['belt','Пояс'],['boots','Чоботи'],['cloak','Плащ'],['amulet','Амулет'],['ring','Кільце'],['shoulder','Наплічники'],['mount','Скакун'],['banner','Прапор'],['relic','Реліквія']];
+const RAR=[null,{n:'звичайний',c:'#a9b3a1',p:100},{n:'рідкісний',c:'#4a86e8',p:250},{n:'епічний',c:'#a05be8',p:600},{n:'легендарний',c:'#e8b23a',p:2000}];
+const ART={
+ dawn:{n:'Меч Світанку',slot:'weapon',fx:{atk:5,rng:.1}},
+ berserk:{n:'Сокира Берсерка',slot:'weapon',fx:{atk:8,def:-1}},
+ general:{n:'Шолом Полководця',slot:'helm',fx:{lead:150,atk:1}},
+ sage:{n:'Корона Мудреця',slot:'helm',fx:{mana:25,spell:.6}},
+ dragonc:{n:'Корона Дракона',slot:'helm',fx:{atk:6,def:6,lead:200,spd:1}},
+ dwarf:{n:'Кольчуга Гнома',slot:'armor',fx:{def:5,lead:30}},
+ mage:{n:'Мантія Архімага',slot:'cloak',fx:{mana:20,spell:.4}},
+ shadow:{n:'Плащ Тіней',slot:'cloak',fx:{atk:2,def:4,spd:1}},
+ warden:{n:'Щит Вартового',slot:'shield',fx:{def:7}},
+ titan:{n:'Рукавиці Титана',slot:'gloves',fx:{atk:6,lead:60}},
+ giantbelt:{n:'Пояс Велетня',slot:'belt',fx:{lead:150,def:3}},
+ swift:{n:'Чоботи-скороходи',slot:'boots',fx:{spd:2,mana:10}},
+ blood:{n:'Амулет Крові',slot:'amulet',fx:{drain:1,atk:2,def:2}},
+ steed:{n:'Амулет Скакуна',slot:'amulet',fx:{spd:1,atk:2,lead:40}},
+ archer:{n:'Кільце Лучника',slot:'ring',fx:{shots:4,rng:.5}},
+ gold:{n:'Кільце Скарбника',slot:'ring',fx:{gold:.75,lead:30}},
+ aegis:{n:'Наплічники Титана',slot:'shoulder',fx:{def:5,atk:2}},
+ pegasus:{n:'Пегас',slot:'mount',fx:{spd:2,def:2}},
+ warbanner:{n:'Штандарт Імперії',slot:'banner',fx:{atk:3,def:3,lead:80}},
+ grail:{n:'Святий Грааль',slot:'relic',fx:{mana:15,xp:.4}},
+ spear:{n:'Спис Громовержця',slot:'weapon',fx:{atk:6,crit:.15}},
+ licheye:{n:'Око Ліча',slot:'amulet',fx:{spell:.5,mana:10}},
+ kingring:{n:'Перстень Королів',slot:'ring',fx:{lead:100,gold:.3}},
+ ironboots:{n:'Чоботи Вартового',slot:'boots',fx:{def:4,spd:1}}
+};
+for(const id in ART)ART[id].tier=4;
+const BASES={shoulder:['Шкіряні наплічники','Наплічники','Лицарські наплічники'],mount:['Поні','Кінь','Бойовий кінь'],banner:['Вимпел','Прапор','Штандарт'],relic:['Тотем','Реліквія','Скарбниця'],weapon:['Кинджал','Меч','Клеймор'],helm:['Шапель','Шолом','Корона'],armor:['Шкірянка','Кольчуга','Лати'],shield:['Баклер','Щит','Павеза'],gloves:['Рукавиці','Наручі','Латні рукавиці'],belt:['Ремінь','Пояс','Кушак'],boots:['Сандалі','Чоботи','Поножі'],cloak:['Накидка','Плащ','Мантія'],amulet:['Оберіг','Амулет','Талісман'],ring:['Перстень','Кільце','Печатка']};
+const SUF=[['xp','Мандрівника',t=>({xp:[0,.1,.2,.3][t]})],['crit','Ката',t=>({crit:[0,.05,.1,.15][t]})],['str','Сили',t=>({atk:t})],['fort','Твердині',t=>({def:t})],['lead','Вождя',t=>({lead:[0,15,30,50][t]})],['wise','Мудреця',t=>({mana:[0,4,7,10][t],spell:[0,.05,.1,.15][t]})],['rich','Скарбника',t=>({gold:[0,.1,.2,.3][t]})],['shot','Стрільця',t=>({shots:t>2?2:1,rng:[0,.05,.1,.15][t]})],['hero','Героя',t=>[null,{atk:1,lead:10},{atk:1,def:1,lead:15},{atk:2,def:2,lead:25}][t]]];
+const GEN={1:[],2:[],3:[]};
+for(const[sl]of SLOTS)for(let t=1;t<=3;t++)for(const[sk,sn,f]of SUF){const id=`${sl}.${t}.${sk}`;ART[id]={n:`${BASES[sl][t-1]} ${sn}`,slot:sl,tier:t,fx:f(t)};GEN[t].push(id)}
+const ART_TOTAL=Object.keys(ART).length;
+const FXN={atk:v=>`атака ${v>0?'+':''}${v}`,def:v=>`захист ${v>0?'+':''}${v}`,lead:v=>`лідерство +${v}`,mana:v=>`мана +${v}`,spell:v=>`заклинання +${Math.round(v*100)}%`,gold:v=>`золото +${Math.round(v*100)}%`,shots:v=>`стрільцям +${v} постр.`,rng:v=>`шкода стрільців +${Math.round(v*100)}%`,spd:v=>`швидкість +${v}`,drain:()=>'вампіри лікуються на всю шкоду',xp:v=>`досвід героя +${Math.round(v*100)}%`,crit:v=>`шанс крит. удару військ +${Math.round(v*100)}%`};
+for(const id in ART)ART[id].ds=Object.entries(ART[id].fx).map(([k,v])=>FXN[k](v)).join(', ');
+const ART_AT={4:'aegis',10:'pegasus',14:'warbanner',19:'grail',24:'spear',26:'licheye',31:'kingring',34:'ironboots',0:'dawn',1:'general',6:'warden',2:'archer',8:'dwarf',13:'steed',3:'mage',9:'gold',15:'sage',20:'titan',17:'berserk',22:'giantbelt',27:'swift',29:'shadow',32:'blood'};
+const AB={'shoulder.1':'<path d="M-12 6c0-10 6-14 12-14s12 4 12 14M-12 6h24"/>','shoulder.2':'<path d="M-12 6c0-10 6-14 12-14s12 4 12 14M-12 6h24M-6 0h.1M0-3h.1M6 0h.1"/>','shoulder.3':'<path d="M-12 6c0-10 6-14 12-14s12 4 12 14M-12 6h24M-8-4l-3-6M8-4l3-6M0-8v-5"/>',
+ 'mount.1':'<path d="M-6 11L-3 1-6-6l6-1 5 4-1 3-4-1 1 11"/>','mount.2':'<path d="M-7 11L-2-1-5-10 2-7 9-2 7 2 1 0 3 11"/>','mount.3':'<path d="M-7 11L-2-1-5-10 2-7 9-2 7 2 1 0 3 11M-5-10l-3-3M-2-3h3"/>',
+ 'banner.1':'<path d="M-8 12V-12M-8-11h12l-4 4 4 4H-8"/>','banner.2':'<path d="M-8 12V-12M-8-11h15l-3 5 3 5H-8"/>','banner.3':'<path d="M-6 12V-12M-6-11h14v14l-7-4-7 4M-9-12h6"/>',
+ 'relic.1':'<path d="M-4 11V-8h8v19M-4-3h8M-4 3h8M-7-8h14"/>','relic.2':'<path d="M-7 10h14M-5 10V0h10v10M-7 0h14M0-11l4 6H-4Z"/>','relic.3':'<path d="M-10-2h20v11h-20ZM-10-2c0-6 20-6 20 0M-2 0h4v4h-4Z"/>','weapon.1':'<path d="M-6 8L5-3M5-3l3-6-6 3M-8 4l4 4M-9 10l2-2"/>','weapon.2':'<path d="M-8 9L7-6M2-8l7-1-1 7M-8 1l8 8M-11 12l3-3"/>','weapon.3':'<path d="M-9 9L9-9M5-10l5-1-1 5M-10 0l10 10M-12 12l3-3M-6 2l4 4"/>',
+ 'helm.1':'<path d="M-12 4h24M-8 4V-3a8 7 0 0 1 16 0V4M-8 0h16"/>','helm.2':'<path d="M-9 9V-1Q-9-11 0-11Q9-11 9-1V9ZM-9 0H9M0 0V9"/>','helm.3':'<path d="M-10 8h20V-6l-5 5-5-8-5 8-5-5Z"/>',
+ 'armor.1':'<path d="M-9-9h5a4 4 0 0 0 8 0h5v20h-18ZM0-5v16"/>','armor.2':'<path d="M-10-7l5-4h10l5 4-3 6h-3v12h-8V-1h-3ZM-2 2h.1M2 2h.1M-2 6h.1M2 6h.1"/>','armor.3':'<path d="M-10-7l5-4h10l5 4-3 6h-3v12h-8V-1h-3ZM-5 3h10M-5 7h10"/>',
+ 'shield.1':'<circle r="10"/><circle r="3"/>','shield.2':'<path d="M0-11l9 3v6c0 7-4 11-9 13-5-2-9-6-9-13v-6Z"/>','shield.3':'<path d="M-7-12h14v20l-7 4-7-4ZM0-12v24"/>',
+ 'gloves.1':'<path d="M-6 11V-2a6 6 0 0 1 12 0v13ZM6 0l4-4"/>','gloves.2':'<path d="M-7 11V-9h14v20ZM-7-4h14M-7 4h14"/>','gloves.3':'<path d="M-7 10V-4h14v14ZM-7-4v-6M-3-4v-8M1-4v-8M5-4v-6M-7 3h14"/>',
+ 'belt.1':'<path d="M-12-2h24v4h-24Z"/>','belt.2':'<path d="M-12-3h24v6h-24ZM-4-5h8v10h-8Z"/>','belt.3':'<path d="M-12-3h24v6h-24ZM0 3l-4 9M0 3l4 9"/><circle r="3"/>',
+ 'boots.1':'<path d="M-8 10h16M-6 10V-8M-6-2h10M-6 4h12"/>','boots.2':'<path d="M-6-11h7v12l8 4v4h-15Z"/>','boots.3':'<path d="M-6-12h8v13l7 4v4h-15ZM-6-6h8M-6-1h8"/>',
+ 'cloak.1':'<path d="M-6-10h12l4 10h-20Z"/>','cloak.2':'<path d="M-4-11h8l7 22h-22ZM0-11v22"/>','cloak.3':'<path d="M-4-11h8l7 22h-22ZM-3 2l1 2M3 6l1 2M-1-4l1 2"/>',
+ 'amulet.1':'<path d="M-8-12Q0 0 8-12"/><circle r="4" cy="3"/>','amulet.2':'<path d="M-7-12Q0 0 7-12M0-2l5 6-5 7-5-7Z"/>','amulet.3':'<path d="M-7-12Q0-2 7-12M-7 10L0-2 7 10Z"/><circle r="2" cy="6"/>',
+ 'ring.1':'<circle r="7" cy="3"/><path d="M-4-10h8v6h-8Z"/>','ring.2':'<circle r="8" cy="1"/>','ring.3':'<circle r="7" cy="3"/><circle r="5" cy="-7"/><path d="M-2-7h4"/>'};
+const SB={xp:'<path d="M-7-6h14v12h-14ZM-4-2h8M-4 2h8"/>',crit:'<circle r="7"/><circle r="2"/><path d="M0-11v4M0 11V7M-11 0h4M11 0H7"/>',str:'<path d="M0 8V-8M-5-3l5-5 5 5"/>',fort:'<path d="M-7 8V-6h3v3h3v-3h2v3h3v-3h3V8Z"/>',lead:'<path d="M-7 6h14V-4l-4 3-3-6-3 6-4-3Z"/>',wise:'<path d="M0-8l2 6h6l-5 4 2 6-5-4-5 4 2-6-5-4h6Z"/>',rich:'<circle r="7"/><path d="M0-4v8"/>',shot:'<path d="M-7 7L7-7M7-7H1M7-7v6"/>',hero:'<path d="M-6 7C-9 2-8-5-3-8M6 7C9 2 8-5 3-8"/>'};
+const LEG={aegis:'<path d="M-12 6c0-10 6-14 12-14s12 4 12 14M-12 6h24M0-8v14M-6 0h12"/>',pegasus:'<path d="M-7 11L-2-1-5-10 2-7 9-2 7 2 1 0 3 11M-2-1c-6-2-9-6-9-10 4 0 8 2 10 6"/>',warbanner:'<path d="M-6 12V-12M-6-11h14v14l-7-4-7 4M-1-8l2 3 2-3"/>',grail:'<path d="M-7-10h14c0 9-3 12-7 12S-7-1-7-10ZM0 2v6M-5 10h10"/>',spear:'<path d="M-10 12L8-6M8-6l3-6-6 3M2-3l-3 4h3l-2 4"/>',licheye:'<path d="M-7-12Q0 0 7-12M-8 4c4-6 12-6 16 0-4 6-12 6-16 0Z"/><circle r="2" cy="4"/>',kingring:'<circle r="7" cy="3"/><path d="M-6-6l2-6 2 3 2-4 2 4 2-3 2 6Z"/>',ironboots:'<path d="M-6-12h8v13l7 4v4h-15ZM-6-6h8M-6-1h8M-3-9h.1"/>',dawn:'<path d="M-8 9L7-6M2-8l7-1-1 7M-8 1l8 8"/><circle cx="-6" cy="-6" r="3"/><path d="M-6-12v2M-12-6h2M-10-10l1.5 1.5"/>',berserk:'<path d="M-9 11L5-3M1-11c6 0 10 4 10 10-4 0-7-2-10-5Z"/>',general:'<path d="M-9 9V-1Q-9-11 0-11Q9-11 9-1V9ZM-9 0H9M0-11c3-4 8-4 10-1"/>',sage:'<path d="M-10 8h20V-4l-5 4-5-7-5 7-5-4Z"/><path d="M0 1l1.5 3h3l-2.5 2 1 3-3-2-3 2 1-3-2.5-2h3Z"/>',dragonc:'<path d="M-10 8h20V-6l-5 5-5-8-5 8-5-5ZM-5 4c3-5 7-5 10 0"/>',dwarf:'<path d="M-10-7l5-4h10l5 4-3 6h-3v12h-8V-1h-3ZM-3 0l6 6M3 0l-6 6"/>',mage:'<path d="M-4-11h8l7 22h-22Z"/><path d="M0-3l1.5 3h3l-2.5 2 1 3-3-2-3 2 1-3-2.5-2h3Z"/>',shadow:'<path d="M-4-11h8l7 22h-22Z"/><path d="M3-2a4 4 0 1 1-4-4 3 3 0 0 0 4 4Z"/>',warden:'<path d="M0-11l9 3v6c0 7-4 11-9 13-5-2-9-6-9-13v-6ZM-4 6V-3h2v2h1v-2h2v2h1v-2h2v9Z"/>',titan:'<path d="M-7 10V-4h14v14ZM-7-4v-6M-3-4v-8M1-4v-8M5-4v-6M1 0l-3 4h3l-2 4"/>',giantbelt:'<path d="M-12-4h24v8h-24ZM-5-6h10v12h-10ZM-2 0h4"/>',swift:'<path d="M-6-11h7v12l8 4v4h-15ZM1-7c4-2 8-1 10 2-4 0-7 1-10 3"/>',blood:'<path d="M-7-12Q0 0 7-12M0-3c4 5 5 8 5 10a5 5 0 0 1-10 0c0-2 1-5 5-10Z"/>',steed:'<path d="M-7 9V-2a7 8 0 0 1 14 0V9M-7 5h3M7 5H4M-7 0h3M7 0H4"/>',archer:'<circle r="7" cy="3"/><path d="M-7-12L7-2M7-2H2M7-2v-5"/>',gold:'<circle r="7" cy="4"/><circle r="5" cy="-7"/><path d="M0-10v6"/>'};
+const alv=id=>Math.min(5,(S&&S.alv&&S.alv[id])||1),AMAX=5;
+const fxOf=id=>{const m=1+.25*(alv(id)-1);return Object.fromEntries(Object.entries(ART[id].fx).map(([k,v])=>[k,k==='drain'||v<0?v:Math.abs(v)>=1?Math.round(v*m):Math.round(v*m*100)/100]))};
+const dsOf=id=>Object.entries(fxOf(id)).map(([k,v])=>FXN[k](v)).join(', ');
+const upCost=id=>RAR[ART[id].tier].p*alv(id),sellP=id=>RAR[ART[id].tier].p*alv(id),lvTag=id=>` · рів. ${alv(id)}${'★'.repeat(alv(id)-1)}`;
+const aInner=id=>{if(LEG[id])return LEG[id];const[sl,t,sf]=id.split('.');return AB[sl+'.'+t]+`<g transform="translate(8 8) scale(.42)"><circle r="11" fill="#fff8e6" stroke="#2a1c00"/>${SB[sf]}</g>`};
+const aSvg=id=>`<svg class="aic" viewBox="-16 -16 32 32" aria-hidden="true"><circle r="15" fill="${RAR[ART[id].tier].c}"/><g fill="none" stroke="#2a1c00" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" transform="scale(.9)">${aInner(id)}</g></svg>`;
+function rollArt(t){const r=Math.random(),p3=Math.min(.6,.05+.1*t),p1=Math.max(0,.8-.15*t),tier=r<p3?3:r<p3+p1?1:2,un=x=>GEN[x].filter(id=>!(S.found||[]).includes(id));let L=un(tier);if(!L.length)for(const x of[2,3,1])if(un(x).length){L=un(x);break}if(!L.length)L=GEN[tier];return L[Math.floor(Math.random()*L.length)]}
+/* ---------- world ---------- */
+const BIO={
+ meadow:{castle:'Королівський замок',shop:['archer','sword','knight','priest','cav'],obs:'TTT~^',
+  p:{g:['#7bb04f','#76aa4b'],road:'#d9c48f',tree:['#2c6627','#3f8a36'],wat:'#3d84c4',wave:'#a6d4f5',mnt:'#8e9b6f',edge:'#2e5a22',hx:['#74a64c','#6c9d45'],bg:['#5f9440','#3c6a28']},
+  names:['Зелені долини','Медові луки','Річкові плеса','Королівські поля'],
+  G:{a:{n:'Банда гоблінів',ic:'gob',st:[['orcbow',16],['goblin',45],['wolf',14]],gold:250,exp:120,lead:15},b:{n:'Вовча зграя',ic:'wolf',st:[['wolf',20],['wolf',18],['goblin',25]],gold:200,exp:100,lead:12}}},
+ forest:{castle:'Ельфійський гай',shop:['elf','druid','dryad','unicorn','griffin','ent'],obs:'TTTT~',
+  p:{g:['#5f8f45','#5a8941'],road:'#b9a274',tree:['#1d4a24','#2b6332'],wat:'#2f6f8f',wave:'#8fc4dc',mnt:'#6e7a5c',edge:'#1d3b19',hx:['#5d8c44','#56853f'],bg:['#4a7536','#2a4a20']},
+  names:['Сутінковий ліс','Вовчі хащі','Дубовий край','Сріблясті гаї','Місячна пуща','Ельфійські стежки'],
+  G:{a:{n:'Розбійники',ic:'bandit',st:[['xbow',22],['bandit',40],['bandit',30]],gold:400,exp:180,lead:18},b:{n:'Лісові орки',ic:'orc',st:[['orcbow',25],['orc',22],['spider',20]],gold:450,exp:200,lead:20}}},
+ hills:{castle:'Гномська фортеця',shop:['dwarf','thunder','bear','golem'],obs:'^^^TT~',
+  p:{g:['#8fa86a','#89a265'],road:'#c2b28a',tree:['#3d5e2f','#557a40'],wat:'#4a8ab8',wave:'#b8dcf2',mnt:'#7d7468',edge:'#3f4a32',hx:['#879f63','#80985d'],bg:['#6b8250','#414f2f']},
+  names:['Ковальські пагорби','Рудні вершини','Кам’яні копальні','Гранітні схили','Мідні шахти'],
+  G:{a:{n:'Печерні тролі',ic:'troll',st:[['goblin',80],['troll',4],['spider',25]],gold:550,exp:240,lead:20},b:{n:'Гірські огри',ic:'ogre',st:[['orcbow',30],['ogre',8],['orc',30]],gold:600,exp:250,lead:22}}},
+ steppe:{castle:'Орчий табір',shop:['goblin','orcbow','orc','ogre','troll'],obs:'T^~',
+  p:{g:['#c2b46a','#bbad64'],road:'#9c8455',tree:['#6b7a3a','#86964a'],wat:'#4a8fae',wave:'#c4e2ee',mnt:'#8f7656',edge:'#6a5a30',hx:['#bcae66','#b3a55f'],bg:['#a39350','#6b5f30']},
+  names:['Орчі степи','Ковилові рівнини','Пустир черепів','Попелясті поля','Ікласта рівнина'],
+  G:{a:{n:'Орча орда',ic:'orc',st:[['orcbow',45],['orc',40],['wolf',40]],gold:700,exp:300,lead:24},b:{n:'Степові тролі',ic:'troll',st:[['orcbow',35],['goblin',100],['troll',8]],gold:750,exp:320,lead:25}}},
+ desert:{castle:'Фортеця в оазі',shop:['xbow','priest','mage','paladin','cav'],obs:'^^^T~',
+  p:{g:['#dcc283','#d5bb7c'],road:'#b89560',tree:['#4f7a3a','#6a9a4a'],wat:'#3d9ac4',wave:'#bfe6f7',mnt:'#a07850',edge:'#7a5a30',hx:['#d3b97a','#cbb173'],bg:['#b8975a','#7d6235']},
+  names:['Золоті дюни','Скорпіонова пустка','Сухі каньйони','Червоні скелі','Оаза міражів','Піщане море'],
+  G:{a:{n:'Кочівники',ic:'bandit',st:[['xbow',45],['bandit',80],['scorp',18]],gold:850,exp:350,lead:26},b:{n:'Варта гробниці',ic:'mummy',st:[['skelbow',55],['mummy',30],['scorp',18]],gold:900,exp:370,lead:27}}},
+ snow:{castle:'Північна цитадель',shop:['barbarian','shaman','yeti','giant'],obs:'TT^~~',
+  p:{g:['#e9eff3','#e0e8ed'],road:'#b9c2c8',tree:['#2c5a4a','#3d7563'],wat:'#8fc0e0',wave:'#ffffff',mnt:'#8a96a0',edge:'#5a6a78',hx:['#dde6ec','#d2dce3'],bg:['#aebcc6','#6e7f8c']},
+  names:['Крижаний перевал','Сніжна тундра','Льодовий фіорд','Біла пустеля','Хуртовинні гори'],
+  G:{a:{n:'Крижані велетні',ic:'giant',st:[['orcbow',60],['wolf',65],['giant',8]],gold:1000,exp:420,lead:28},b:{n:'Варвари півночі',ic:'barb',st:[['shaman',25],['barbarian',50],['yeti',8]],gold:1050,exp:440,lead:30}}},
+ swamp:{castle:'Ящіряче капище',shop:['lizard','lizthrow','basilisk','hydra'],obs:'~~TT^',
+  p:{g:['#6e7556','#687051'],road:'#9c9170',tree:['#3b3a30','#55513f'],wat:'#4e6b4f',wave:'#8fb08a',mnt:'#6b6a62',edge:'#2b2e24',hx:['#6f775a','#677054'],bg:['#565d45','#30352a']},
+  names:['Туманні трясовини','Гнилі мангри','Зміїні багна','Чорні очерети','Жаб’ячі озера'],
+  G:{a:{n:'Ящіролюди',ic:'lizard',st:[['lizthrow',50],['lizard',70],['basilisk',10]],gold:1200,exp:500,lead:32},b:{n:'Гніздо гідр',ic:'hydra',st:[['spider',50],['lizard',60],['hydra',3]],gold:1250,exp:520,lead:33}}},
+ dead:{castle:'Темна вежа',shop:['skeleton','skelbow','ghost','vampire','lich'],obs:'TT~^',
+  p:{g:['#8a8a82','#83837b'],road:'#6d6a60',tree:['#3a3833','#4f4c45'],wat:'#3e4a4a',wave:'#7f9494',mnt:'#5c5a55',edge:'#25241f',hx:['#85857d','#7d7d75'],bg:['#5f5f58','#33332e']},
+  names:['Мертві землі','Цвинтар королів','Кістяні пустища','Сірий морок'],
+  G:{a:{n:'Нежить',ic:'lich',st:[['lich',10],['skeleton',140],['zombie',80]],gold:1400,exp:580,lead:35},b:{n:'Привиди й вампіри',ic:'ghost',st:[['ghost',70],['skeleton',120],['vampire',25]],gold:1450,exp:600,lead:36}}},
+ volcano:{castle:'Пекельна цитадель',shop:['imp','hound','succubus','demon','golddragon'],obs:'^^~~T',
+  p:{g:['#9a6f55','#93694f'],road:'#c9a27a',tree:['#4a3a2c','#5e4a38'],wat:'#e0582a',wave:'#ffc069',mnt:'#5a4a44',edge:'#3a221a',hx:['#a07658','#986f52'],bg:['#7a523d','#4a2c20']},
+  names:['Попелище','Вогняні гори','Лавові ріки'],
+  G:{a:{n:'Демонічний легіон',ic:'succ',st:[['succubus',30],['imp',120],['hound',40]],gold:1700,exp:700,lead:40},b:{n:'Огри й демони',ic:'demon',st:[['ogre',35],['demon',16],['hound',40]],gold:1750,exp:720,lead:42},
+     D:{n:'Чорний дракон',ic:'dragon',boss:1,st:[['dragon',4],['demon',15],['troll',15]],gold:6000,exp:2500,lead:150,art:'dragonc'}}}
+};
+const GW=6,BT=[['meadow'],['meadow'],['forest'],['forest','hills'],['hills','steppe'],['steppe','desert'],['desert','snow'],['snow','swamp'],['swamp','dead'],['dead','volcano'],['volcano']];
+let VW=11;const MW=60,MH=44,TS=40,TY=28,VH=13,key=(m,c,r)=>m+'_'+c+'_'+r;
+const NUSE={};
+const REG=[...Array(GW*GW)].map((_,i)=>{const r=Math.floor(i/GW),c=i%GW,t=r+c,L=BT[t],bn=L[(r>c?1:0)%L.length],b=BIO[bn],k=NUSE[bn]=(NUSE[bn]||0)+1;return{i,r,c,t,bn,b,p:b.p,castle:b.castle,shop:b.shop,n:b.names[(k-1)%b.names.length]+(k>b.names.length?' '+['II','III','IV'][Math.floor((k-1)/b.names.length)-1]:''),chest:150+100*t,sign:15+5*t}});
+const MINT={};REG.forEach(R=>MINT[R.bn]=Math.min(MINT[R.bn]??99,R.t));REG.forEach(R=>R.scale=1+.3*(R.t-MINT[R.bn]));
+function rng(seed){return()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gen(R){const rnd=rng(R.i*7919+17),ri=(a,b)=>a+Math.floor(rnd()*(b-a+1));
+ const ter=[...Array(MH)].map((_,r)=>[...Array(MW)].map((_,c)=>r===0||c===0||r===MH-1||c===MW-1?'T':'.'));
+ for(let n=0;n<130;n++){const ch=R.b.obs[ri(0,R.b.obs.length-1)];let c=ri(2,MW-3),r=ri(2,MH-3);for(let s=ri(6,18);s--;){ter[r][c]=ch;const d=ri(0,3);c=Math.max(1,Math.min(MW-2,c+[1,-1,0,0][d]));r=Math.max(1,Math.min(MH-2,r+[0,0,1,-1][d]))}}
+ const cas=[ri(15,MW-16),ri(10,MH-11)],portals={},inner=[],pts=[];
+ const add=(c,r,ic,ir,to)=>{ter[r][c]='.';portals[key(R.i,c,r)]=to;inner.push([ic,ir]);pts.push([c,r])};
+ const ey=(r,c)=>3+((r*7+c*3)%(MH-6)),sx=(r,c)=>4+((r*5+c*11)%(MW-8));
+ if(R.c<GW-1){const y=ey(R.r,R.c);add(MW-1,y,MW-2,y,R.i+1)}
+ if(R.c>0){const y=ey(R.r,R.c-1);add(0,y,1,y,R.i-1)}
+ if(R.r<GW-1){const x=sx(R.r,R.c);add(x,MH-1,x,MH-2,R.i+GW)}
+ if(R.r>0){const x=sx(R.r-1,R.c);add(x,0,x,1,R.i-GW)}
+ for(const[ic,ir]of inner){let c=cas[0],r=cas[1];while(c!==ic){ter[r][c]='=';c+=Math.sign(ic-c)}while(r!==ir){ter[r][c]='=';r+=Math.sign(ir-r)}ter[r][c]='='}
+ for(let n=0;n<3;n++){const tc=ri(3,MW-4),tr=ri(3,MH-4);let c=cas[0],r=cas[1];while(r!==tr){ter[r][c]='=';r+=Math.sign(tr-r)}while(c!==tc){ter[r][c]='=';c+=Math.sign(tc-c)}ter[r][c]='='}
+ for(const[dc,dr]of[[0,0],[1,0],[-1,0],[0,1],[0,-1]]){const c=cas[0]+dc,r=cas[1]+dr;if(ter[r][c]!=='=')ter[r][c]='.'}
+ const seen=new Set([cas[0]+','+cas[1]]),q=[cas];
+ while(q.length){const[c,r]=q.shift();for(const[dc,dr]of[[1,0],[-1,0],[0,1],[0,-1]]){const nc=c+dc,nr=r+dr;if(nc<0||nr<0||nc>=MW||nr>=MH||seen.has(nc+','+nr)||!'.='.includes(ter[nr][nc]))continue;seen.add(nc+','+nr);q.push([nc,nr])}}
+ let cand=[...seen].map(s=>s.split(',').map(Number)).filter(([c,r])=>ter[r][c]==='.'&&c>0&&r>0&&c<MW-1&&r<MH-1&&Math.abs(c-cas[0])+Math.abs(r-cas[1])>=3&&pts.every(([x,y])=>Math.abs(x-c)+Math.abs(y-r)>=3));
+ for(let i=cand.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[cand[i],cand[j]]=[cand[j],cand[i]]}
+ const used=[],take=far=>{if(far)cand.sort((a,b)=>(Math.abs(b[0]-cas[0])+Math.abs(b[1]-cas[1]))-(Math.abs(a[0]-cas[0])+Math.abs(a[1]-cas[1])));const i=cand.findIndex(([c,r])=>used.every(([x,y])=>Math.abs(x-c)+Math.abs(y-r)>=2));if(i<0)return null;const p=cand.splice(i,1)[0];used.push(p);return key(R.i,p[0],p[1])};
+ const foes=[],chests=[],signs=[],arts={};
+ if(R.i===GW*GW-1){const k=take(true);if(k)foes.push({k,g:'D'})}
+ for(let n=0;n<20;n++){const k=take();if(k)foes.push({k,g:n%2?'b':'a'})}
+ for(let n=0;n<12;n++){const k=take();if(k)chests.push(k)}
+ for(let n=0;n<6;n++){const k=take();if(k)signs.push(k)}
+ if(ART_AT[R.i]){const k=take();if(k)arts[k]=ART_AT[R.i]}
+ const lchests=[];for(let n=0;n<4;n++){const k=take();if(k)lchests.push(k)}
+ return{ter,cas,portals,foes,chests,signs,arts,lchests}}
+const MAPS=REG.map(gen);
+const grp=(R,g)=>{const G=R.b.G[g];return{...G,st:G.st.map(([t,n])=>[t,Math.round(n*R.scale)]),gold:Math.round(G.gold*R.scale),exp:Math.round(G.exp*R.scale)}};
+
+/* ---------- state ---------- */
+const NEW=()=>({m:0,h:{c:MAPS[0].cas[0],r:MAPS[0].cas[1],lv:1,exp:0,lead:150,gold:400,mana:20,mm:20},army:{archer:22,sword:18,knight:5,priest:8,cav:0,vampire:0},took:[],beat:[],seen:[0],inv:{bag:[],eq:{}},found:[],sk:{},sp:2,sp3:1,ux:{}});
+let S=null;try{S=JSON.parse(localStorage.getItem(SAVE))}catch(e){}
+if(!S||!S.h||!S.inv||S.m==null)S=NEW();
+S.inv.bag=S.inv.bag.filter(id=>ART[id]);for(const[sl,id]of Object.entries(S.inv.eq))if(id&&(!ART[id]||ART[id].slot!==sl)){if(ART[id])S.inv.bag.push(id);S.inv.eq[sl]=null}
+if(!S.sk){S.sk={};S.sp=S.h.lv}
+if(!S.sp3){S.sp=(S.sp||0)+2*S.h.lv-1;S.sp3=1}
+if(!S.ux)S.ux={};if(!S.alv)S.alv={};if(!S.lt)S.lt={};if(S.steps==null)S.steps=0;if(!S.beatAt){S.beatAt={};S.beat.forEach(k=>S.beatAt[k]=0)}if(!S.rv2){S.rv2=1;S.trans=0;for(const k in S.beatAt)S.beatAt[k]=0;for(const k in S.lt)S.lt[k]=0}
+if(!S.found)S.found=[...new Set([...S.inv.bag,...Object.values(S.inv.eq).filter(Boolean)])];
+const save=()=>{try{localStorage.setItem(SAVE,JSON.stringify(S))}catch(e){}};
+const cur=()=>MAPS[S.m],reg=()=>REG[S.m];
+const sk=id=>(S.sk&&S.sk[id])||0,SPL=3,maxSt=()=>5+sk('legion');
+function updCap(){const l=S.h.lv,c=T.captain;c.hp=150+40*l;c.a=8+l;c.d=8+l;c.dmg=[12+3*l,18+4*l]}
+const RANKS=[['Новобранці',0],['Бійці',150],['Ветерани',400],['Еліта',900],['Чемпіони',1800],['Герої',3200],['Майстри',5200],['Лорди війни',8000],['Безсмертні',12000],['Легенди',18000]];
+const ROM=['I','II','III','IV','V','VI','VII','VIII','IX','X'];
+const rkIni=r=>(r>=2?1:0)+(r>=6?1:0),rkSpd=r=>(r>=4?1:0)+(r>=8?1:0);
+const uxp=t=>(S.ux&&S.ux[t])||0,rankOf=t=>{let r=0;RANKS.forEach(([,x],i)=>{if(uxp(t)>=x)r=i});return r};
+const rankDs=r=>r?`атака +${r}, захист +${r}, шкода +${5*r}%${rkIni(r)?', ініціатива +'+rkIni(r):''}${rkSpd(r)?', швидкість +'+rkSpd(r):''}`:'без бонусів';
+const trainCost=t=>t==='captain'?100+50*S.h.lv:Math.max(60,Math.round((S.army[t]||0)*price(t)*.25));
+function addUx(t,n){const r0=rankOf(t);S.ux[t]=uxp(t)+n;const r1=rankOf(t);return r1>r0?` ${T[t].n} отримали ранг «${RANKS[r1][0]}»!`:''}
+function bon(eq=S.inv.eq){const b={atk:0,def:0,lead:0,mana:0,spell:0,drain:0,spd:0,shots:0,rng:0,gold:0,xp:0,crit:0};for(const id of Object.values(eq))if(id)for(const[k,v]of Object.entries(fxOf(id)))b[k]+=v;
+ b.atk+=sk('atk');b.def+=sk('def');b.lead+=30*sk('lead');b.mana+=5*sk('wis');b.spell+=.15*sk('pow');b.gold+=.15*sk('loot');b.rng+=.1*sk('archery');b.spd+=sk('gen');return b}
+const price=t=>Math.round(T[t].price*(1-.1*sk('trade')));
+const moraleH=(t,ts)=>{let m=morale(t,ts);if(sk('insp')>=1)m=Math.max(0,m);if(sk('insp')>=2)m+=1;return m};
+const LEAD=(eq)=>S.h.lead+bon(eq).lead,MM=()=>S.h.mm+bon().mana;
+const maxOf=(t,eq)=>Math.floor(LEAD(eq)/T[t].lead);
+const foeAt=kk=>cur().foes.find(f=>f.k===kk&&!S.beat.includes(kk));
+const pass=(c,r)=>c>=0&&r>=0&&c<MW&&r<MH&&'.='.includes(cur().ter[r][c])&&!foeAt(key(S.m,c,r));
+const loc=kk=>kk.split('_').slice(1).map(Number);
+let CAM=[0,0],mBusy=false,msg={type:'hint'},armed=null;
+const uSvg=(t,side,sz=44)=>`<svg class="uic" width="${sz}" height="${sz}" viewBox="-24 -24 48 48" aria-hidden="true"><circle r="21" fill="var(--${side})" stroke="#fff" stroke-width="2.5"/><g class="ic">${ICON[T[t].ic]}</g></svg>`;
+
+/* ---------- map view ---------- */
+function drawMap(){const M=cur(),P=reg().p;let base=`<rect width="${MW*TS}" height="${MH*TY}" fill="url(#gr)"/>`,deco='',spr='';
+ const tree=(dx,dy,s)=>`<g transform="translate(${dx} ${dy}) scale(${s})"><ellipse cx="4" cy="9" rx="11" ry="3.5" fill="#0003"/><rect x="-2" y="-2" width="4" height="11" fill="#4a301a"/><circle r="11" cy="-9" fill="${P.tree[0]}"/><circle r="7" cx="-3" cy="-14" fill="${P.tree[1]}"/><circle r="3" cx="-5" cy="-16" fill="#fff" opacity=".18"/></g>`;
+ const defs=`<defs><pattern id="gr" width="80" height="${TY*2}" patternUnits="userSpaceOnUse"><rect width="80" height="${TY*2}" fill="${P.g[0]}"/><rect width="40" height="${TY}" fill="${P.g[1]}"/><rect x="40" y="${TY}" width="40" height="${TY}" fill="${P.g[1]}"/></pattern>
+ <linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset=".35" stop-color="#000" stop-opacity="0"/></linearGradient>
+ <g id="sG"><rect width="40" height="${TY}" fill="${P.g[1]}"/></g>
+ <g id="sT">${tree(12,22,1)}${tree(29,15,.85)}</g>
+ <g id="sW"><rect width="40.5" height="${TY+.5}" fill="${P.wat}"/><rect width="40.5" height="${TY+.5}" fill="url(#wg)"/><path d="M6 13q5-3 10 0t10 0M13 22q5-3 10 0t10 0" stroke="${P.wave}" stroke-width="2" fill="none"/></g>
+ <g id="sM"><ellipse cx="22" cy="${TY-2}" rx="19" ry="4" fill="#0003"/><path d="M1 ${TY}L19-16L38 ${TY}Z" fill="#7b7f78"/><path d="M19-16L38 ${TY}H24Z" fill="#5d615a"/><path d="M12-3L19-16L26-3L19-7Z" fill="#fff"/></g>
+ <g id="sTu"><path d="M12 20l-2-6M15 20v-8M18 20l2-6" stroke="${P.tree[1]}" stroke-width="1.6" stroke-linecap="round" opacity=".8"/></g><g id="sFl"><circle cx="14" cy="16" r="2" fill="#ffe27a"/><circle cx="20" cy="19" r="1.8" fill="#fff"/><circle cx="25" cy="15" r="1.8" fill="#f29ac0"/></g><g id="sSt"><ellipse cx="22" cy="18" rx="5" ry="3" fill="#9a9a8e"/><ellipse cx="21" cy="17" rx="3" ry="1.5" fill="#c8c8bc"/></g>
+ <rect id="sR" width="40.5" height="${TY+.5}" fill="${P.road}"/></defs>`;
+ for(let r=0;r<MH;r++){let row='';for(let c=0;c<MW;c++){const t=M.ter[r][c],x=c*TS,y=r*TY;if(t==='~'||t==='=')base+=`<use href="#s${t==='~'?'W':'R'}" x="${x}" y="${y}"/>`;else if(t==='T')row+=`<use href="#sG" x="${x}" y="${y}"/><use href="#sT" x="${x}" y="${y}"/>`;else if(t==='^')row+=`<use href="#sM" x="${x}" y="${y}"/>`;else if(t==='.'){const h=(c*92821+r*68917)%97;if(h<10)row+=`<use href="#sTu" x="${x+(h%5)*4}" y="${y+(h%3)*4}"/>`;else if(h<13)row+=`<use href="#sFl" x="${x+(h%4)*5}" y="${y}"/>`;else if(h<15)row+=`<use href="#sSt" x="${x}" y="${y}"/>`}}spr+=row}
+ const[cx,cy]=[M.cas[0]*TS,M.cas[1]*TY-12];
+ deco+=`<g transform="translate(${cx} ${cy})"><ellipse cx="20" cy="36" rx="19" ry="4" fill="#0003"/><rect x="6" y="14" width="28" height="22" fill="#cfc6b2"/><rect x="2" y="8" width="10" height="28" fill="#b9af98"/><rect x="28" y="8" width="10" height="28" fill="#b9af98"/><path d="M2 8l5-7 5 7ZM28 8l5-7 5 7Z" fill="#2f5fd0"/><path d="M16 36v-9a4 4 0 0 1 8 0v9Z" fill="#5a3b1e"/><path d="M20 14V2" stroke="#3b2a1a" stroke-width="1.5"/><path d="M20 2h9l-3 3 3 3h-9Z" fill="#e8b23a"/></g>`;
+ const at=(kk,dx,dy)=>{const[c,r]=loc(kk);return`translate(${c*TS+dx} ${r*TY+dy*TY/40-4})`};
+ const portals=Object.keys(M.portals).map(kk=>`<g transform="${at(kk,20,20)}"><circle r="15" fill="#5b2fc0" opacity=".92"/><circle class="spin" r="10" fill="none" stroke="#e2d6ff" stroke-width="2.5" stroke-dasharray="7 5"/><circle r="3" fill="#fff"/></g>`).join('');
+ const chests=M.chests.map(kk=>`<g id="o${kk}" transform="${at(kk,20,23)}"><ellipse rx="12" ry="3" cy="9" fill="#0003"/><rect x="-11" y="-5" width="22" height="13" rx="2" fill="#8a5a2b"/><path d="M-11-5q11-9 22 0Z" fill="#a8703a"/><rect x="-2" y="-2" width="4" height="6" fill="#f2c94c"/></g>`).join('');
+ const lch=M.lchests.map(kk=>`<g id="o${kk}" transform="${at(kk,20,23)}"><ellipse rx="12" ry="3" cy="9" fill="#0003"/><rect x="-11" y="-5" width="22" height="13" rx="2" fill="#6b3fa0"/><path d="M-11-5q11-9 22 0Z" fill="#8a5bc4"/><path d="M-5 6V0l2.5 2L0-1l2.5 3L5 0v6Z" fill="#e8b23a"/></g>`).join('');
+ const signs=M.signs.map(kk=>`<g id="o${kk}" transform="${at(kk,18,22)}"><g class="bob"><ellipse cx="2" rx="9" ry="3" cy="13" fill="#0003"/><path d="M-4 13V-15" stroke="#3b2a1a" stroke-width="2"/><path d="M-4-15h17l-4 6 4 6H-4Z" fill="#7a3fc0"/><path d="M-1-12l2 3 2-3 2 3 2-3v5H-1Z" fill="#e8b23a"/></g></g>`).join('');
+ const arts=Object.entries(M.arts).map(([kk,id])=>`<g id="o${kk}" transform="${at(kk,20,20)}"><g class="bob"><ellipse cy="14" rx="10" ry="3" fill="#0003"/><circle r="14" fill="${RAR[ART[id].tier].c}" opacity=".35"/><circle r="11" fill="${RAR[ART[id].tier].c}" stroke="#fff6d8" stroke-width="2"/><g fill="none" stroke="#3b2600" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" transform="scale(.6)">${aInner(id)}</g></g></g>`).join('');
+ const foes=M.foes.map(f=>{const g=reg().b.G[f.g],s=g.boss?1:.72,lead=g.st.reduce((a,x)=>T[x[0]].hp>T[a].hp?x[0]:a,g.st[0][0]);return`<g id="o${f.k}" transform="${at(f.k,20,38)} scale(${s})"><ellipse cy="2" rx="20" ry="7" fill="#0004"/><ellipse cy="0" rx="16" ry="5.5" fill="#c2283a" stroke="${g.boss?'#e8b23a':'#fff'}" stroke-width="2"/><g class="fig">${figSvg(lead,'foe')}</g></g>`}).join('');
+ $('mapBoard').style.background=P.edge;
+ $('msvg').setAttribute('viewBox',`0 0 ${VW*TS} ${VH*TY}`);
+ $('msvg').innerHTML=`${defs}<g id="cam"><g>${base}</g><g pointer-events="none">${spr}${deco}${portals}${chests}${lch}${signs}${arts}${foes}<rect id="mark" width="${TS}" height="${TY}" fill="none" stroke="#e8b23a" stroke-width="3" rx="6" opacity="0"/><g id="hero"><g transform="scale(.72)"><ellipse cy="2" rx="20" ry="7" fill="#0004"/><ellipse cy="0" rx="16" ry="5.5" fill="#2f5fd0" stroke="#e8b23a" stroke-width="2.5"/><path d="M-16-24V-66" stroke="#3b2a1a" stroke-width="2.2"/><path d="M-16-66h18l-5 5 5 5h-18Z" fill="#2f5fd0" stroke="#e8b23a" stroke-width="1"/>${figSvg('knight','me')}</g></g></g></g>`;
+}
+function placeHero(){const{c,r}=S.h;$('hero').style.transform=`translate(${c*TS+20}px,${r*TY+TY-4}px)`;
+ const ox=Math.max(0,Math.min(c*TS+TS/2-VW*TS/2,(MW-VW)*TS)),oy=Math.max(0,Math.min(r*TY+TY/2-VH*TY/2,(MH-VH)*TY));CAM=[ox,oy];$('cam').style.transform=`translate(${-ox}px,${-oy}px)`;drawMM()}
+function syncObjects(){const M=cur();M.lchests.forEach(kk=>$('o'+kk).style.display=S.lt[kk]!=null?'none':'');[...M.chests,...M.signs,...Object.keys(M.arts)].forEach(kk=>$('o'+kk).style.display=S.took.includes(kk)?'none':'');M.foes.forEach(f=>$('o'+f.k).style.display=S.beat.includes(f.k)?'none':'')}
+function enterMap(m,c,r,t){S.trans=(S.trans||0)+1;if(sk('tax')){const g=40*sk('tax')*(REG[m].t+1);S.h.gold+=g;t+=` Податки: +${g} золота.`}if(sk('source')){S.h.mana=Math.min(MM(),S.h.mana+5*sk('source'));t+=` Джерело сили: +${5*sk('source')} мани.`}S.m=m;S.h.c=c;S.h.r=r;if(!S.seen.includes(m))S.seen.push(m);const[rn,rc]=respawn();drawMap();syncObjects();placeHero();msg={type:'text',t:t+(rn?` Тут відродилося ворожих загонів: ${rn}.`:'')+(rc?` Наповнилися скрині лідерства: ${rc}.`:'')};save();renderMap()}
+function gainArt(id){if(!S.found.includes(id))S.found.push(id);S.inv.bag.push(id);const sl=ART[id].slot;if(!S.inv.eq[sl]){S.inv.bag.splice(S.inv.bag.indexOf(id),1);S.inv.eq[sl]=id;return`Знайдено ${RAR[ART[id].tier].n} артефакт «${ART[id].n}» (${dsOf(id)}). Його вдягнуто в слот «${SLOTS.find(s=>s[0]===sl)[1]}».`}return`Знайдено ${RAR[ART[id].tier].n} артефакт «${ART[id].n}» (${dsOf(id)}). Він у сумці — відкрийте інвентар, щоб вдягнути.`}
+
+function findPath(goal){const sk=S.h.c+'_'+S.h.r;if(goal(S.h.c,S.h.r))return[];const prev=new Map([[sk,null]]),q=[[S.h.c,S.h.r]];
+ while(q.length){const[c,r]=q.shift();for(const[dc,dr]of[[1,0],[-1,0],[0,1],[0,-1]]){const nc=c+dc,nr=r+dr,kk=nc+'_'+nr;if(prev.has(kk)||!pass(nc,nr))continue;prev.set(kk,c+'_'+r);
+  if(goal(nc,nr)){const p=[];let x=kk;while(x!==sk){p.unshift(x.split('_').map(Number));x=prev.get(x)}return p}q.push([nc,nr])}}return null}
+const RESP=5;
+function respawn(){const M=cur(),st=S.trans||0;let n=0;
+ M.foes.forEach(f=>{const t=S.beatAt[f.k];if(f.g!=='D'&&S.beat.includes(f.k)&&t!=null&&st-t>=RESP){const[c,r]=loc(f.k);if(c===S.h.c&&r===S.h.r)return;S.beat.splice(S.beat.indexOf(f.k),1);delete S.beatAt[f.k];n++}});
+ let ch=0;M.lchests.forEach(k=>{const t=S.lt[k];if(t!=null&&st-t>=RESP){delete S.lt[k];ch++}});
+ return[n,ch]}
+function walk(p,done){mBusy=true;let i=0;const step=()=>{if(i>=p.length){mBusy=false;const[n,ch]=respawn();if(n||ch)syncObjects();save();done&&done();if(n||ch){$('mapMsg').insertAdjacentHTML('beforeend',`<p class="small">${n?`Відродилося ворожих загонів: ${n}. `:''}${ch?`З’явилися нові скрині лідерства: ${ch}.`:''}</p>`)}return}[S.h.c,S.h.r]=p[i++];S.steps++;
+ const M=cur(),kk=key(S.m,S.h.c,S.h.r),gm=1+bon().gold;
+ if(M.chests.includes(kk)&&!S.took.includes(kk)){S.took.push(kk);const g=Math.round(reg().chest*gm);S.h.gold+=g;syncObjects();msg={type:'text',t:`Знайдено скриню: +${g} золота!`+(Math.random()<.5+.1*sk('loot')?' '+gainArt(rollArt(reg().t)):'')};renderMap()}
+ if(M.lchests.includes(kk)&&S.lt[kk]==null){S.lt[kk]=S.trans||0;const v=10+4*reg().t;S.h.lead+=v;syncObjects();msg={type:'text',t:`Скриня лідерства: +${v} лідерства! Вона знову наповниться після 5 переходів між землями.`};renderMap()}
+ if(M.signs.includes(kk)&&!S.took.includes(kk)){S.took.push(kk);S.h.lead+=reg().sign;syncObjects();msg={type:'text',t:`Знак лідерства: +${reg().sign} лідерства!`};renderMap()}
+ if(M.arts[kk]&&!S.took.includes(kk)){S.took.push(kk);syncObjects();msg={type:'text',t:gainArt(M.arts[kk])};renderMap()}
+ if(kk in M.portals){const to=M.portals[kk],back=Object.keys(MAPS[to].portals).find(x=>MAPS[to].portals[x]===S.m),[bc,br]=loc(back);mBusy=false;enterMap(to,bc,br,`Ви перейшли до землі «${REG[to].n}».`);return}
+ placeHero();setTimeout(step,95)};step()}
+
+$('msvg').addEventListener('click',e=>{if(mBusy)return;const sv=$('msvg'),pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const p=pt.matrixTransform(sv.getScreenCTM().inverse());goTo(Math.floor((p.x+CAM[0])/TS),Math.floor((p.y+CAM[1])/TY))});
+function goTo(c,r){if(mBusy||c<0||r<0||c>=MW||r>=MH)return;const kk=key(S.m,c,r);
+ const m=$('mark');m.setAttribute('x',c*TS);m.setAttribute('y',r*TY);m.setAttribute('opacity',1);setTimeout(()=>m.setAttribute('opacity',0),600);
+ if(foeAt(kk)){const p=findPath((x,y)=>Math.abs(x-c)+Math.abs(y-r)===1);if(!p){msg={type:'text',t:'До цього загону не дійти.'};renderMap();return}msg={type:'hint'};walk(p,()=>{msg={type:'enemy',k:kk};renderMap()});return}
+ if(!pass(c,r)){msg={type:'text',t:'Туди не пройти.'};renderMap();return}
+ const p=findPath((x,y)=>x===c&&y===r);if(!p)return;msg={type:'hint'};
+ walk(p,()=>{const M=cur();if(c===M.cas[0]&&r===M.cas[1]){S.h.mana=MM();save();msg={type:'castle'}}renderMap()})}
+
+function power(list){let hp=0,dm=0;for(const[t,n]of list){hp+=n*T[t].hp;dm+=n*(T[t].dmg[0]+T[t].dmg[1])/2}return hp*dm}
+function renderStats(){const h=S.h,b=bon();S.h.mana=Math.min(S.h.mana,MM());
+ $('stats').innerHTML=[['Земля',reg().n],['Рівень',h.lv],['Досвід',`${h.exp}/${h.lv*200}`],['Лідерство',LEAD()],['Золото',h.gold],['Мана',`${h.mana}/${MM()}`],['Атака',(b.atk>=0?'+':'')+b.atk],['Захист',(b.def>=0?'+':'')+b.def]].map(([a,v])=>`<span class="chip">${a} <b>${v}</b></span>`).join('');$('bSkill').innerHTML='Навички'+((S.sp||0)>0?` <span class="badge">${S.sp}</span>`:'');$('bMenu').innerHTML=`<svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M-8-6h16M-8 0h16M-8 6h16"/></svg>Меню`+((S.sp||0)>0?` <span class="badge">${S.sp}</span>`:'')}
+function renderMap(){renderStats();drawMM();
+ const have=MINE.filter(t=>S.army[t]>0);$('armyList').innerHTML=`<p class="small">Загонів: ${have.length} з ${maxSt()} (більше дає навичка «Розширена армія»). Архівампір іде окремо. Дух високий, якщо вся армія однієї раси (+10% шкоди), і низький поруч із ворожою расою (−10%).</p>`+`<div class="arow cap"><button class="lnk" data-u="captain">${uSvg('captain','me',26)}<span>Архівампір<small class="rkl">${ROM[rankOf('captain')]} · ${RANKS[rankOf('captain')][0]}</small>${xpBar('captain')}</span></button><span class="small">соратник героя</span></div>`+(have.map(t=>`<div class="arow"><button class="lnk" data-u="${t}">${uSvg(t,'me',26)}<span>${T[t].n}<small class="mor m${moraleH(t,have)}">${RACE[T[t].race]} · дух ${MORN[moraleH(t,have)]}</small><small class="rkl">${ROM[rankOf(t)]} · ${RANKS[rankOf(t)][0]}</small>${xpBar(t)}</span></button><span><b>${S.army[t]}</b> / ${maxOf(t)} <button class="dis" data-dis="${t}">${armed===t?'Точно?':'Розпустити'}</button></span></div>`).join('')||'<p>Армії немає.</p>');
+ let h='';
+ if(msg.type==='castle'){const hv=['captain',...MINE.filter(t=>S.army[t]>0)];h=(hv.length?`<h3>Казарма · тренування загонів</h3><p class="small">Тренування дає +100 досвіду загону. Ранг зберігається назавжди, навіть якщо загін загинув чи розпущений. Ранги: ${RANKS.map(([n],i)=>ROM[i]+' '+n).join(', ')}.</p>`+hv.map(t=>{const r=rankOf(t),nx=RANKS[r+1],c=trainCost(t);return`<div class="hire"><div><button class="lnk" data-u="${t}">${uSvg(t,'me',30)}<b>${T[t].n}</b></button> ${ROM[r]} ${RANKS[r][0]}<small>${nx?`досвід ${uxp(t)} / ${nx[1]}`:'найвищий ранг'} · ${rankDs(r)}</small></div><div class="hb"><button data-train="${t}" ${!nx||S.h.gold<c?'disabled':''}>Тренувати · ${c}</button></div></div>`}).join(''):'')+`<h3 style="margin-top:12px">${reg().castle} · найм військ</h3><p class="small">Мана відновлена. Наймати можна до ліміту лідерства.</p>`+reg().shop.map(t=>{const mx=maxOf(t),have=S.army[t]||0,full=!have&&MINE.filter(x=>S.army[x]>0).length>=maxSt(),can=Math.max(0,Math.min(mx-have,Math.floor(S.h.gold/price(t)))),d=can<1||full?'disabled':'';return`<div class="hire"><div><button class="lnk" data-u="${t}">${uSvg(t,'me',30)}<b>${T[t].n}</b></button> ${have}/${mx}<small>${RACE[T[t].race]} · ${price(t)} золота · ${abl(t).map(a=>a[0]).join(', ')||'без здібностей'}${full?' · немає вільного загону':''}</small></div><div class="hb"><button data-h="${t}" data-n="1" ${d}>+1</button><button data-h="${t}" data-n="5" ${d}>+5</button><button data-h="${t}" data-n="max" ${d}>Макс</button></div></div>`}).join('')}
+ else if(msg.type==='enemy'){const f=foeAt(msg.k);if(f){updCap();const g=grp(reg(),f.g),mine=[['captain',1],...MINE.filter(t=>S.army[t]>0).map(t=>[t,S.army[t]])],b=bon(),ratio=power(mine)*(1+.06*(b.atk+b.def))/power(g.st);
+  const rate=ratio>2.5?'Легкий':ratio>1.2?'Рівний':ratio>.6?'Небезпечний':'Смертельний';
+  h=`<h3>${g.n}</h3><p>${g.st.map(s=>`<button class="lnk" data-u="${s[0]}" data-side="foe">${uSvg(s[0],'foe',26)}${T[s[0]].n} ×${s[1]}</button>`).join(' ')}</p><p class="small">Оцінка: <b>${rate}</b> · Нагорода: ${Math.round(g.gold*(1+b.gold))} золота, ${g.exp} досвіду, +${g.lead} лідерства${g.art?`, артефакт «${ART[g.art].n}»`:''}</p><button class="main" data-fight="${msg.k}">Атакувати</button>`}}
+ else if(msg.type==='text')h=`<p>${msg.t}</p>`;
+ if(!h){const left=cur().foes.filter(f=>!S.beat.includes(f.k)).length;h=left?`<h3>${reg().n}</h3><p>Ворожих загонів тут: <b>${left}</b>. Торкніться мінікарти в кутку, щоб швидко піти в будь-яке місце; кнопка з картою ховає й показує її. Замок: найм і відновлення мани. Скрині дають золото, фіолетові скрині з короною й прапори — лідерство, кулі — артефакти. Переможені вороги й скрині лідерства відновлюються після 5 переходів між землями (зараз переходів: ${S.trans||0}).</p>`:`<h3>${reg().n}: зачищено!</h3><p>Усі вороги цієї землі переможені. Відкрийте карту світу й обирайте наступну.</p>`}
+ $('mapMsg').innerHTML=h}
+const xpBar=t=>{const r=rankOf(t),a=RANKS[r][1],b=RANKS[r+1]?.[1];return b?`<span class="xp"><i style="width:${Math.min(100,(uxp(t)-a)/(b-a)*100)}%"></i></span>`:'<span class="xp"><i style="width:100%"></i></span>'};
+const uClick=e=>{const b=e.target.closest('[data-u]');if(b){openUnit(b.dataset.u,b.dataset.side||(MINE.includes(b.dataset.u)||b.dataset.u==='captain'?'me':'foe'));return true}const d=e.target.closest('[data-dis]');if(d){const t=d.dataset.dis;if(armed===t){S.army[t]=0;armed=null;save()}else armed=t;renderMap();return true}return false};
+$('armyList').onclick=uClick;
+$('mapMsg').onclick=e=>{if(uClick(e))return;const b=e.target.closest('button');if(!b||b.disabled)return;
+ if(b.dataset.h){const t=b.dataset.h,have=S.army[t]||0;if(!have&&MINE.filter(x=>S.army[x]>0).length>=maxSt())return;const can=Math.min(maxOf(t)-have,Math.floor(S.h.gold/price(t))),n=b.dataset.n==='max'?can:Math.min(+b.dataset.n,can);if(n<1)return;S.army[t]=have+n;S.h.gold-=n*price(t);save();renderMap()}
+ if(b.dataset.train){const t=b.dataset.train,c=trainCost(t);if(S.h.gold<c||rankOf(t)>=RANKS.length-1)return;S.h.gold-=c;const up=addUx(t,100);save();renderMap();if(up){msg={type:'castle'};$('mapMsg').insertAdjacentHTML('afterbegin',`<p><b>${up.trim()}</b></p>`)}}
+ if(b.dataset.fight)startBattle(b.dataset.fight)};
+$('mm').addEventListener('click',e=>{e.stopPropagation();const sv=e.target.closest('svg');if(!sv||mBusy)return;const pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const p=pt.matrixTransform(sv.getScreenCTM().inverse());let c=Math.floor(p.x),r=Math.floor(p.y);
+ if(!pass(c,r)&&!foeAt(key(S.m,c,r))){let best=null,bd=99;for(let dr=-3;dr<=3;dr++)for(let dc=-3;dc<=3;dc++)if(pass(c+dc,r+dr)&&Math.abs(dc)+Math.abs(dr)<bd){bd=Math.abs(dc)+Math.abs(dr);best=[c+dc,r+dr]}if(!best)return;[c,r]=best}goTo(c,r)});
+let ngArm=0;$('newGame').onclick=()=>{if(mBusy||!$('battleView').hidden)return;if(!ngArm){ngArm=1;$('newGame').textContent='Точно? Увесь прогрес зникне';setTimeout(()=>{ngArm=0;$('newGame').textContent='Нова гра'},4000);return}ngArm=0;$('newGame').textContent='Нова гра';$('menuDlg').hidden=true;S=NEW();save();drawMap();syncObjects();placeHero();msg={type:'hint'};renderMap()};
+
+/* ---------- figures ---------- */
+const LOOK={
+ archer:['man','#5a7d3a','bow',{hood:1}],sword:['man','#8c9aab','sword',{sh:1,helm:1}],knight:['rider','#c9d2dc','lance',{helm:1}],priest:['man','#f2efe6','staff',{robe:1,orb:'#ffe58a'}],
+ cav:['rider','#6e7c8c','sword',{helm:1,barding:1}],vampire:['man','#3b1d2b','sword',{cape:'#8c1b2b',pale:1}],elf:['man','#3f7a3a','bow',{hood:1,ears:1}],dwarf:['man','#7a5a3a','axe',{short:1,beard:'#c9762f',helm:1,sh:1}],
+ mage:['man','#3b4fb8','staff',{robe:1,hat:1,orb:'#9ad0ff'}],griffin:['winged','#c9a25a',null,{beak:1}],ent:['ent','#5b4630'],paladin:['man','#e8e2cf','hammer',{sh:1,helm:1,gold:1}],golddragon:['dragon','#e0a93a'],
+ goblin:['man','#6b7a3a','dagger',{small:1,skin:'#7fae4a',ears:1}],orcbow:['man','#5e4b32','spear',{skin:'#6f9a48'}],wolf:['beast','#7d7f86'],bandit:['man','#6b5a48','club',{hood:1}],xbow:['man','#7a6a52','xbow',{helm:1}],
+ orc:['man','#4f3d2b','axe',{skin:'#6f9a48',big:1}],scorp:['bug','#b5752f',null,{scorp:1}],mummy:['man','#d9cfae','none',{wrap:1,skin:'#d9cfae'}],giant:['man','#9ec9e6','club',{skin:'#bfe0f2',huge:1}],
+ skeleton:['man','#e8e4d6','sword',{bone:1,sh:1}],skelbow:['man','#e8e4d6','bow',{bone:1}],zombie:['man','#5c6b4a','none',{skin:'#8fa37a'}],ghost:['ghost','#c9d8e8'],troll:['man','#6f8a5a','club',{skin:'#7f9a62',huge:1}],
+ ogre:['man','#9a7a5a','club',{skin:'#c09a72',huge:1}],dragon:['dragon','#2f2f3a'],druid:['man','#5b7a3a','staff',{robe:1,hood:1,orb:'#9be27a'}],dryad:['man','#7fbf6a','none',{small:1,leaf:1,skin:'#a7d98a'}],
+ unicorn:['beast','#f4f2ee',null,{horn:1,horse:1}],thunder:['man','#5a6a7a','xbow',{short:1,beard:'#8a6a4a',helm:1}],golem:['man','#8a8f96','none',{huge:1,skin:'#a3a8ae',metal:1}],bear:['beast','#6b4a30',null,{bear:1}],
+ imp:['man','#b8322e','none',{small:1,wings:'#7a1c1c',horns:1,skin:'#d9443a'}],hound:['beast','#5a1f1a',null,{flame:1}],succubus:['man','#7a2040','staff',{wings:'#5a1830',horns:1,skin:'#e8a0b0',orb:'#ff7ab0'}],
+ demon:['man','#8a1e1e','axe',{horns:1,wings:'#5a1010',skin:'#a8302a',huge:1}],lizard:['man','#3f7a5a','sword',{sh:1,skin:'#5fa07a',tail:1}],lizthrow:['man','#3f7a5a','spear',{skin:'#5fa07a',tail:1}],
+ basilisk:['serpent','#5f7a3a'],hydra:['hydra','#3f6a5a'],barbarian:['man','#8a5a3a','axe',{skin:'#e0b08a',big:1}],shaman:['man','#6a7a8a','staff',{hood:1,skin:'#e0b08a',orb:'#bfe6ff'}],
+ yeti:['man','#eef2f5','none',{skin:'#dfe7ee',huge:1,fur:1}],spider:['bug','#2f2f38',null,{spider:1}],lich:['man','#3a2f5a','staff',{bone:1,robe:1,crown:1,orb:'#a68cff'}],
+ captain:['man','#2a1420','sword',{cape:'#b01c30',pale:1,crown:1}]};
+const shade=(c,k)=>{const n=parseInt(c.slice(1),16);let r=n>>16,g=n>>8&255,b=n&255;const f=x=>Math.max(0,Math.min(255,Math.round(k<0?x*(1+k):x+(255-x)*k)));return'#'+[f(r),f(g),f(b)].map(x=>x.toString(16).padStart(2,'0')).join('')};
+function weapon(w,o){const st='stroke-linecap="round"';
+ switch(w){case'sword':return`<path d="M10-16L14-40" stroke="#dfe6ee" stroke-width="2.6" ${st}/><path d="M8-21h6" stroke="#8a6a3a" stroke-width="2.4" ${st}/>`;
+ case'dagger':return`<path d="M10-17L12-28" stroke="#dfe6ee" stroke-width="2.4" ${st}/>`;
+ case'axe':return`<path d="M10-12L13-40" stroke="#6b4a2a" stroke-width="2.4" ${st}/><path d="M12-38c6-2 9 2 9 7-4-1-7 0-9 1Z" fill="#c9d2dc" stroke="#6a7480" stroke-width=".8"/>`;
+ case'hammer':return`<path d="M10-12L13-40" stroke="#6b4a2a" stroke-width="2.4" ${st}/><rect x="8" y="-44" width="10" height="7" rx="1.5" fill="#e8d28a" stroke="#8a6a1a" stroke-width=".8"/>`;
+ case'club':return`<path d="M10-12L15-38" stroke="#7a5a3a" stroke-width="4.5" ${st}/><circle cx="15.5" cy="-39" r="4.5" fill="#7a5a3a"/>`;
+ case'spear':case'lance':return`<path d="M9-6L17-54" stroke="#7a5a3a" stroke-width="2" ${st}/><path d="M17-54l-2.5 6 4.5.8Z" fill="#dfe6ee"/>`;
+ case'staff':return`<path d="M12-2L12-46" stroke="#6b4a2a" stroke-width="2.2" ${st}/><circle cx="12" cy="-48" r="3.6" fill="${o.orb||'#ffe58a'}"/><circle cx="12" cy="-48" r="6" fill="${o.orb||'#ffe58a'}" opacity=".3"/>`;
+ case'bow':return`<path d="M-13-38Q-22-21-13-4" fill="none" stroke="#7a5a3a" stroke-width="2.2"/><path d="M-13-38V-4" stroke="#eee" stroke-width=".7"/>`;
+ case'xbow':return`<path d="M-2-24H16M10-29Q16-24 10-19" fill="none" stroke="#6b4a2a" stroke-width="2.2" ${st}/>`;
+ default:return''}}
+function man(c,w,o,side){const sk=o.skin||(o.pale?'#eaded8':o.bone?'#ece6d2':'#e6b98f'),dk=shade(c,-.35),sc=o.huge?1.45:o.big?1.15:o.small?.75:o.short?.85:1,sd=side==='me'?'#2f5fd0':'#c2283a';let s='';
+ if(o.cape)s+=`<path d="M-7-29L-12-1H12L7-29Z" fill="${o.cape}"/>`;
+ if(o.wings)s+=`<path d="M-5-26C-20-40-28-22-18-12C-14-19-9-20-5-20ZM5-26C20-40 28-22 18-12C14-19 9-20 5-20Z" fill="${o.wings}" stroke="${shade(o.wings,-.3)}" stroke-width=".8"/>`;
+ if(o.tail)s+=`<path d="M-4-8C-12-6-16 0-20-2" fill="none" stroke="${sk}" stroke-width="3.5" stroke-linecap="round"/>`;
+ if(!o.noLegs)s+=`<rect x="-6" y="-16" width="4.5" height="16" rx="2" fill="${o.bone?sk:dk}"/><rect x="1.5" y="-16" width="4.5" height="16" rx="2" fill="${o.bone?sk:dk}"/>`;
+ if(o.robe)s+=`<path d="M-9 0L-6-30H6L9 0Z" fill="${c}"/><path d="M0-30V0" stroke="${dk}" stroke-width="1"/>`;
+ else s+=`<path d="M-8-14L-7-30Q0-33 7-30L8-14Z" fill="${o.bone?'none':c}" stroke="${o.bone?sk:dk}" stroke-width="${o.bone?2:.8}"/>${o.bone?`<path d="M-5-27h10M-5-23h10M-5-19h10M0-30v16" stroke="${sk}" stroke-width="1.6"/>`:''}<path d="M-8-16h16" stroke="${dk}" stroke-width="2"/>`;
+ if(o.fur)s+=`<path d="M-8-30l-3 4 3 2-3 4 3 2M8-30l3 4-3 2 3 4-3 2" fill="none" stroke="${shade(c,-.15)}" stroke-width="1.5"/>`;
+ if(o.wrap)s+=`<path d="M-8-26l16-3M-8-21l16-3M-8-17l16-3" stroke="#b8ad8a" stroke-width="1.2"/>`;
+ if(o.metal)s+=`<circle cx="-4" cy="-24" r="1.2" fill="#5a6068"/><circle cx="4" cy="-24" r="1.2" fill="#5a6068"/><circle cx="-4" cy="-19" r="1.2" fill="#5a6068"/><circle cx="4" cy="-19" r="1.2" fill="#5a6068"/>`;
+ if(!o.bone&&!o.robe)s+=`<path d="M-7-27L7-20" stroke="${sd}" stroke-width="3" opacity=".9"/>`;
+ s+=`<path d="M-7-28L-11-17M7-28L11-18" stroke="${o.robe?c:sk}" stroke-width="4" stroke-linecap="round"/>`;
+ s+=`<circle cy="-37" r="6.5" fill="${sk}"/>`;
+ s+=o.bone?`<circle cx="-2.3" cy="-37.5" r="1.6" fill="#1a1a1a"/><circle cx="2.3" cy="-37.5" r="1.6" fill="#1a1a1a"/><path d="M-2-33h4" stroke="#1a1a1a" stroke-width=".8"/>`:`<circle cx="-2.2" cy="-37.5" r=".95" fill="#1a1a1a"/><circle cx="2.2" cy="-37.5" r=".95" fill="#1a1a1a"/>`;
+ if(o.ears)s+=`<path d="M-6-38l-5-4 4 6ZM6-38l5-4-4 6Z" fill="${sk}"/>`;
+ if(o.horns)s+=`<path d="M-4-42c-2-4-1-7 1-9M4-42c2-4 1-7-1-9" fill="none" stroke="#2a1a1a" stroke-width="2" stroke-linecap="round"/>`;
+ if(o.beard)s+=`<path d="M-6-35Q0-24 6-35Z" fill="${o.beard}"/>`;
+ if(o.helm)s+=`<path d="M-7.5-38a7.5 7.5 0 0 1 15 0Z" fill="${o.gold?'#e8c45a':'#9aa3ad'}"/><path d="M0-45v-3" stroke="${sd}" stroke-width="2.5" stroke-linecap="round"/>`;
+ if(o.hood)s+=`<path d="M-8-34Q-8-47 0-46Q8-47 8-34L6-32Q0-44-6-32Z" fill="${shade(c,-.2)}"/>`;
+ if(o.hat)s+=`<path d="M-10-40H10M-7-40L2-60 7-40Z" fill="${c}" stroke="${dk}" stroke-width="1"/><circle cx="2" cy="-50" r="1.4" fill="#ffe58a"/>`;
+ if(o.crown)s+=`<path d="M-6-42l1-5 2.5 3 2.5-4 2.5 4 2.5-3 1 5Z" fill="#e8b23a"/>`;
+ if(o.leaf)s+=`<path d="M-7-42c3-6 11-6 14 0-4-2-10-2-14 0Z" fill="#4f9a3a"/>`;
+ s+=weapon(w,o);
+ if(o.sh)s+=`<path d="M-15-28h9v7c0 5-2 8-4.5 9-2.5-1-4.5-4-4.5-9Z" fill="${sd}" stroke="#fff" stroke-width="1"/>`;
+ return`<g transform="scale(${sc})">${s}</g>`}
+function beast(c,o){const dk=shade(c,-.3);let s='';const big=o.bear?1.15:1;
+ s+=`<path d="M-13-12C-18-10-20-16-18-20" fill="none" stroke="${o.flame?'#ff8a2a':c}" stroke-width="3" stroke-linecap="round"/>`;
+ s+=`<rect x="-10" y="-12" width="4" height="12" rx="1.5" fill="${dk}"/><rect x="-4" y="-12" width="4" height="12" rx="1.5" fill="${dk}"/><rect x="4" y="-12" width="4" height="12" rx="1.5" fill="${dk}"/><rect x="9" y="-12" width="4" height="12" rx="1.5" fill="${dk}"/>`;
+ s+=`<ellipse cy="-16" rx="14" ry="${o.bear?9:7}" fill="${c}"/>`;
+ if(o.horse)s+=`<path d="M10-20L16-32 22-28 18-20Z" fill="${c}"/><path d="M14-30Q8-28 8-22" fill="none" stroke="#e8d6a0" stroke-width="2.5"/>`;
+ else s+=`<circle cx="15" cy="-21" r="${o.bear?7:6}" fill="${c}"/><path d="M19-20l5 1-4 3Z" fill="${dk}"/><path d="M12-26l1-5 3 4ZM16-27l2-4 1 5Z" fill="${dk}"/>`;
+ s+=`<circle cx="${o.horse?18:16.5}" cy="${o.horse?-28:-22.5}" r="1.1" fill="#111"/>`;
+ if(o.horn)s+=`<path d="M19-31L25-42" stroke="#e8c45a" stroke-width="2" stroke-linecap="round"/>`;
+ if(o.flame)s+=`<path d="M-8-22c2-5 5-4 4-9 4 3 6 6 5 10Z" fill="#ff9a2a"/>`;
+ return`<g transform="scale(${big})">${s}</g>`}
+function winged(c){const dk=shade(c,-.3);return`<path d="M-4-20C-14-44 6-48 8-30C10-40 22-40 14-20Z" fill="${shade(c,.15)}" stroke="${dk}" stroke-width=".8"/>`+beast(c,{})+`<path d="M19-23l6 2-6 2Z" fill="#e8b23a"/>`}
+function ghost(c){return`<g opacity=".88"><path d="M-10 0V-28a10 10 0 0 1 20 0V0l-4-4-3 4-3-4-3 4-3-4Z" fill="${c}"/><circle cx="-3.5" cy="-27" r="2" fill="#1a2a3a"/><circle cx="3.5" cy="-27" r="2" fill="#1a2a3a"/><path d="M-3-21q3 2 6 0" fill="none" stroke="#1a2a3a" stroke-width="1.2"/></g>`}
+function ent(c){return`<rect x="-6" y="-30" width="12" height="30" rx="3" fill="${c}"/><path d="M-5-22L-15-32M5-24L15-36" stroke="${c}" stroke-width="4" stroke-linecap="round"/><circle cy="-38" r="12" fill="#3f7a2f"/><circle cx="-10" cy="-33" r="8" fill="#4f9a3a"/><circle cx="10" cy="-36" r="8" fill="#4f9a3a"/><circle cx="-2.5" cy="-22" r="1.3" fill="#e8d28a"/><circle cx="2.5" cy="-22" r="1.3" fill="#e8d28a"/>`}
+function dragon(c){const dk=shade(c,-.35),lt=shade(c,.2);return`<g transform="scale(1.15)"><path d="M-2-24C-14-52 8-56 10-34C16-48 30-44 20-22Z" fill="${lt}" stroke="${dk}" stroke-width="1"/><path d="M-12-12C-22-10-26-4-30-6" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round"/><rect x="-9" y="-12" width="5" height="12" rx="2" fill="${dk}"/><rect x="5" y="-12" width="5" height="12" rx="2" fill="${dk}"/><ellipse cy="-16" rx="15" ry="9" fill="${c}"/><path d="M10-20C16-28 16-34 20-38" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round"/><path d="M17-42l10 3-8 4Z" fill="${c}"/><circle cx="21" cy="-40" r="1.3" fill="#ffcf3a"/><path d="M17-42l-2-5M20-42l1-5" stroke="${dk}" stroke-width="1.5"/></g>`}
+function serpent(c){const dk=shade(c,-.3);return`<path d="M-14-4C-14-14 2-14 2-20S-10-30 0-34" fill="none" stroke="${c}" stroke-width="8" stroke-linecap="round"/><circle cx="2" cy="-36" r="6" fill="${c}"/><circle cx="4" cy="-37" r="1.6" fill="#ffdf3a"/><path d="M-14-4h18" stroke="${dk}" stroke-width="3"/>`}
+function hydra(c){const dk=shade(c,-.3);return`<ellipse cy="-10" rx="16" ry="9" fill="${c}"/>${[-10,0,10].map((x,i)=>`<path d="M${x/2}-14C${x}-22 ${x*1.4}-26 ${x*1.3}-${32+(i===1?6:0)}" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round"/><circle cx="${x*1.3}" cy="-${34+(i===1?6:0)}" r="4.5" fill="${c}"/><circle cx="${x*1.3+1.5}" cy="-${35+(i===1?6:0)}" r="1" fill="#ffdf3a"/>`).join('')}<path d="M-14-4h28" stroke="${dk}" stroke-width="2"/>`}
+function bug(c,o){if(o.spider)return`${[-1,1].map(d=>[0,1,2,3].map(i=>`<path d="M0-12L${d*(10+i*2)}-${18-i*5}L${d*(13+i*2)}${i>1?-2:-6}" fill="none" stroke="${c}" stroke-width="1.8"/>`).join('')).join('')}<circle cy="-12" r="7" fill="${c}"/><circle cx="7" cy="-14" r="4.5" fill="${c}"/><circle cx="9" cy="-15" r="1" fill="#e23"/><circle cx="7" cy="-16" r="1" fill="#e23"/>`;
+ return`<path d="M-6-10C-16-12-18-26-10-30l4 3" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round"/><path d="M-10-30l-3-3 5 1Z" fill="#2a1a0a"/><ellipse cy="-8" rx="10" ry="5" fill="${c}"/><path d="M8-10l8-4 2 3-6 3ZM8-6l8 2 0 3-7-2Z" fill="${shade(c,-.2)}"/>${[-6,-2,2].map(x=>`<path d="M${x}-6l-2 6M${x+2}-6l2 6" stroke="${shade(c,-.3)}" stroke-width="1.5"/>`).join('')}`}
+function figSvg(t,side){const L=LOOK[t]||['man','#888','sword',{}],[a,c,w,o={}]=L;let s;
+ switch(a){case'man':s=man(c,w,o,side);break;case'rider':s=`<g transform="translate(-2 0)">${beast(o.barding?shade(c,-.1):'#6b4a30',{horse:1})}</g><g transform="translate(-3 -14) scale(.8)">${man(c,w,{...o,noLegs:1},side)}</g>`;break;
+  case'beast':s=beast(c,o);break;case'winged':s=winged(c);break;case'ghost':s=ghost(c);break;case'ent':s=ent(c);break;case'dragon':s=dragon(c);break;case'serpent':s=serpent(c);break;case'hydra':s=hydra(c);break;case'bug':s=bug(c,o);break;default:s=man(c,w,o,side)}
+ return side==='foe'?`<g transform="scale(-1 1)">${s}</g>`:s}
+const ped=(side,cap)=>`<ellipse cy="2" rx="20" ry="7.5" fill="#0005"/><ellipse class="ped" cy="0" rx="17" ry="6" fill="${side==='me'?'#2f5fd0':'#c2283a'}" stroke="${cap?'#e8b23a':'#fff'}" stroke-width="${cap?2.5:1.5}"/>`;
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const anim=(el,kf,ms)=>{if(RM||!el||!el.animate)return;try{el.animate(kf,{duration:ms,easing:'ease-out'})}catch(e){}};
+
+/* ---------- world map & inventory dialogs ---------- */
+$('menuDlg').addEventListener('click',e=>{const b=e.target.closest('.menu button');if(b&&b.id!=='newGame'&&!b.disabled)$('menuDlg').hidden=true},true);
+$('bMenu').onclick=()=>{$('menuDlg').hidden=false};
+function fsOn(){return document.body.classList.contains('fs')}
+async function toggleFs(){const on=!fsOn();document.body.classList.toggle('fs',on);$('bFull').setAttribute('aria-pressed',String(on));$('bFull2').textContent=on?'Вийти з повноекранного режиму':'На весь екран';
+ try{if(on){if(document.documentElement.requestFullscreen&&!document.fullscreenElement)await document.documentElement.requestFullscreen();if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape')}else if(document.fullscreenElement)await document.exitFullscreen()}catch(e){}
+ setTimeout(fitView,120)}
+$('bFull').onclick=toggleFs;$('bFull2').onclick=toggleFs;
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&fsOn()){document.body.classList.remove('fs');$('bFull').setAttribute('aria-pressed','false');$('bFull2').textContent='На весь екран'}setTimeout(fitView,120)});
+const appMode=()=>matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+function fitView(){const land=innerWidth>innerHeight&&(fsOn()||appMode()||innerHeight<=560);document.body.classList.toggle('land',land);
+ const v=$('mapView').hidden?$('battleView'):$('mapView');document.documentElement.style.setProperty('--hd',Math.ceil(v.getBoundingClientRect().top+scrollY+10)+'px');
+ if(land&&!$('mapView').hidden){const bb=$('mapBoard').getBoundingClientRect();if(bb.height>50)VW=Math.max(11,Math.min(30,Math.round(bb.width/bb.height*VH*TY/TS)))}else if(!land)VW=11;
+ $('msvg').setAttribute('viewBox',`0 0 ${VW*TS} ${VH*TY}`);placeHero()}
+addEventListener('resize',()=>{clearTimeout(window.__fv);window.__fv=setTimeout(fitView,150)});
+function openDlg(id){if(!$('battleView').hidden)return;$(id).hidden=false}
+document.querySelectorAll('.dlg').forEach(d=>d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-close]'))d.hidden=true}));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.dlg').forEach(d=>d.hidden=true)});
+const MIMG={};function miniImg(i){if(MIMG[i])return MIMG[i];const M=MAPS[i],P=REG[i].p,cv=document.createElement('canvas');cv.width=MW*2;cv.height=MH*2;const x=cv.getContext('2d');
+ for(let r=0;r<MH;r++)for(let c=0;c<MW;c++){const t=M.ter[r][c];x.fillStyle=t==='~'?P.wat:t==='^'?P.mnt:t==='='?P.road:t==='T'?P.tree[0]:P.g[0];x.fillRect(c*2,r*2,2,2)}
+ return MIMG[i]=cv.toDataURL()}
+function drawMM(){const m=$('mm');if(!m)return;const hid=!!S.mmHide;m.hidden=hid;$('mmBtn').setAttribute('aria-pressed',String(!hid));$('mmBtn').title=hid?'Показати мінікарту':'Сховати мінікарту';if(!hid)m.innerHTML=mini(S.m,1)}
+$('mmBtn').onclick=e=>{e.stopPropagation();S.mmHide=!S.mmHide;save();drawMM()};
+function mini(i,big){const M=MAPS[i];let s=`<image href="${miniImg(i)}" width="${MW}" height="${MH}" style="image-rendering:pixelated"/>`;
+ s+=`<rect x="${M.cas[0]-.3}" y="${M.cas[1]-.3}" width="1.6" height="1.6" fill="#2f5fd0" stroke="#fff" stroke-width=".3"/>`;
+ for(const kk of Object.keys(M.portals)){const[c,r]=loc(kk);s+=`<circle cx="${c+.5}" cy="${r+.5}" r=".8" fill="#7a4ff0"/>`}
+ for(const f of M.foes)if(!S.beat.includes(f.k)){const[c,r]=loc(f.k);s+=`<circle cx="${c+.5}" cy="${r+.5}" r="${f.g==='D'?1.1:.7}" fill="#c2283a" stroke="#fff" stroke-width=".2"/>`}
+ if(i===S.m){s+=`<circle cx="${S.h.c+.5}" cy="${S.h.r+.5}" r="${big?1.6:1.4}" fill="#e8b23a" stroke="#fff" stroke-width=".5"/>`;if(big)s+=`<rect x="${CAM[0]/TS}" y="${CAM[1]/TY}" width="${VW}" height="${VH}" fill="none" stroke="#fff" stroke-width=".5"/>`}
+ return`<svg viewBox="0 0 ${MW} ${MH}" aria-hidden="true">${s}</svg>`}
+$('bWorld').onclick=()=>{$('world').innerHTML=REG.map((R,i)=>{const seen=S.seen.includes(i),left=MAPS[i].foes.filter(f=>!S.beat.includes(f.k)).length;
+ return`<div class="wc${i===S.m?' here':''}">${seen?mini(i):`<svg viewBox="0 0 ${MW} ${MH}" aria-hidden="true"><rect width="${MW}" height="${MH}" fill="#3a4038"/><text x="15" y="14" font-size="10" text-anchor="middle" fill="#9aa792">?</text></svg>`}<b>${seen?R.n:'???'}</b><span>${i===S.m?'Ви тут':seen?(left?`ворогів: ${left}`:'зачищено'):`рів. ${R.t+1}`}</span></div>`}).join('');openDlg('worldDlg')};
+const abl=t=>Object.keys(ABL).filter(x=>T[t][x]).map(x=>ABL[x]);
+function openUnit(t,side){updCap();const u=T[t],shops=REG.filter(R=>R.shop.includes(t)).map(R=>R.castle).filter((v,i,a)=>a.indexOf(v)===i);
+ const rows=[['Здоров’я',u.hp],['Атака',u.a],['Захист',u.d],['Шкода',u.dmg.join('–')],['Швидкість',u.sp],['Ініціатива',u.init]];if(u.shots)rows.push(['Постріли',u.shots]);if(u.lead)rows.push(['Лідерство за бійця',u.lead],['Ціна',u.price+' золота']);
+ const rkI=side==='me'&&(S.army[t]>0||t==='captain')?`<p class="small"><b>У вашій армії:</b> ранг ${ROM[rankOf(t)]} «${RANKS[rankOf(t)][0]}», досвід ${uxp(t)}${RANKS[rankOf(t)+1]?' / '+RANKS[rankOf(t)+1][1]:''}. Бонус рангу: ${rankDs(rankOf(t))}.</p>`:'';
+ $('unitBody').innerHTML=`<div class="uhead">${uSvg(t,side,72)}<div><h2>${u.n}</h2><p class="small">${t==='captain'?`Соратник героя · сила для рівня ${S.h.lv}`:`Раса: ${RACE[u.race]} · ${u.price?'можна найняти':'лише ворог'}`}</p></div></div><p>${LORE[t]||''}</p>${rkI}<table class="ust">${rows.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table>`+(abl(t).length?`<h3>Здібності</h3><ul class="abl">${abl(t).map(([n,d])=>`<li><b>${n}</b> — ${d}.</li>`).join('')}</ul>`:'<p class="small">Особливих здібностей немає.</p>')+(u.lead?`<p class="small">${side==='me'?`Ліміт загону зараз: ${maxOf(t)}. `:''}Наймають: ${shops.join(', ')}.</p>`:'')+(HATE[u.race]?`<p class="small">Не любить: ${HATE[u.race].map(x=>RACE[x]).join(', ')}.</p>`:'');
+ $('unitDlg').hidden=false}
+$('bBook').onclick=()=>{$('book').innerHTML=`<p class="small">Сині — можна найняти, червоні — лише вороги. Усього ${Object.keys(T).length} видів у ${Object.keys(RACE).length} расах.</p>`+Object.entries(RACE).map(([r,rn])=>`<h3>${rn}</h3><div class="bk">${Object.keys(T).filter(t=>T[t].race===r).map(t=>MINE.includes(t)||t==='captain'?`<button class="lnk" data-u="${t}">${uSvg(t,'me',34)}${T[t].n}</button>`:`<button class="lnk" data-u="${t}" data-side="foe">${uSvg(t,'foe',34)}${T[t].n}</button>`).join('')}</div>`).join('');$('bookDlg').hidden=false};
+$('book').onclick=uClick;
+let skTab=0,skSel=null;
+const reqOk=x=>(x.req||[]).every(([id,r])=>sk(id)>=r);
+function renderSkills(){$('skPts').innerHTML=`Вільних очок: <b>${S.sp||0}</b>. Кожен рівень героя дає ${SPL} очки.`;
+ $('skTabs').innerHTML=BR.map(([n,c],i)=>`<button class="${i===skTab?'on':''}" style="--bc:${c}" data-tab="${i}">${n} <small>${SK.filter(x=>x.b===i).reduce((a,x)=>a+sk(x.id),0)}</small></button>`).join('');
+ const L=SK.filter(x=>x.b===skTab),col=BR[skTab][1],xy=x=>[(x.p[1]+.5)*100/3,(x.p[0]+.5)*100/3];
+ const lines=L.flatMap(x=>(x.req||[]).map(([id])=>{const a=xy(SKM[id]),b=xy(x),ok=sk(id)>0;return`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${ok?col:'#9aa792'}" stroke-width="3" vector-effect="non-scaling-stroke" ${ok?'':'stroke-dasharray="6 5"'}/>`})).join('');
+ $('skTree').innerHTML=`<svg class="sklines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>`+L.map(x=>{const r=sk(x.id),ok=reqOk(x),cls=r?'got':ok?'open':'lock';return`<button class="skn ${cls}${skSel===x.id?' sel':''}" style="grid-row:${x.p[0]+1};grid-column:${x.p[1]+1};--bc:${col}" data-sk="${x.id}"><svg viewBox="-16 -16 32 32" aria-hidden="true"><circle r="15"/><g>${SKI[x.ic]}</g></svg><b>${x.n}</b><span class="pips">${'●'.repeat(r)}${'○'.repeat(x.max-r)}</span></button>`}).join('');
+ const x=SKM[skSel]||L[0];skSel=x.id;const r=sk(x.id),ok=reqOk(x),can=ok&&r<x.max&&(S.sp||0)>0;
+ $('skInfo').innerHTML=`<h3 style="color:${col}">${x.n} · ранг ${r} з ${x.max}</h3><p>${r?'Зараз: '+x.ds(r)+'.':'Ще не вивчено.'}${r<x.max?` Наступний ранг: ${x.ds(r+1)}.`:' Максимальний ранг.'}</p>${x.req?`<p class="small">Потрібно: ${x.req.map(([id,n])=>`${SKM[id].n} ${n}`).join(', ')}${ok?' ✓':''}</p>`:''}<button class="main" data-learn="${x.id}" ${can?'':'disabled'}>${r>=x.max?'Вивчено повністю':!ok?'Спершу вивчіть попередні':(S.sp||0)<1?'Немає вільних очок':'Вивчити за 1 очко'}</button>`;
+ $('skDesc').textContent=BR[skTab][2]}
+$('skTabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;skTab=+b.dataset.tab;skSel=null;renderSkills()};
+$('skTree').onclick=e=>{const b=e.target.closest('[data-sk]');if(!b)return;skSel=b.dataset.sk;renderSkills()};
+$('skInfo').onclick=e=>{const b=e.target.closest('[data-learn]');if(!b||b.disabled)return;const x=SKM[b.dataset.learn];if(!reqOk(x)||sk(x.id)>=x.max||(S.sp||0)<1)return;S.sk[x.id]=sk(x.id)+1;S.sp--;if(x.id==='wis')S.h.mana=Math.min(MM(),S.h.mana+5);save();renderSkills();renderMap()};
+$('bSkill').onclick=()=>{renderSkills();openDlg('skillDlg')};
+let afSlot='all',afRar=0;
+const artWhere=id=>{const A=ART[id];if(A.tier<4)return A.tier===3?'скрині й трофеї, найчастіше в далеких землях':A.tier===2?'скрині й трофеї в будь-яких землях':'скрині й трофеї, найчастіше в ближніх землях';if(id==='dragonc')return'нагорода за Чорного дракона';const i=Object.keys(ART_AT).find(k=>ART_AT[k]===id);return i!=null?`лежить у землі «${REG[i].n}»`:'невідомо'};
+function renderArts(){const ids=Object.keys(ART).filter(id=>(afSlot==='all'||ART[id].slot===afSlot)&&(!afRar||ART[id].tier===afRar)).sort((a,b)=>ART[b].tier-ART[a].tier||SLOTS.findIndex(x=>x[0]===ART[a].slot)-SLOTS.findIndex(x=>x[0]===ART[b].slot));
+ $('afCount').innerHTML=`Знайдено <b>${S.found.length}</b> з ${ART_TOTAL}. Показано: ${ids.length}. Незнайдені показано блідо.`;
+ $('afSlots').innerHTML=[['all','Усі'],...SLOTS].map(([k,n])=>`<button class="${afSlot===k?'on':''}" data-af="${k}">${n}</button>`).join('');
+ $('afRars').innerHTML=[0,4,3,2,1].map(t=>`<button class="${afRar===t?'on':''}" data-ar="${t}" style="${t?`--rc:${RAR[t].c}`:''}">${t?RAR[t].n:'Будь-яка'}</button>`).join('');
+ $('afList').innerHTML=ids.map(id=>{const A=ART[id],got=S.found.includes(id);return`<div class="afi${got?'':' nf'}">${aSvg(id)}<span><b>${A.n}</b><small style="color:${RAR[A.tier].c}">${RAR[A.tier].n} · ${SLOTS.find(x=>x[0]===A.slot)[1]}${got?' · знайдено':''}</small><small>${got?dsOf(id)+' (рів. '+alv(id)+')':A.ds}</small><small>Де шукати: ${artWhere(id)}</small></span></div>`}).join('')}
+$('artDlg').addEventListener('click',e=>{const a=e.target.closest('[data-af]'),r=e.target.closest('[data-ar]');if(a){afSlot=a.dataset.af;renderArts()}if(r){afRar=+r.dataset.ar;renderArts()}});
+const openArts=()=>{renderArts();$('artDlg').hidden=false};$('bArts').onclick=openArts;$('bArts2').onclick=openArts;
+let invMsg='';
+function renderInv(){const b=bon(),parts=Object.entries(b).filter(([k,v])=>v).map(([k,v])=>FXN[k](v));
+ $('bonus').innerHTML=`Зібрано артефактів: <b>${S.found.length} з ${ART_TOTAL}</b>. Бонуси: ${parts.join(', ')||'поки немає'}.`;
+ $('slots').innerHTML=SLOTS.map(([sl,n])=>{const id=S.inv.eq[sl];return id?`<button class="slot full" style="border-color:${RAR[ART[id].tier].c}" data-un="${sl}">${aSvg(id)}<b>${ART[id].n}</b><small>${n}${lvTag(id)} · ${dsOf(id)}</small></button>`:`<div class="slot card"><small>${n}</small><small>порожньо</small></div>`}).join('');
+ const eqd=SLOTS.map(([sl])=>S.inv.eq[sl]).filter(Boolean);
+ $('upList').innerHTML=eqd.length?eqd.map(id=>`<div class="bi"><div class="item">${aSvg(id)}<span><b>${ART[id].n}</b><small>рів. ${alv(id)} з ${AMAX} · ${dsOf(id)}</small></span></div><button class="sell" data-up="${id}" ${alv(id)>=AMAX||S.h.gold<upCost(id)?'disabled':''}>${alv(id)>=AMAX?'Макс.':'Покращити'}<small>${alv(id)>=AMAX?'рів. 5':upCost(id)}</small></button></div>`).join(''):'<p class="small">Нічого не вдягнуто.</p>';
+ const list=S.inv.bag.map((id,i)=>[id,i]).sort((x,y)=>ART[y[0]].tier-ART[x[0]].tier||SLOTS.findIndex(s=>s[0]===ART[x[0]].slot)-SLOTS.findIndex(s=>s[0]===ART[y[0]].slot));
+ $('bag').innerHTML=list.length?list.map(([id,i])=>`<div class="bi"><button class="item" data-eq="${i}">${aSvg(id)}<span><b>${ART[id].n}</b><small>${SLOTS.find(s=>s[0]===ART[id].slot)[1]} · ${RAR[ART[id].tier].n}${lvTag(id)} · ${dsOf(id)}</small></span></button><button class="sell" data-up="${id}" ${alv(id)>=AMAX||S.h.gold<upCost(id)?'disabled':''}>${alv(id)>=AMAX?'Макс.':'Покращ.'}<small>${alv(id)>=AMAX?'рів. 5':upCost(id)}</small></button><button class="sell" data-sell="${i}">Продати<small>${sellP(id)}</small></button></div>`).join(''):'<p class="small">Сумка порожня. Артефакти лежать на картах (золоті кулі), випадають зі скринь і з переможених ворогів.</p>';
+ $('invMsg').textContent=invMsg;invMsg=''}
+function tryEq(neq){const bad=MINE.find(t=>(S.army[t]||0)>maxOf(t,neq));if(bad){invMsg=`Не можна: без цього лідерства загін «${T[bad].n}» стане завеликим.`;return false}return true}
+$('slots').onclick=e=>{const b=e.target.closest('[data-un]');if(!b)return;const sl=b.dataset.un,neq={...S.inv.eq,[sl]:null};if(tryEq(neq)){S.inv.bag.push(S.inv.eq[sl]);S.inv.eq=neq;save()}renderInv();renderMap()};
+function upArt(id){if(alv(id)>=AMAX||S.h.gold<upCost(id))return;S.h.gold-=upCost(id);S.alv[id]=alv(id)+1;invMsg=`«${ART[id].n}» покращено до рівня ${alv(id)}: ${dsOf(id)}.`;save();renderInv();renderMap()}
+$('upList').onclick=e=>{const u=e.target.closest('[data-up]');if(u&&!u.disabled)upArt(u.dataset.up)};
+$('bag').onclick=e=>{const ub=e.target.closest('[data-up]');if(ub){if(!ub.disabled)upArt(ub.dataset.up);return}const sb=e.target.closest('[data-sell]');if(sb){const i=+sb.dataset.sell,id=S.inv.bag[i],pr=sellP(id);S.inv.bag.splice(i,1);S.h.gold+=pr;invMsg=`«${ART[id].n}» продано за ${pr} золота. Рівень предмета збережено.`;save();renderInv();renderMap();return}
+ const b=e.target.closest('[data-eq]');if(!b)return;const i=+b.dataset.eq,id=S.inv.bag[i],sl=ART[id].slot,neq={...S.inv.eq,[sl]:id};if(tryEq(neq)){S.inv.bag.splice(i,1);if(S.inv.eq[sl])S.inv.bag.push(S.inv.eq[sl]);S.inv.eq=neq;save()}renderInv();renderMap()};
+$('bInv').onclick=()=>{renderInv();openDlg('invDlg')};
+
+/* ---------- battle ---------- */
+const R=30,W=Math.sqrt(3)*R,C=9,RW=7,ROCKS=['4,1','5,3','4,5'];
+const SQ=.6,DEP=9,TOP=66,k=(c,r)=>c+','+r,ctr=(c,r)=>[W*(c+.5*(r&1))+W/2,TOP+(R+1.5*R*r)*SQ];
+const nb=(c,r)=>(r&1?[[1,0],[1,-1],[0,-1],[-1,0],[0,1],[1,1]]:[[1,0],[0,-1],[-1,-1],[-1,0],[-1,1],[0,1]]).map(([a,b])=>[c+a,r+b]).filter(([x,y])=>x>=0&&y>=0&&x<C&&y<RW);
+const cube=o=>{const q=o.c-(o.r-(o.r&1))/2;return[q,o.r,-q-o.r]};
+const dist=(a,b)=>{const p=cube(a),q=cube(b);return Math.max(...p.map((v,i)=>Math.abs(v-q[i])))};
+const rock=(c,r)=>ROCKS.includes(k(c,r));
+let units=[],spellUsed,order,oi,round,busy,spellMode,log,over,hintMsg,fightKey,fightG,BB=bon();
+const at=(c,r)=>units.find(u=>u.count>0&&u.c===c&&u.r===r);
+const nm=u=>T[u.t].n,tot=u=>(u.count-1)*T[u.t].hp+u.top;
+const mk=(t,side,c,r,n,mor=0)=>({t,side,c,r,mor,rk:side==='me'?rankOf(t):0,dealt:0,count:n,n0:n,top:T[t].hp,shots:T[t].shots?T[t].shots+(side==='me'?BB.shots+sk('sniper'):0):0,bSp:0,bD:0,ret:false,def:false,wait:false});
+const SP=[
+ {id:'bolt',n:'Блискавка',cost:6,tg:'foe',v:90},
+ {id:'heal',n:'Зцілення',cost:5,tg:'me',v:120},
+ {id:'haste',n:'Прискорення',cost:4,tg:'me',ds:'+2 до швидкості'},
+ {id:'stone',n:'Кам’яна шкіра',cost:4,tg:'me',ds:'+5 до захисту'},
+ {id:'fire',n:'Вогняна куля',cost:8,tg:'foe',v:60,need:'fire'},
+ {id:'slow',n:'Уповільнення',cost:5,tg:'foe',ds:'−2 до швидкості ворога',need:'time'},
+ {id:'vamp',n:'Кривава жага',cost:6,tg:'me',ds:'загін п’є кров до кінця бою',need:'bloodmag'},
+ {id:'armag',n:'Армагеддон',cost:15,tg:'foe',v:50,need:'armag'}
+];
+const spells=()=>SP.filter(x=>!x.need||sk(x.need)),maxSp=()=>sk('arch')?2:1;
+const spv=sp=>Math.round(sp.v*(1+BB.spell));
+const spds=sp=>sp.id==='armag'?`${spv(sp)} шкоди всім ворогам`:sp.id==='fire'?`${spv(sp)} шкоди цілі й сусідам`:sp.id==='bolt'?`${spv(sp)} шкоди ворогу`:sp.id==='heal'?`+${spv(sp)} HP, повертає полеглих`:sp.ds;
+const bsvg=$('bsvg'),SW=W*C+W/2,SH=TOP+(R*2+1.5*R*(RW-1))*SQ+DEP+4;
+bsvg.setAttribute('viewBox',`-4 -4 ${SW+8} ${SH+8}`);
+let hexHTML='';
+for(let r=0;r<RW;r++)for(let c=0;c<C;c++){const[x,y]=ctr(c,r),pt=i=>{const a=Math.PI/180*(60*i-30);return[x+R*Math.cos(a),y+R*Math.sin(a)*SQ]},f=([a,b],d=0)=>a.toFixed(1)+','+(b+d).toFixed(1);
+ const p=[0,1,2,3,4,5].map(i=>f(pt(i))).join(' '),side=[f(pt(0)),f(pt(1)),f(pt(2)),f(pt(3)),f(pt(3),DEP),f(pt(2),DEP),f(pt(1),DEP),f(pt(0),DEP)].join(' ');
+ hexHTML+=`<polygon class="hs" points="${side}"/><polygon class="h" data-k="${k(c,r)}" points="${p}"/>`}
+let decoB='';for(let r=0;r<RW;r++)for(let c=0;c<C;c++){if(rock(c,r))continue;const h=(c*7+r*11)%6,[x,y]=ctr(c,r),dx=((c*13+r*5)%9)-4,dy=((c*3+r*7)%5)-2;if(h===0)decoB+=`<path d="M${x+dx-4} ${y+dy}l-1-5M${x+dx} ${y+dy}v-6M${x+dx+4} ${y+dy}l1-5" stroke="#2f5a20" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>`;if(h===3)decoB+=`<circle cx="${x+dx}" cy="${y+dy}" r="1.8" fill="#ffe27a"/><circle cx="${x+dx+5}" cy="${y+dy+2}" r="1.6" fill="#fff"/><circle cx="${x+dx-4}" cy="${y+dy+3}" r="1.5" fill="#f29ac0"/>`}
+const rockHTML=ROCKS.map(s=>{const[x,y]=ctr(...s.split(',').map(Number));return`<g transform="translate(${x} ${y-6})"><ellipse cy="12" rx="19" ry="6" fill="#0003"/><path d="M-17 10L-11-6-2-14 9-10 17 3 13 11Z" fill="#8a8f86"/><path d="M-11-6L-2-14 9-10 3-4Z" fill="#b9beb3"/><path d="M3-4L9-10 17 3 13 11Z" fill="#6c7168"/></g>`}).join('');
+bsvg.innerHTML=`<defs><radialGradient id="shine" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient><radialGradient id="lightG" cx=".45" cy=".35" r=".75"><stop offset="0" stop-color="#fff6d8" stop-opacity=".22"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".32"/></radialGradient></defs><g>${hexHTML}</g><g pointer-events="none">${decoB}${rockHTML}<rect x="-4" y="-4" width="${SW+8}" height="${SH+8}" fill="url(#lightG)"/></g><g id="ul"></g><g id="fx"></g>`;
+const hexEls=[...bsvg.querySelectorAll('[data-k]')];
+
+function buildUnits(){$('ul').innerHTML=units.map((u,i)=>`<g class="u ${u.side}" id="u${i}">${ped(u.side,u.t==='captain')}<g class="bd2"><g class="fig" style="animation-delay:-${(i*.37)%2.6}s"><g transform="scale(1.3)">${figSvg(u.t,u.side)}</g></g></g><rect class="bd" x="6" y="-1" width="28" height="16" rx="5"/><text class="bt" x="20" y="11"></text>${u.rk?`<rect x="-34" y="-4" width="${6+6*ROM[u.rk].length}" height="14" rx="7" fill="#e8b23a" stroke="#fff" stroke-width="1.5"/><text class="rk" x="${-31+3*ROM[u.rk].length}" y="6.2">${ROM[u.rk]}</text>`:''}</g>`).join('')}
+function svgEl(tag,at){const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);return e}
+function burst(x,y,col,n=7){if(RM)return;for(let i=0;i<n;i++){const a=i/n*Math.PI*2+Math.random()*.5,d=10+Math.random()*12,c=svgEl('circle',{cx:x,cy:y,r:(1.8+Math.random()*1.6).toFixed(1),fill:col});$('fx').appendChild(c);try{c.animate([{transform:'translate(0px,0px)',opacity:1},{transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d*.7}px)`,opacity:0}],{duration:440,easing:'ease-out'})}catch(e){}setTimeout(()=>c.remove(),450)}}
+function proj(x1,y1,x2,y2,col,orb){if(RM)return;const g=svgEl('g',{});g.innerHTML=orb?`<circle r="9" fill="${col}" opacity=".35"/><circle r="5" fill="${col}"/>`:`<path d="M-9 0H6M6 0l-4-2.5M6 0l-4 2.5M-9 0l-2-2M-9 0l-2 2" stroke="${col}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`;$('fx').appendChild(g);const ang=Math.atan2(y2-y1,x2-x1)*180/Math.PI;g.setAttribute('opacity','0');try{g.animate([{transform:`translate(${x1}px,${y1}px) rotate(${ang}deg)`,opacity:1},{transform:`translate(${x2}px,${y2}px) rotate(${ang}deg)`,opacity:1}],{duration:230,easing:'linear'})}catch(e){}setTimeout(()=>g.remove(),235)}
+function fxHit(a,b,rg){if(RM)return;const ea=$('u'+units.indexOf(a))?.querySelector('.bd2'),eb=$('u'+units.indexOf(b))?.querySelector('.bd2'),[ax,ay]=ctr(a.c,a.r),[bx,by]=ctr(b.c,b.r),L=Math.hypot(bx-ax,by-ay)||1,dx=(bx-ax)/L,dy=(by-ay)/L,t=T[a.t];
+ if(rg)proj(ax,ay-28,bx,by-22,t.magic?'#9ad0ff':t.breath?'#ff8a2a':'#3a2a1a',!!(t.magic||t.breath||t.healer));else anim(ea,[{transform:'translate(0px,0px)'},{transform:`translate(${dx*15}px,${dy*10}px) rotate(${dx>0?8:-8}deg)`},{transform:'translate(0px,0px)'}],280);
+ setTimeout(()=>{anim(eb,[{transform:'translateX(0px)',filter:'brightness(1)'},{transform:'translateX(-4px)',filter:'brightness(2.2)'},{transform:'translateX(4px)',filter:'brightness(1.4)'},{transform:'translateX(0px)',filter:'brightness(1)'}],260);burst(bx,by-20,rg&&t.magic?'#bfe0ff':t.breath?'#ffb36b':'#fff1c4',8)},rg?230:140)}
+function fxBolt(u){if(RM)return;const[x,y]=ctr(u.c,u.r);let p=`${x},${y-150}`;for(let i=1;i<6;i++)p+=` ${x+(i%2?12:-12)*Math.random()},${y-150+i*26}`;p+=` ${x},${y-20}`;const l=svgEl('polyline',{points:p,fill:'none',stroke:'#e8f4ff','stroke-width':3,'stroke-linejoin':'round'}),l2=svgEl('polyline',{points:p,fill:'none',stroke:'#7ab8ff','stroke-width':8,opacity:.45});$('fx').append(l2,l);[l,l2].forEach(e=>{try{e.animate([{opacity:1},{opacity:0}],{duration:420})}catch(x){}setTimeout(()=>e.remove(),420)});burst(x,y-20,'#cfe6ff',10)}
+function fxBoom(u,col='#ff8a2a'){if(RM)return;const[x,y]=ctr(u.c,u.r),c=svgEl('circle',{cx:x,cy:y-18,r:8,fill:col,opacity:.75});$('fx').appendChild(c);try{c.animate([{r:6,opacity:.9},{r:34,opacity:0}],{duration:450,easing:'ease-out'})}catch(e){}setTimeout(()=>c.remove(),460);burst(x,y-18,'#ffd36b',9)}
+function fxSpark(u,col){if(RM)return;const[x,y]=ctr(u.c,u.r);for(let i=0;i<8;i++){const t=svgEl('text',{x:x-14+Math.random()*28,y:y-6-Math.random()*20,fill:col,'font-size':12,'font-weight':700});t.textContent='+';$('fx').appendChild(t);try{t.animate([{transform:'translateY(0px)',opacity:1},{transform:'translateY(-26px)',opacity:0}],{duration:650+Math.random()*250,easing:'ease-out'})}catch(e){}setTimeout(()=>t.remove(),920)}}
+function float(u,txt,col,dy=0){const[x,y0]=ctr(u.c,u.r),y=y0-60;const t=document.createElementNS(NS,'text');t.setAttribute('x',x);t.setAttribute('y',y-18+dy);t.setAttribute('class','fl');t.setAttribute('fill',col);t.textContent=txt;$('fx').appendChild(t);setTimeout(()=>t.remove(),1000)}
+const SGV=[['п’ють кров','п’є кров'],['атакують','атакує'],['відповідають','відповідає'],['б’ють','б’є'],['зачіпають','зачіпає'],['обпікають','обпікає'],['обстрілюють','обстрілює'],['стріляють','стріляє'],['стають','стає'],['чекають','чекає'],['завершують','завершує'],['наступають','наступає'],['отримали','отримав'],['оглушені','оглушений'],['отруєні','отруєний'],['страждають','страждає'],['пропускають','пропускає'],['прискорені','прискорений'],['уповільнені','уповільнений']];
+function addLog(txt,side){if(txt.startsWith('Архівампір '))for(const[p,q]of SGV)txt=txt.replace(p,q);log.unshift({txt,side});log=log.slice(0,50)}
+const spd=s=>Math.max(1,T[s.t].sp+s.bSp+(s.side==='me'?BB.spd:0)+rkSpd(s.rk||0));
+const ini=u=>T[u.t].init+(u.side==='me'?sk('gen')+sk('tact'):0)+rkIni(u.rk||0);
+function reach(s){const sp=spd(s)-(s.mv||0),fly=T[s.t].fly,m=new Map(),seen=new Set([k(s.c,s.r)]),q=[[s.c,s.r,0]];
+ while(q.length){const[c,r,d]=q.shift();if(d>=sp)continue;for(const[nc,nr]of nb(c,r)){const kk=k(nc,nr);if(seen.has(kk))continue;const free=!rock(nc,nr)&&!at(nc,nr);if(!free&&!fly)continue;seen.add(kk);if(free)m.set(kk,d+1);q.push([nc,nr,d+1])}}
+ return m}
+const adjFoe=s=>nb(s.c,s.r).some(([c,r])=>{const u=at(c,r);return u&&u.side!==s.side});
+const canShoot=s=>s.shots>0&&!adjFoe(s);
+function meleeSpot(s,f,m){if(dist(s,f)===1)return[s.c,s.r];m=m||reach(s);let best=null,bd=99;for(const[c,r]of nb(f.c,f.r)){const d=m.get(k(c,r));if(d!=null&&d<bd){bd=d;best=[c,r]}}return best}
+const auraB=u=>nb(u.c,u.r).some(([c,r])=>{const x=at(c,r);return x&&x!==u&&x.side===u.side&&T[x.t].aura})?2:0;
+const atkOf=u=>T[u.t].a+(u.side==='me'?BB.atk:0)+(u.rk||0)+auraB(u),defOf=u=>T[u.t].d+u.bD+(u.side==='me'?BB.def:0)+(u.rk||0)+(u.def?4:0)+auraB(u);
+function roll(a,b,mult,rg){const t=T[a.t],u=T[b.t];const base=a.count*(t.dmg[0]+Math.random()*(t.dmg[1]-t.dmg[0]));const mod=Math.min(2.5,Math.max(.3,1+.06*(atkOf(a)-(t.magic?0:defOf(b)*(t.pierce?.5:1)))));if(u.tough)mult*=.7;if(b.side==='me')mult*=1-.05*sk('wall');if(rg&&u.shieldwall)mult*=.5;if(t.rage&&a.count<a.n0/2)mult*=1.5;mult*=1+.1*(a.mor||0)+.05*(a.rk||0);if(t.holy&&u.undead)mult*=1.5;return Math.max(1,Math.round(base*mod*mult))}
+function setTot(u,v){const hp=T[u.t].hp;if(v<=0){u.count=0;u.top=0}else{u.count=Math.ceil(v/hp);u.top=v-(u.count-1)*hp}}
+function strike(a,b,mult,verb,rg){fxHit(a,b,rg);if(T[b.t].evade&&Math.random()<.2){float(b,'Ухилення','#e2e8ff');addLog(`${nm(b)} ухилилися від удару (${nm(a).toLowerCase()})`,b.side);return}
+ let cr='';if((T[a.t].crit&&Math.random()<.2)||(a.side==='me'&&BB.crit&&Math.random()<BB.crit)){mult*=2;cr=' Критичний удар!';float(a,'Крит!','#ffe27a',-14)}
+ const d=roll(a,b,mult,rg),before=b.count,real=Math.min(d,tot(b));a.dealt+=real;float(b,'−'+d,'#ffe0dc');setTot(b,tot(b)-d);addLog(`${nm(a)} ${verb} ${nm(b).toLowerCase()}: ${d} шкоди, загинуло ${before-b.count}`+(b.count?'':'. Загін знищено!')+cr,a.side);
+ if(b.count>0&&T[a.t].poison){b.poison={d:Math.max(1,Math.round(real*.2)),n:3};addLog(`${nm(b)} отруєні`,a.side)}
+ if(b.count>0&&T[a.t].stun&&Math.random()<.2){b.stun=1;float(b,'Оглушено','#ffd36b',-14);addLog(`${nm(b)} оглушені й пропустять хід`,a.side)}
+ if((T[a.t].drain||a.drainB)&&a.count>0){const was=a.count,rate=a.side==='me'&&BB.drain?1:.5,gain=Math.min(a.n0*T[a.t].hp-tot(a),Math.round(real*rate));if(gain>0){setTot(a,tot(a)+gain);float(a,'+'+gain,'#c9ffc0',-14);addLog(`${nm(a)} п’ють кров: +${gain} HP`+(a.count>was?`, повстало ${a.count-was}`:''),a.side)}}}
+const fistM=u=>u.side==='me'?1+.1*sk('fist'):1;
+const splash=(a,b,verb)=>{for(const[c,r]of nb(b.c,b.r)){const x=at(c,r);if(x&&x.side!==a.side&&x!==b)strike(a,x,.5,verb)}};
+function melee(a,b,moved=0){const t=T[a.t];strike(a,b,(t.shots?.5:1)*fistM(a)*(t.charge?1+.1*moved:1),moved&&t.charge?`з розгону (${moved}) атакують`:'атакують');
+ if(t.breath&&a.count>0)splash(a,b,'обпікають подихом');
+ if(t.cleave&&a.count>0)for(const[c,r]of nb(a.c,a.r)){const x=at(c,r);if(x&&x.side!==a.side&&x!==b)strike(a,x,.5,'зачіпають розмахом')}
+ if(b.count>0&&!t.noret&&(!b.ret||T[b.t].counter)&&a.count>0){b.ret=true;strike(b,a,(T[b.t].shots?.5:1)*fistM(b)*(b.side==='me'?1+.25*sk('ctr'):1),'відповідають:')}
+ if(t.twice&&a.count>0&&b.count>0)strike(a,b,fistM(a),'б’ють удруге')}
+function shoot(a,b){a.shots--;const m=(dist(a,b)>6&&!(a.side==='me'&&sk('sniper'))?.5:1)*(a.side==='me'?1+BB.rng:1);strike(a,b,m,'обстрілюють',1);if(T[a.t].double&&b.count>0)strike(a,b,m,'вдруге стріляють у',1);if(T[a.t].breath&&a.count>0)splash(a,b,'обпікають подихом')}
+function doMelee(s,f,spot,done){const mv=dist(s,{c:spot[0],r:spot[1]})+(s.mv||0),go=()=>{melee(s,f,mv);render();setTimeout(done,450)};if(spot[0]!==s.c||spot[1]!==s.r){s.c=spot[0];s.r=spot[1];render();setTimeout(go,340)}else go()}
+function newRound(){order=units.filter(u=>u.count>0).sort((a,b)=>ini(b)-ini(a)||(a.side==='me'?-1:1));oi=0;units.forEach(u=>{u.ret=false;u.wait=false});spellUsed=0}
+function checkEnd(){const me=units.some(u=>u.side==='me'&&u.count>0),foe=units.some(u=>u.side==='foe'&&u.count>0);if(me&&foe)return false;over=me?'win':'lose';render();return true}
+function next(){if(checkEnd())return;oi++;while(oi<order.length&&order[oi].count<=0)oi++;if(oi>=order.length){round++;newRound();addLog('— Раунд '+round+' —')}begin()}
+function begin(){const s=order[oi];s.def=false;s.mv=0;spellMode=null;hintMsg='';
+ if(s.poison&&s.poison.n>0){const b=s.count;setTot(s,tot(s)-s.poison.d);float(s,'−'+s.poison.d+' отрута','#b6f27a');addLog(`${nm(s)} страждають від отрути: −${s.poison.d}, загинуло ${b-s.count}`,s.side==='me'?'foe':'me');s.poison.n--;if(!s.count){render();busy=true;setTimeout(fin,500);return}}
+ if(s.stun){s.stun=0;addLog(`${nm(s)} оглушені й пропускають хід`,s.side);render();busy=true;setTimeout(fin,600);return}
+ if(T[s.t].healer){const al=units.filter(x=>x.side===s.side&&x.count>0&&x.n0*T[x.t].hp-tot(x)>0).sort((x,y)=>(y.n0*T[y.t].hp-tot(y))-(x.n0*T[x.t].hp-tot(x)))[0];if(al){const b=al.count,v=Math.min(al.n0*T[al.t].hp-tot(al),s.count*4);setTot(al,tot(al)+v);float(al,'+'+v,'#c9ffc0',-14);addLog(`${nm(s)} лікують ${nm(al).toLowerCase()}: +${v} HP`+(al.count>b?`, повернулося ${al.count-b}`:''),s.side)}}
+ if(T[s.t].regen&&s.top<T[s.t].hp){s.top=T[s.t].hp;float(s,'+реген','#c9ffc0');addLog(nm(s)+': регенерація вилікувала пораненого бійця',s.side)}
+ render();if(s.side==='foe'){busy=true;setTimeout(()=>ai(s,fin),650)}}
+const fin=()=>{busy=false;next()};
+function ai(s,done){const foes=units.filter(u=>u.side==='me'&&u.count>0);
+ if(canShoot(s)){const f=foes.sort((a,b)=>(T[b.t].shots?1:0)-(T[a.t].shots?1:0)||tot(a)-tot(b))[0];shoot(s,f);render();setTimeout(done,450);return}
+ const m=reach(s);let best=null;
+ for(const f of foes)for(const[c,r]of nb(f.c,f.r)){const d=c===s.c&&r===s.r?0:m.get(k(c,r));if(d==null)continue;const sc=-d*.1+(T[f.t].shots?2:0)-tot(f)/600;if(!best||sc>best.sc)best={sc,f,spot:[c,r]}}
+ if(best){doMelee(s,best.f,best.spot,done);return}
+ let bk=null,bd=1e9;for(const kk of m.keys()){const[c,r]=kk.split(',').map(Number);const d=Math.min(...foes.map(f=>dist({c,r},f)));if(d<bd){bd=d;bk=[c,r]}}
+ if(bk){s.c=bk[0];s.r=bk[1];addLog(nm(s)+' наступають','foe')}else addLog(nm(s)+' чекають','foe');render();setTimeout(done,420)}
+function cast(sp,u){S.h.mana-=sp.cost;spellUsed++;spellMode=null;const v=spv(sp);
+ if(sp.id==='fire'){const hit=[u,...nb(u.c,u.r).map(([c,r])=>at(c,r)).filter(x=>x&&x.side==='foe')];let dead=0;hit.forEach(x=>{fxBoom(x);const b=x.count;float(x,'−'+v,'#ffb36b');setTot(x,tot(x)-v);dead+=b-x.count});addLog(`Вогняна куля вражає ${hit.length} загін(и): загинуло ${dead}`,'me')}
+ if(sp.id==='vamp'){u.drainB=1;float(u,'Кривава жага','#ff9a9a');addLog(`${nm(u)} відчули кривавий голод`,'me')}
+ if(sp.id==='armag'){let dead=0,n=0;anim($('bBoard'),[{transform:'translate(0,0)'},{transform:'translate(-6px,3px)'},{transform:'translate(6px,-3px)'},{transform:'translate(-3px,2px)'},{transform:'translate(0,0)'}],420);units.filter(x=>x.side==='foe'&&x.count>0).forEach(x=>{fxBoom(x,'#ff4a2a');const b=x.count;float(x,'−'+v,'#ff7a3a');setTot(x,tot(x)-v);dead+=b-x.count;n++});addLog(`Армагеддон обрушується на ${n} загін(и): загинуло ${dead}`,'me')}
+ if(sp.id==='slow'){u.bSp-=2;float(u,'−2 шв.','#cfe0ff');addLog(`${nm(u)} уповільнені`,'me')}
+ if(sp.id==='bolt'){fxBolt(u);const b=u.count;float(u,'−'+v,'#ffe27a');setTot(u,tot(u)-v);addLog(`Блискавка вражає ${nm(u).toLowerCase()}: загинуло ${b-u.count}`+(u.count?'':'. Загін знищено!'),'me')}
+ if(sp.id==='heal'){fxSpark(u,'#8dff8a');const b=u.count;setTot(u,Math.min(u.n0*T[u.t].hp,tot(u)+v));float(u,'+HP','#c9ffc0');addLog(`Зцілення: ${nm(u).toLowerCase()} відновлено`+(u.count>b?`, повернулося ${u.count-b}`:''),'me')}
+ if(['haste','stone','slow','vamp'].includes(sp.id))fxSpark(u,{haste:'#9ad0ff',stone:'#e6e6e6',slow:'#b0b8ff',vamp:'#ff6a7a'}[sp.id]);
+ if(sp.id==='haste'){u.bSp+=2;float(u,'+2 шв.','#cfe0ff');addLog(`${nm(u)} прискорені`,'me')}
+ if(sp.id==='stone'){u.bD+=5;float(u,'+5 зах.','#e6e6e6');addLog(`${nm(u)} отримали кам’яну шкіру`,'me')}
+ if(!checkEnd())render()}
+function info(u,extra){const t=T[u.t];hintMsg=`${nm(u)} ×${u.count}: атака ${atkOf(u)}, захист ${defOf(u)}, шкода ${t.dmg.join('–')}, HP ${t.hp}, швидкість ${spd(u)}, ініціатива ${t.init}${t.shots?', постріли '+u.shots:''}${abl(u.t).length?'. '+abl(u.t).map(x=>x[0]).join(', '):''}${u.side==='me'?`. Дух: ${MORN[u.mor]}. Ранг: ${ROM[u.rk]} ${RANKS[u.rk][0]}`:''}.`+(extra?' '+extra:'');render()}
+
+bsvg.addEventListener('click',e=>{const el=e.target.closest('[data-k]');if(!el||busy||over)return;const s=order[oi];if(!s||s.side!=='me')return;
+ const[c,r]=el.dataset.k.split(',').map(Number),u=at(c,r);
+ if(spellMode){const sp=SP.find(x=>x.id===spellMode);if(!u||(sp.tg==='foe')!==(u.side==='foe')){hintMsg='Оберіть '+(sp.tg==='foe'?'ворожий':'свій')+' загін для «'+sp.n+'».';render();return}cast(sp,u);return}
+ if(u&&u.side==='foe'){if(canShoot(s)){busy=true;shoot(s,u);render();setTimeout(fin,450);return}const sp=meleeSpot(s,u);if(sp){busy=true;hintMsg='';doMelee(s,u,sp,fin)}else info(u,'Цей загін поки не дістати.');return}
+ if(u){info(u);return}
+ const rm=reach(s);if(rm.has(k(c,r))){busy=true;s.mv=(s.mv||0)+rm.get(k(c,r));s.c=c;s.r=r;hintMsg='';render();setTimeout(()=>{busy=false;if(canAct(s))render();else fin()},380)}});
+const canAct=s=>{const m=reach(s);return canShoot(s)||adjFoe(s)||m.size>0&&units.some(u=>u.side!==s.side&&u.count>0&&meleeSpot(s,u,m))};
+$('bDef').onclick=()=>{const s=order[oi];if(busy||over||s.side!=='me')return;s.def=true;addLog(nm(s)+' стають у захист (+4 захисту)','me');busy=true;render();setTimeout(fin,250)};
+$('bWait').onclick=()=>{const s=order[oi];if(busy||over||s.side!=='me')return;if(s.mv){addLog(nm(s)+' завершують хід','me');busy=true;render();setTimeout(fin,200);return}if(s.wait)return;s.wait=true;order.splice(oi,1);order.push(s);addLog(nm(s)+' чекають','me');begin()};
+$('bRun').onclick=()=>{const s=order[oi];if(busy||over||s.side!=='me')return;keepArmy();msg={type:'text',t:'Ви відступили з бою. Втрати залишилися, а ворог чекає на місці.'+armyExp(.5)};leave()};
+$('armyMe').onclick=$('armyFoe').onclick=uClick;
+$('spells').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;spellMode=spellMode===b.dataset.id?null:b.dataset.id;hintMsg='';render()};
+
+function startBattle(kk){const f=foeAt(kk);if(!f)return;fightKey=kk;fightG=grp(reg(),f.g);BB=bon();units=[];
+ {updCap();const tys=MINE.filter(t=>S.army[t]>0).slice(0,MAXST);tys.forEach((t,i)=>units.push(mk(t,'me',...SLOT[i],S.army[t],moraleH(t,tys))));units.push(mk('captain','me',1,3,1,0))}
+ fightG.st.forEach(([t,n],i)=>units.push(mk(t,'foe',...FSLOT[i],n)));
+ const P=reg().p,b=$('bBoard');b.style.setProperty('--hx1',P.hx[0]);b.style.setProperty('--hx2',P.hx[1]);b.style.background=`linear-gradient(160deg,${P.bg[0]},${P.bg[1]})`;
+ round=1;log=[];over=null;spellMode=null;busy=false;hintMsg='';buildUnits();newRound();addLog(`Бій із загоном «${fightG.n}». Раунд 1`);
+ $('mapView').hidden=true;$('battleView').hidden=false;setTimeout(fitView,50);$('bWorld').disabled=$('bInv').disabled=$('bSkill').disabled=$('newGame').disabled=true;armed=null;window.scrollTo(0,0);begin()}
+function keepArmy(){units.filter(u=>u.side==='me'&&u.t!=='captain').forEach(u=>{S.army[u.t]=u.count})}
+function armyExp(k){let t='';units.filter(u=>u.side==='me'&&u.count>0).forEach(u=>{t+=addUx(u.t,Math.round((25+u.dealt/10)*k))});return t}
+function leave(){save();$('battleView').hidden=true;$('mapView').hidden=false;setTimeout(fitView,50);$('bWorld').disabled=$('bInv').disabled=$('bSkill').disabled=$('newGame').disabled=false;syncObjects();placeHero();renderMap();window.scrollTo(0,0)}
+$('toMap').onclick=()=>{const g=fightG;
+ if(over==='win'){keepArmy();S.beat.push(fightKey);S.beatAt[fightKey]=S.trans||0;const gold=Math.round(g.gold*(1+BB.gold));const ex=Math.round(g.exp*(sk('fame')?1.5:1)*(1+BB.xp));S.h.gold+=gold;S.h.exp+=ex;S.h.lead+=g.lead;S.h.mana=Math.min(MM(),S.h.mana+5+5*sk('med'));const capDead=units.some(u=>u.t==='captain'&&!u.count);let nec='';if(sk('necro')){const killed=units.filter(u=>u.side==='foe').reduce((a,u)=>a+u.n0-u.count,0),stk=MINE.filter(x=>S.army[x]>0).length,room=(S.army.skeleton>0||stk<maxSt())?Math.max(0,maxOf('skeleton')-(S.army.skeleton||0)):0,n=Math.min(room,Math.floor(killed*.04*sk('necro')));if(n>0){S.army.skeleton=(S.army.skeleton||0)+n;nec=` Некромантія: ${n} скелетів приєдналися до армії.`}}let t=`Перемога! +${gold} золота, +${ex} досвіду, +${g.lead} лідерства. Загони здобули бойовий досвід.`+nec+armyExp(1)+(capDead?' Архівампір загинув у бою: він повернувся з повним здоров’ям, але без досвіду за цей бій.':'');
+  if(sk('aid')){let back=0;units.filter(u=>u.side==='me'&&u.t!=='captain').forEach(u=>{const n=Math.floor((u.n0-u.count)*.15*sk('aid'));if(n>0){S.army[u.t]+=n;back+=n}});if(back)t+=` Перша допомога повернула ${back} бійців.`}
+  while(S.h.exp>=S.h.lv*200){S.h.exp-=S.h.lv*200;S.h.lv++;S.h.lead+=40;S.h.mm+=4;S.sp=(S.sp||0)+SPL;S.h.mana=MM();t+=` Новий рівень ${S.h.lv}: лідерство +40, мана +4, +${SPL} очки навичок!`}
+  if(g.art)t+=' '+gainArt(g.art);if(Math.random()<.6+.1*sk('loot'))t+=' Трофей: '+gainArt(rollArt(reg().t));
+  if(g.boss)t+=' Чорного дракона переможено — королівство врятовано!';msg={type:'text',t}}
+ else{S.army={archer:0,sword:10,knight:0,priest:0,cav:0,vampire:0};S.h.gold=Math.floor(S.h.gold/2);S.h.c=cur().cas[0];S.h.r=cur().cas[1];S.h.mana=MM();msg={type:'text',t:'Поразка. Герой повернувся до замку цієї землі з королівською вартою (10 мечників) і втратив половину золота.'}}
+ over=null;leave()};
+
+function render(){const s=order[oi],mine=!over&&s&&s.side==='me'&&!busy,sp=spellMode&&SP.find(x=>x.id===spellMode);
+ const m=mine&&!sp?reach(s):new Map();
+ for(const el of hexEls){const[c,r]=el.dataset.k.split(',').map(Number),u=at(c,r);let cl='h'+((c+r)%2?' alt':'');
+  if(s&&!over&&u===s)cl+=' act';else if(m.has(el.dataset.k))cl+=' re';
+  if(mine&&u&&u!==s){if(sp){if((sp.tg==='foe')===(u.side==='foe'))cl+=sp.tg==='foe'?' tg':' st'}else if(u.side==='foe'&&(canShoot(s)||meleeSpot(s,u,m)))cl+=' tg'}
+  if(sp&&mine&&u===s&&sp.tg==='me')cl+=' st';
+  el.setAttribute('class',cl)}
+ clearTimeout(window.__zs);window.__zs=setTimeout(()=>{const ul=$('ul');units.map((u,i)=>[u.r,i]).sort((a,b)=>a[0]-b[0]).forEach(([,i])=>{const g=$('u'+i);if(g&&ul.lastChild!==g)ul.appendChild(g)})},360);
+ units.forEach((u,i)=>{const g=$('u'+i),[x,y]=ctr(u.c,u.r);g.style.transform=`translate(${x}px,${y}px)`;g.setAttribute('class',`u ${u.side}${u.count?'':' dead'}${u===s&&!over?' on':''}${u.def?' df':''}`);g.querySelector('text').textContent=u.count||''});
+ $('turn').innerHTML=over?'Бій завершено':`<span class="dot" style="background:var(--${s.side})"></span>Раунд ${round} · ${nm(s)} ×${s.count}`;
+ $('mbar').style.width=S.h.mana/MM()*100+'%';$('mtxt').textContent=S.h.mana+'/'+MM();
+ let h=hintMsg;if(!h){if(over)h='';else if(s.side==='foe')h='Хід суперника…';else if(s.mv&&!sp)h=`Загін пройшов ${s.mv} кл. Можна атакувати${spd(s)-s.mv>0?` або пройти ще ${spd(s)-s.mv} кл.`:'.'} «Кінець ходу» — завершити.`;else if(sp)h=`Оберіть ціль для «${sp.n}». Торкніться заклинання ще раз, щоб скасувати.`;else if(canShoot(s))h=`Стріляйте по будь-якому ворогу (пострілів: ${s.shots}) або перейдіть на світлу клітинку.`;else if(T[s.t].shots&&adjFoe(s))h='Ворог поруч: стрілки б’ються врукопашну з половинною шкодою.';else h='Світлі клітинки: куди можна піти. Червоні: кого можна атакувати.'}
+ $('hint').textContent=h;
+ $('bDef').disabled=$('bRun').disabled=!mine;$('bWait').disabled=!mine||(!s.mv&&s.wait);$('bWait').textContent=s&&s.mv&&!over?'Кінець ходу':'Чекати';
+ $('spells').innerHTML=spells().map(x=>`<button data-id="${x.id}" class="${spellMode===x.id?'on':''}" ${!mine||spellUsed>=maxSp()||S.h.mana<x.cost?'disabled':''}>${x.n} · ${x.cost}<small>${spds(x)}</small></button>`).join('');
+ $('queue').innerHTML=over?'':order.slice(oi).filter(u=>u.count>0).map((u,i)=>`<span class="q${i?'':' now'}"><span class="dot" style="background:var(--${u.side})"></span>${nm(u)}</span>`).join('');
+ const army=side=>units.filter(u=>u.side===side).map(u=>`<div class="row${u.count?'':' gone'}"><button class="lnk" data-u="${u.t}" data-side="${side}">${nm(u)} ×${u.count}</button><div class="hp"><i style="width:${tot(u)/(u.n0*T[u.t].hp)*100}%;background:var(--${side})"></i></div></div>`).join('');
+ $('armyMe').innerHTML=army('me');$('armyFoe').innerHTML=army('foe');
+ $('log').innerHTML=log.map(l=>`<li style="color:${l.side?`var(--${l.side})`:'inherit'}">${l.txt}</li>`).join('');
+ $('over').classList.toggle('show',!!over);renderStats();
+ if(over){$('overT').textContent=over==='win'?'Перемога!':'Поразка';$('overP').textContent=over==='win'?`Загін «${fightG.n}» розбито за ${round} раунд(и).`:'Ваша армія полягла.'}}
+
+drawMap();syncObjects();placeHero();setTimeout(fitView,60);
+if(S.h.c===cur().cas[0]&&S.h.r===cur().cas[1])msg={type:'castle'};
+renderMap();
+}
+</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{setInterval(()=>r.update().catch(()=>{}),15*60*1000)}).catch(()=>{})})</script>
+</body></html>
