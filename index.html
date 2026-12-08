@@ -61,6 +61,8 @@ button.main{background:var(--me);border-color:var(--me);color:#fff;font-weight:7
 .world{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
 .wc{border:2px solid var(--line);border-radius:8px;padding:3px;font-size:10.5px;overflow-wrap:anywhere;hyphens:auto;line-height:1.2;text-align:center;background:var(--bg)}.wc.here{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
 .wc svg{display:block;width:100%;height:auto;border-radius:6px}.wc b{display:block;margin-top:3px}.wc span{color:var(--muted)}
+#slots{display:block}.doll{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,1.1fr) minmax(0,1fr);gap:6px;align-items:start}.dcol{display:grid;gap:5px}.dhero{display:grid;justify-items:center;align-content:start;gap:4px;text-align:center;position:sticky;top:0}.dhero svg{width:100%;max-width:220px;height:auto}.dhero small{font-size:12px;color:var(--muted)}
+.slot2{display:flex;align-items:center;gap:6px;min-height:46px;padding:4px 6px;border:1px dashed var(--line);border-radius:10px;font-size:12px;line-height:1.15;text-align:left;background:var(--panel)}.slot2.full{border-style:solid;border-width:2px}.slot2 .aic{width:30px;height:30px}.slot2 b{display:block;font-size:12px}.slot2 small{color:var(--muted);font-size:11px}.slot2 .emp{color:var(--muted)}
 .slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:10px 0 14px}
 .slot{min-height:84px;padding:6px!important;display:grid;place-items:center;align-content:center;gap:4px;text-align:center;padding:8px;font-size:13px;line-height:1.2;border-style:dashed}.slot.full{border-style:solid;border-color:var(--gold)}
 .slot small{color:var(--muted)}.aic{width:36px;height:36px;flex:none}
@@ -356,6 +358,21 @@ const ART={
  steed:{n:'Амулет Скакуна',slot:'amulet',fx:{spd:1,atk:2,lead:40}},
  archer:{n:'Кільце Лучника',slot:'ring',fx:{shots:4,rng:.5}},
  gold:{n:'Кільце Скарбника',slot:'ring',fx:{gold:.75,lead:30}},
+ excal:{n:'Ескалібур',slot:'weapon',fx:{atk:10,crit:.2}},
+ thunderh:{n:'Молот Грому',slot:'weapon',fx:{atk:8,spell:.3}},
+ abysscrown:{n:'Корона Безодні',slot:'helm',fx:{atk:5,spell:.5,mana:20}},
+ phoenix:{n:'Обладунок Фенікса',slot:'armor',fx:{def:8,xp:.3}},
+ aegis2:{n:'Щит Егіди',slot:'shield',fx:{def:10}},
+ wizgloves:{n:'Рукавиці Чарівника',slot:'gloves',fx:{spell:.5,mana:15}},
+ mightbelt:{n:'Пояс Могутності',slot:'belt',fx:{atk:5,lead:100}},
+ hermes:{n:'Крилаті сандалі',slot:'boots',fx:{spd:3}},
+ invis:{n:'Мантія Невидимості',slot:'cloak',fx:{def:6,spd:2}},
+ timeamu:{n:'Амулет Часу',slot:'amulet',fx:{spd:1,mana:20,spell:.3}},
+ immortal:{n:'Кільце Безсмертя',slot:'ring',fx:{def:5,drain:1,lead:50}},
+ drakesh:{n:'Наплічники Дракона',slot:'shoulder',fx:{def:6,atk:3}},
+ wargriff:{n:'Бойовий грифон',slot:'mount',fx:{spd:2,atk:3}},
+ zvbanner:{n:'Прапор Звитяги',slot:'banner',fx:{atk:5,def:5,lead:150}},
+ philstone:{n:'Філософський камінь',slot:'relic',fx:{gold:1,xp:.5}},
  aegis:{n:'Наплічники Титана',slot:'shoulder',fx:{def:5,atk:2}},
  pegasus:{n:'Пегас',slot:'mount',fx:{spd:2,def:2}},
  warbanner:{n:'Штандарт Імперії',slot:'banner',fx:{atk:3,def:3,lead:80}},
@@ -367,13 +384,14 @@ const ART={
 };
 for(const id in ART)ART[id].tier=4;
 const BASES={shoulder:['Шкіряні наплічники','Наплічники','Лицарські наплічники'],mount:['Поні','Кінь','Бойовий кінь'],banner:['Вимпел','Прапор','Штандарт'],relic:['Тотем','Реліквія','Скарбниця'],weapon:['Кинджал','Меч','Клеймор'],helm:['Шапель','Шолом','Корона'],armor:['Шкірянка','Кольчуга','Лати'],shield:['Баклер','Щит','Павеза'],gloves:['Рукавиці','Наручі','Латні рукавиці'],belt:['Ремінь','Пояс','Кушак'],boots:['Сандалі','Чоботи','Поножі'],cloak:['Накидка','Плащ','Мантія'],amulet:['Оберіг','Амулет','Талісман'],ring:['Перстень','Кільце','Печатка']};
-const SUF=[['xp','Мандрівника',t=>({xp:[0,.1,.2,.3][t]})],['crit','Ката',t=>({crit:[0,.05,.1,.15][t]})],['str','Сили',t=>({atk:t})],['fort','Твердині',t=>({def:t})],['lead','Вождя',t=>({lead:[0,15,30,50][t]})],['wise','Мудреця',t=>({mana:[0,4,7,10][t],spell:[0,.05,.1,.15][t]})],['rich','Скарбника',t=>({gold:[0,.1,.2,.3][t]})],['shot','Стрільця',t=>({shots:t>2?2:1,rng:[0,.05,.1,.15][t]})],['hero','Героя',t=>[null,{atk:1,lead:10},{atk:1,def:1,lead:15},{atk:2,def:2,lead:25}][t]]];
+const SUF=[['fire','Вогню',t=>({atk:t,crit:[0,.03,.06,.1][t]})],['ice','Криги',t=>({def:t,mana:[0,3,5,8][t]})],['storm','Бурі',t=>({spell:[0,.08,.15,.25][t],crit:[0,.02,.04,.06][t]})],['shade','Тіні',t=>({crit:[0,.05,.08,.12][t],atk:t>2?1:0})],
+ ['kings','Королів',t=>({lead:[0,20,40,70][t],gold:[0,.05,.1,.15][t]})],['light','Світла',t=>({def:t,xp:[0,.05,.1,.15][t]})],['drake','Дракона',t=>({atk:t,def:t,lead:[0,10,20,35][t]})],['wind','Вітру',t=>({spd:t>=3?1:0,rng:[0,.05,.1,.15][t],shots:t>=2?1:0})],['xp','Мандрівника',t=>({xp:[0,.1,.2,.3][t]})],['crit','Ката',t=>({crit:[0,.05,.1,.15][t]})],['str','Сили',t=>({atk:t})],['fort','Твердині',t=>({def:t})],['lead','Вождя',t=>({lead:[0,15,30,50][t]})],['wise','Мудреця',t=>({mana:[0,4,7,10][t],spell:[0,.05,.1,.15][t]})],['rich','Скарбника',t=>({gold:[0,.1,.2,.3][t]})],['shot','Стрільця',t=>({shots:t>2?2:1,rng:[0,.05,.1,.15][t]})],['hero','Героя',t=>[null,{atk:1,lead:10},{atk:1,def:1,lead:15},{atk:2,def:2,lead:25}][t]]];
 const GEN={1:[],2:[],3:[]};
-for(const[sl]of SLOTS)for(let t=1;t<=3;t++)for(const[sk,sn,f]of SUF){const id=`${sl}.${t}.${sk}`;ART[id]={n:`${BASES[sl][t-1]} ${sn}`,slot:sl,tier:t,fx:f(t)};GEN[t].push(id)}
+for(const[sl]of SLOTS)for(let t=1;t<=3;t++)for(const[sk,sn,f]of SUF){const id=`${sl}.${t}.${sk}`;ART[id]={n:`${BASES[sl][t-1]} ${sn}`,slot:sl,tier:t,fx:Object.fromEntries(Object.entries(f(t)).filter(([,v])=>v))};GEN[t].push(id)}
 const ART_TOTAL=Object.keys(ART).length;
 const FXN={atk:v=>`атака ${v>0?'+':''}${v}`,def:v=>`захист ${v>0?'+':''}${v}`,lead:v=>`лідерство +${v}`,mana:v=>`мана +${v}`,spell:v=>`заклинання +${Math.round(v*100)}%`,gold:v=>`золото +${Math.round(v*100)}%`,shots:v=>`стрільцям +${v} постр.`,rng:v=>`шкода стрільців +${Math.round(v*100)}%`,spd:v=>`швидкість +${v}`,drain:()=>'вампіри лікуються на всю шкоду',xp:v=>`досвід героя +${Math.round(v*100)}%`,crit:v=>`шанс крит. удару військ +${Math.round(v*100)}%`};
 for(const id in ART)ART[id].ds=Object.entries(ART[id].fx).map(([k,v])=>FXN[k](v)).join(', ');
-const ART_AT={4:'aegis',10:'pegasus',14:'warbanner',19:'grail',24:'spear',26:'licheye',31:'kingring',34:'ironboots',0:'dawn',1:'general',6:'warden',2:'archer',8:'dwarf',13:'steed',3:'mage',9:'gold',15:'sage',20:'titan',17:'berserk',22:'giantbelt',27:'swift',29:'shadow',32:'blood'};
+const ART_AT={5:'excal',7:'thunderh',11:'abysscrown',12:'phoenix',16:'aegis2',18:'wizgloves',21:'mightbelt',23:'hermes',25:'invis',28:'timeamu',30:'immortal',33:'drakesh',35:['wargriff','zvbanner'],34:['ironboots','philstone'],4:'aegis',10:'pegasus',14:'warbanner',19:'grail',24:'spear',26:'licheye',31:'kingring',0:'dawn',1:'general',6:'warden',2:'archer',8:'dwarf',13:'steed',3:'mage',9:'gold',15:'sage',20:'titan',17:'berserk',22:'giantbelt',27:'swift',29:'shadow',32:'blood'};
 const AB={'shoulder.1':'<path d="M-12 6c0-10 6-14 12-14s12 4 12 14M-12 6h24"/>','shoulder.2':'<path d="M-12 6c0-10 6-14 12-14s12 4 12 14M-12 6h24M-6 0h.1M0-3h.1M6 0h.1"/>','shoulder.3':'<path d="M-12 6c0-10 6-14 12-14s12 4 12 14M-12 6h24M-8-4l-3-6M8-4l3-6M0-8v-5"/>',
  'mount.1':'<path d="M-6 11L-3 1-6-6l6-1 5 4-1 3-4-1 1 11"/>','mount.2':'<path d="M-7 11L-2-1-5-10 2-7 9-2 7 2 1 0 3 11"/>','mount.3':'<path d="M-7 11L-2-1-5-10 2-7 9-2 7 2 1 0 3 11M-5-10l-3-3M-2-3h3"/>',
  'banner.1':'<path d="M-8 12V-12M-8-11h12l-4 4 4 4H-8"/>','banner.2':'<path d="M-8 12V-12M-8-11h15l-3 5 3 5H-8"/>','banner.3':'<path d="M-6 12V-12M-6-11h14v14l-7-4-7 4M-9-12h6"/>',
@@ -387,8 +405,8 @@ const AB={'shoulder.1':'<path d="M-12 6c0-10 6-14 12-14s12 4 12 14M-12 6h24"/>',
  'cloak.1':'<path d="M-6-10h12l4 10h-20Z"/>','cloak.2':'<path d="M-4-11h8l7 22h-22ZM0-11v22"/>','cloak.3':'<path d="M-4-11h8l7 22h-22ZM-3 2l1 2M3 6l1 2M-1-4l1 2"/>',
  'amulet.1':'<path d="M-8-12Q0 0 8-12"/><circle r="4" cy="3"/>','amulet.2':'<path d="M-7-12Q0 0 7-12M0-2l5 6-5 7-5-7Z"/>','amulet.3':'<path d="M-7-12Q0-2 7-12M-7 10L0-2 7 10Z"/><circle r="2" cy="6"/>',
  'ring.1':'<circle r="7" cy="3"/><path d="M-4-10h8v6h-8Z"/>','ring.2':'<circle r="8" cy="1"/>','ring.3':'<circle r="7" cy="3"/><circle r="5" cy="-7"/><path d="M-2-7h4"/>'};
-const SB={xp:'<path d="M-7-6h14v12h-14ZM-4-2h8M-4 2h8"/>',crit:'<circle r="7"/><circle r="2"/><path d="M0-11v4M0 11V7M-11 0h4M11 0H7"/>',str:'<path d="M0 8V-8M-5-3l5-5 5 5"/>',fort:'<path d="M-7 8V-6h3v3h3v-3h2v3h3v-3h3V8Z"/>',lead:'<path d="M-7 6h14V-4l-4 3-3-6-3 6-4-3Z"/>',wise:'<path d="M0-8l2 6h6l-5 4 2 6-5-4-5 4 2-6-5-4h6Z"/>',rich:'<circle r="7"/><path d="M0-4v8"/>',shot:'<path d="M-7 7L7-7M7-7H1M7-7v6"/>',hero:'<path d="M-6 7C-9 2-8-5-3-8M6 7C9 2 8-5 3-8"/>'};
-const LEG={aegis:'<path d="M-12 6c0-10 6-14 12-14s12 4 12 14M-12 6h24M0-8v14M-6 0h12"/>',pegasus:'<path d="M-7 11L-2-1-5-10 2-7 9-2 7 2 1 0 3 11M-2-1c-6-2-9-6-9-10 4 0 8 2 10 6"/>',warbanner:'<path d="M-6 12V-12M-6-11h14v14l-7-4-7 4M-1-8l2 3 2-3"/>',grail:'<path d="M-7-10h14c0 9-3 12-7 12S-7-1-7-10ZM0 2v6M-5 10h10"/>',spear:'<path d="M-10 12L8-6M8-6l3-6-6 3M2-3l-3 4h3l-2 4"/>',licheye:'<path d="M-7-12Q0 0 7-12M-8 4c4-6 12-6 16 0-4 6-12 6-16 0Z"/><circle r="2" cy="4"/>',kingring:'<circle r="7" cy="3"/><path d="M-6-6l2-6 2 3 2-4 2 4 2-3 2 6Z"/>',ironboots:'<path d="M-6-12h8v13l7 4v4h-15ZM-6-6h8M-6-1h8M-3-9h.1"/>',dawn:'<path d="M-8 9L7-6M2-8l7-1-1 7M-8 1l8 8"/><circle cx="-6" cy="-6" r="3"/><path d="M-6-12v2M-12-6h2M-10-10l1.5 1.5"/>',berserk:'<path d="M-9 11L5-3M1-11c6 0 10 4 10 10-4 0-7-2-10-5Z"/>',general:'<path d="M-9 9V-1Q-9-11 0-11Q9-11 9-1V9ZM-9 0H9M0-11c3-4 8-4 10-1"/>',sage:'<path d="M-10 8h20V-4l-5 4-5-7-5 7-5-4Z"/><path d="M0 1l1.5 3h3l-2.5 2 1 3-3-2-3 2 1-3-2.5-2h3Z"/>',dragonc:'<path d="M-10 8h20V-6l-5 5-5-8-5 8-5-5ZM-5 4c3-5 7-5 10 0"/>',dwarf:'<path d="M-10-7l5-4h10l5 4-3 6h-3v12h-8V-1h-3ZM-3 0l6 6M3 0l-6 6"/>',mage:'<path d="M-4-11h8l7 22h-22Z"/><path d="M0-3l1.5 3h3l-2.5 2 1 3-3-2-3 2 1-3-2.5-2h3Z"/>',shadow:'<path d="M-4-11h8l7 22h-22Z"/><path d="M3-2a4 4 0 1 1-4-4 3 3 0 0 0 4 4Z"/>',warden:'<path d="M0-11l9 3v6c0 7-4 11-9 13-5-2-9-6-9-13v-6ZM-4 6V-3h2v2h1v-2h2v2h1v-2h2v9Z"/>',titan:'<path d="M-7 10V-4h14v14ZM-7-4v-6M-3-4v-8M1-4v-8M5-4v-6M1 0l-3 4h3l-2 4"/>',giantbelt:'<path d="M-12-4h24v8h-24ZM-5-6h10v12h-10ZM-2 0h4"/>',swift:'<path d="M-6-11h7v12l8 4v4h-15ZM1-7c4-2 8-1 10 2-4 0-7 1-10 3"/>',blood:'<path d="M-7-12Q0 0 7-12M0-3c4 5 5 8 5 10a5 5 0 0 1-10 0c0-2 1-5 5-10Z"/>',steed:'<path d="M-7 9V-2a7 8 0 0 1 14 0V9M-7 5h3M7 5H4M-7 0h3M7 0H4"/>',archer:'<circle r="7" cy="3"/><path d="M-7-12L7-2M7-2H2M7-2v-5"/>',gold:'<circle r="7" cy="4"/><circle r="5" cy="-7"/><path d="M0-10v6"/>'};
+const SB={fire:'<path d="M0 9c-5 0-7-3-7-7 0-4 3-6 3-10 3 2 3 4 3 6 1-2 2-3 2-4 3 3 5 5 5 8 0 4-2 7-6 7Z"/>',ice:'<path d="M0-9V9M-8-4l16 8M-8 4l16-8"/>',storm:'<path d="M2-9L-5 1h5l-2 8 7-11H0Z"/>',shade:'<path d="M4-6a7 7 0 1 0 0 12 5.5 5.5 0 0 1 0-12Z"/>',kings:'<path d="M-7 5h14V-4l-3.5 3L0-6l-3.5 5L-7-4Z"/><circle cy="8" r="1.5"/>',light:'<circle r="4"/><path d="M0-9v2M0 7v2M-9 0h2M7 0h2M-6-6l1.5 1.5M4.5 4.5L6 6M6-6L4.5-4.5M-4.5 4.5L-6 6"/>',drake:'<path d="M-8 6C-6-4 2-8 8-8 5-4 5 0 8 3 2 2 0 5 1 8-2 5-5 5-8 6Z"/>',wind:'<path d="M-8-3h10a3 3 0 1 0-3-3M-8 2h13a3 3 0 1 1-3 3"/>',xp:'<path d="M-7-6h14v12h-14ZM-4-2h8M-4 2h8"/>',crit:'<circle r="7"/><circle r="2"/><path d="M0-11v4M0 11V7M-11 0h4M11 0H7"/>',str:'<path d="M0 8V-8M-5-3l5-5 5 5"/>',fort:'<path d="M-7 8V-6h3v3h3v-3h2v3h3v-3h3V8Z"/>',lead:'<path d="M-7 6h14V-4l-4 3-3-6-3 6-4-3Z"/>',wise:'<path d="M0-8l2 6h6l-5 4 2 6-5-4-5 4 2-6-5-4h6Z"/>',rich:'<circle r="7"/><path d="M0-4v8"/>',shot:'<path d="M-7 7L7-7M7-7H1M7-7v6"/>',hero:'<path d="M-6 7C-9 2-8-5-3-8M6 7C9 2 8-5 3-8"/>'};
+const LEG={excal:'<path d="M-9 10L8-7M4-10l6-1-1 6M-9 3l7 7M-11 12l3-3"/><path d="M8-12l1-3M11-9l3-1M12-12l2-2" stroke-width="1.4"/>',thunderh:'<path d="M-8 11L4-1"/><rect x="0" y="-11" width="12" height="8" rx="1.5" transform="rotate(45 6 -7)"/><path d="M-2-11l-3 5h4l-2 5"/>',abysscrown:'<path d="M-10 8h20V-6l-5 5-5-8-5 8-5-5Z"/><circle r="2.5" cy="3"/>',phoenix:'<path d="M-10-7l5-4h10l5 4-3 6h-3v12h-8V-1h-3Z"/><path d="M0 9c-4-3-4-7 0-10 4 3 4 7 0 10Z"/>',aegis2:'<path d="M0-11l9 3v6c0 7-4 11-9 13-5-2-9-6-9-13v-6Z"/><circle r="3.5" cy="1"/><path d="M0-6v2M0 6v2M-5 1h2M3 1h2"/>',wizgloves:'<path d="M-7 10V-4h14v14ZM-7-4v-6M-3-4v-8M1-4v-8M5-4v-6"/><path d="M0 1l1.2 2.4h2.6l-2 1.6.8 2.6L0 6l-2.6 1.6.8-2.6-2-1.6h2.6Z"/>',mightbelt:'<path d="M-12-4h24v8h-24ZM-5-6h10v12h-10Z"/><path d="M-2-2l2 4 2-4"/>',hermes:'<path d="M-6-11h7v12l8 4v4h-15Z"/><path d="M-6-6c-4-3-7-3-9-1 3 1 5 2 6 4M-6 0c-4-2-7-1-8 1 3 0 5 1 6 2"/>',invis:'<path d="M-4-11h8l7 22h-22Z" stroke-dasharray="3 2"/>',timeamu:'<path d="M-7-12Q0 0 7-12"/><circle r="6" cy="4"/><path d="M0 1v3l2 2"/>',immortal:'<circle r="7" cy="3"/><path d="M-4-8c2-4 6-4 8 0-2 3-6 3-8 0Z"/>',drakesh:'<path d="M-12 6c0-10 6-14 12-14s12 4 12 14M-12 6h24M-10-2l-4-6M10-2l4-6M-4-6l-2-6M4-6l2-6"/>',wargriff:'<path d="M-7 11L-2-1-5-10 2-7 9-2 7 2 1 0 3 11M-2-3c-6-2-9-7-8-12 5 1 8 4 9 8"/>',zvbanner:'<path d="M-6 12V-12M-6-11h14v14l-7-4-7 4"/><path d="M-2-8l2 3 2-3 2 3" stroke-width="1.4"/>',philstone:'<path d="M0-11l8 6-3 11H-5L-8-5Z"/><path d="M0-11v17M-8-5l8 11 8-11" stroke-width="1.2"/>',aegis:'<path d="M-12 6c0-10 6-14 12-14s12 4 12 14M-12 6h24M0-8v14M-6 0h12"/>',pegasus:'<path d="M-7 11L-2-1-5-10 2-7 9-2 7 2 1 0 3 11M-2-1c-6-2-9-6-9-10 4 0 8 2 10 6"/>',warbanner:'<path d="M-6 12V-12M-6-11h14v14l-7-4-7 4M-1-8l2 3 2-3"/>',grail:'<path d="M-7-10h14c0 9-3 12-7 12S-7-1-7-10ZM0 2v6M-5 10h10"/>',spear:'<path d="M-10 12L8-6M8-6l3-6-6 3M2-3l-3 4h3l-2 4"/>',licheye:'<path d="M-7-12Q0 0 7-12M-8 4c4-6 12-6 16 0-4 6-12 6-16 0Z"/><circle r="2" cy="4"/>',kingring:'<circle r="7" cy="3"/><path d="M-6-6l2-6 2 3 2-4 2 4 2-3 2 6Z"/>',ironboots:'<path d="M-6-12h8v13l7 4v4h-15ZM-6-6h8M-6-1h8M-3-9h.1"/>',dawn:'<path d="M-8 9L7-6M2-8l7-1-1 7M-8 1l8 8"/><circle cx="-6" cy="-6" r="3"/><path d="M-6-12v2M-12-6h2M-10-10l1.5 1.5"/>',berserk:'<path d="M-9 11L5-3M1-11c6 0 10 4 10 10-4 0-7-2-10-5Z"/>',general:'<path d="M-9 9V-1Q-9-11 0-11Q9-11 9-1V9ZM-9 0H9M0-11c3-4 8-4 10-1"/>',sage:'<path d="M-10 8h20V-4l-5 4-5-7-5 7-5-4Z"/><path d="M0 1l1.5 3h3l-2.5 2 1 3-3-2-3 2 1-3-2.5-2h3Z"/>',dragonc:'<path d="M-10 8h20V-6l-5 5-5-8-5 8-5-5ZM-5 4c3-5 7-5 10 0"/>',dwarf:'<path d="M-10-7l5-4h10l5 4-3 6h-3v12h-8V-1h-3ZM-3 0l6 6M3 0l-6 6"/>',mage:'<path d="M-4-11h8l7 22h-22Z"/><path d="M0-3l1.5 3h3l-2.5 2 1 3-3-2-3 2 1-3-2.5-2h3Z"/>',shadow:'<path d="M-4-11h8l7 22h-22Z"/><path d="M3-2a4 4 0 1 1-4-4 3 3 0 0 0 4 4Z"/>',warden:'<path d="M0-11l9 3v6c0 7-4 11-9 13-5-2-9-6-9-13v-6ZM-4 6V-3h2v2h1v-2h2v2h1v-2h2v9Z"/>',titan:'<path d="M-7 10V-4h14v14ZM-7-4v-6M-3-4v-8M1-4v-8M5-4v-6M1 0l-3 4h3l-2 4"/>',giantbelt:'<path d="M-12-4h24v8h-24ZM-5-6h10v12h-10ZM-2 0h4"/>',swift:'<path d="M-6-11h7v12l8 4v4h-15ZM1-7c4-2 8-1 10 2-4 0-7 1-10 3"/>',blood:'<path d="M-7-12Q0 0 7-12M0-3c4 5 5 8 5 10a5 5 0 0 1-10 0c0-2 1-5 5-10Z"/>',steed:'<path d="M-7 9V-2a7 8 0 0 1 14 0V9M-7 5h3M7 5H4M-7 0h3M7 0H4"/>',archer:'<circle r="7" cy="3"/><path d="M-7-12L7-2M7-2H2M7-2v-5"/>',gold:'<circle r="7" cy="4"/><circle r="5" cy="-7"/><path d="M0-10v6"/>'};
 const alv=id=>Math.min(5,(S&&S.alv&&S.alv[id])||1),AMAX=5;
 const fxOf=id=>{const m=1+.25*(alv(id)-1);return Object.fromEntries(Object.entries(ART[id].fx).map(([k,v])=>[k,k==='drain'||v<0?v:Math.abs(v)>=1?Math.round(v*m):Math.round(v*m*100)/100]))};
 const dsOf=id=>Object.entries(fxOf(id)).map(([k,v])=>FXN[k](v)).join(', ');
@@ -445,6 +463,12 @@ function rng(seed){return()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>
 function gen(R){const rnd=rng(R.i*7919+17),ri=(a,b)=>a+Math.floor(rnd()*(b-a+1));
  const ter=[...Array(MH)].map((_,r)=>[...Array(MW)].map((_,c)=>r===0||c===0||r===MH-1||c===MW-1?'T':'.'));
  for(let n=0;n<520;n++){const ch=R.b.obs[ri(0,R.b.obs.length-1)];let c=ri(2,MW-3),r=ri(2,MH-3);for(let s=ri(6,18);s--;){ter[r][c]=ch;const d=ri(0,3);c=Math.max(1,Math.min(MW-2,c+[1,-1,0,0][d]));r=Math.max(1,Math.min(MH-2,r+[0,0,1,-1][d]))}}
+ const bridgePts=[];
+ for(let k=0;k<3;k++){const vert=rnd()<.5;let c=vert?ri(10,MW-11):1,r=vert?1:ri(8,MH-9),dir=0,step=0;
+  while(c>0&&r>0&&c<MW-1&&r<MH-1){for(const[dc,dr]of[[0,0],[vert?1:0,vert?0:1]]){const cc=c+dc,rr=r+dr;if(cc>0&&rr>0&&cc<MW-1&&rr<MH-1)ter[rr][cc]='~'}
+   if(++step%16===8)bridgePts.push([c,r,vert]);
+   if(rnd()<.25)dir=ri(-1,1);if(vert){r++;c=Math.max(1,Math.min(MW-2,c+dir))}else{c++;r=Math.max(1,Math.min(MH-2,r+dir))}}}
+ for(const[c0,r0,vert]of bridgePts){for(let d=-4;d<=4;d++){const c=vert?c0+d:c0,r=vert?r0:r0+d;if(c>0&&r>0&&c<MW-1&&r<MH-1&&ter[r][c]==='~')ter[r][c]='B'}}
  const cas=[ri(30,MW-31),ri(20,MH-21)],portals={},inner=[],pts=[];
  const add=(c,r,ic,ir,to)=>{ter[r][c]='.';portals[key(R.i,c,r)]=to;inner.push([ic,ir]);pts.push([c,r])};
  const ey=(r,c)=>3+((r*7+c*3)%(MH-6)),sx=(r,c)=>4+((r*5+c*11)%(MW-8));
@@ -452,11 +476,11 @@ function gen(R){const rnd=rng(R.i*7919+17),ri=(a,b)=>a+Math.floor(rnd()*(b-a+1))
  if(R.c>0){const y=ey(R.r,R.c-1);add(0,y,1,y,R.i-1)}
  if(R.r<GW-1){const x=sx(R.r,R.c);add(x,MH-1,x,MH-2,R.i+GW)}
  if(R.r>0){const x=sx(R.r-1,R.c);add(x,0,x,1,R.i-GW)}
- for(const[ic,ir]of inner){let c=cas[0],r=cas[1];while(c!==ic){ter[r][c]='=';c+=Math.sign(ic-c)}while(r!==ir){ter[r][c]='=';r+=Math.sign(ir-r)}ter[r][c]='='}
- for(let n=0;n<8;n++){const tc=ri(3,MW-4),tr=ri(3,MH-4);let c=cas[0],r=cas[1];while(r!==tr){ter[r][c]='=';r+=Math.sign(tr-r)}while(c!==tc){ter[r][c]='=';c+=Math.sign(tc-c)}ter[r][c]='='}
+ for(const[ic,ir]of inner){let c=cas[0],r=cas[1];const pv=(c,r)=>{ter[r][c]=ter[r][c]==='~'||ter[r][c]==='B'?'B':'='};while(c!==ic){pv(c,r);c+=Math.sign(ic-c)}while(r!==ir){pv(c,r);r+=Math.sign(ir-r)}pv(c,r)}
+ for(let n=0;n<8;n++){const tc=ri(3,MW-4),tr=ri(3,MH-4);let c=cas[0],r=cas[1];const pv=(c,r)=>{ter[r][c]=ter[r][c]==='~'||ter[r][c]==='B'?'B':'='};while(r!==tr){pv(c,r);r+=Math.sign(tr-r)}while(c!==tc){pv(c,r);c+=Math.sign(tc-c)}pv(c,r)}
  for(const[dc,dr]of[[0,0],[1,0],[-1,0],[0,1],[0,-1]]){const c=cas[0]+dc,r=cas[1]+dr;if(ter[r][c]!=='=')ter[r][c]='.'}
  const seen=new Set([cas[0]+','+cas[1]]),q=[cas];
- while(q.length){const[c,r]=q.shift();for(const[dc,dr]of[[1,0],[-1,0],[0,1],[0,-1]]){const nc=c+dc,nr=r+dr;if(nc<0||nr<0||nc>=MW||nr>=MH||seen.has(nc+','+nr)||!'.='.includes(ter[nr][nc]))continue;seen.add(nc+','+nr);q.push([nc,nr])}}
+ while(q.length){const[c,r]=q.shift();for(const[dc,dr]of[[1,0],[-1,0],[0,1],[0,-1]]){const nc=c+dc,nr=r+dr;if(nc<0||nr<0||nc>=MW||nr>=MH||seen.has(nc+','+nr)||!'.=B'.includes(ter[nr][nc]))continue;seen.add(nc+','+nr);q.push([nc,nr])}}
  let cand=[...seen].map(s=>s.split(',').map(Number)).filter(([c,r])=>ter[r][c]==='.'&&c>0&&r>0&&c<MW-1&&r<MH-1&&Math.abs(c-cas[0])+Math.abs(r-cas[1])>=3&&pts.every(([x,y])=>Math.abs(x-c)+Math.abs(y-r)>=3));
  for(let i=cand.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[cand[i],cand[j]]=[cand[j],cand[i]]}
  const used=[],take=far=>{if(far)cand.sort((a,b)=>(Math.abs(b[0]-cas[0])+Math.abs(b[1]-cas[1]))-(Math.abs(a[0]-cas[0])+Math.abs(a[1]-cas[1])));const i=cand.findIndex(([c,r])=>used.every(([x,y])=>Math.abs(x-c)+Math.abs(y-r)>=2));if(i<0)return null;const p=cand.splice(i,1)[0];used.push(p);return key(R.i,p[0],p[1])};
@@ -465,7 +489,7 @@ function gen(R){const rnd=rng(R.i*7919+17),ri=(a,b)=>a+Math.floor(rnd()*(b-a+1))
  for(let n=0;n<80;n++){const k=take();if(k)foes.push({k,g:'abc'[n%3]})}
  for(let n=0;n<48;n++){const k=take();if(k)chests.push(k)}
  for(let n=0;n<24;n++){const k=take();if(k)signs.push(k)}
- if(ART_AT[R.i]){const k=take();if(k)arts[k]=ART_AT[R.i]}
+ if(ART_AT[R.i])for(const id of [].concat(ART_AT[R.i])){const k=take();if(k)arts[k]=id}
  const lchests=[];for(let n=0;n<16;n++){const k=take();if(k)lchests.push(k)}
  const rarts=[];for(let n=0;n<10;n++){const k=take();if(k)rarts.push(k)}
  return{ter,cas,portals,foes,chests,signs,arts,lchests,rarts}}
@@ -473,11 +497,11 @@ const MAPS=REG.map(gen);
 const grp=(R,g)=>{const G=R.b.G[g];return{...G,st:G.st.map(([t,n])=>[t,Math.round(n*R.scale)]),gold:Math.round(G.gold*R.scale),exp:Math.round(G.exp*R.scale)}};
 
 /* ---------- state ---------- */
-const NEW=()=>({m:0,h:{c:MAPS[0].cas[0],r:MAPS[0].cas[1],lv:1,exp:0,lead:150,gold:400,mana:20,mm:20},army:{archer:22,sword:18,knight:5,priest:8,cav:0,vampire:0},took:[],beat:[],seen:[0],inv:{bag:[],eq:{}},found:[],sk:{},sp:2,sp3:1,ux:{},mapv:3});
+const NEW=()=>({m:0,h:{c:MAPS[0].cas[0],r:MAPS[0].cas[1],lv:1,exp:0,lead:150,gold:400,mana:20,mm:20},army:{archer:22,sword:18,knight:5,priest:8,cav:0,vampire:0},took:[],beat:[],seen:[0],inv:{bag:[],eq:{}},found:[],sk:{},sp:2,sp3:1,ux:{},mapv:4});
 let S=null;try{S=JSON.parse(localStorage.getItem(SAVE))}catch(e){}
 if(!S||!S.h||!S.inv||S.m==null)S=NEW();
 S.inv.bag=S.inv.bag.filter(id=>ART[id]);for(const[sl,id]of Object.entries(S.inv.eq))if(id&&(!ART[id]||ART[id].slot!==sl)){if(ART[id])S.inv.bag.push(id);S.inv.eq[sl]=null}
-if(S.mapv!==3){S.mapv=3;S.took=[];S.beat=[];S.beatAt={};S.lt={};S.h.c=MAPS[S.m].cas[0];S.h.r=MAPS[S.m].cas[1];try{localStorage.setItem(SAVE,JSON.stringify(S))}catch(e){}}
+if(S.mapv!==4){S.mapv=4;S.took=[];S.beat=[];S.beatAt={};S.lt={};S.h.c=MAPS[S.m].cas[0];S.h.r=MAPS[S.m].cas[1];try{localStorage.setItem(SAVE,JSON.stringify(S))}catch(e){}}
 if(!S.sk){S.sk={};S.sp=S.h.lv}
 if(!S.sp3){S.sp=(S.sp||0)+2*S.h.lv-1;S.sp3=1}
 if(!S.ux)S.ux={};if(!S.alv)S.alv={};if(!S.lt)S.lt={};if(S.steps==null)S.steps=0;if(!S.beatAt){S.beatAt={};S.beat.forEach(k=>S.beatAt[k]=0)}if(!S.rv2){S.rv2=1;S.trans=0;for(const k in S.beatAt)S.beatAt[k]=0;for(const k in S.lt)S.lt[k]=0}
@@ -500,7 +524,7 @@ const moraleH=(t,ts)=>{let m=morale(t,ts);if(sk('insp')>=1)m=Math.max(0,m);if(sk
 const LEAD=(eq)=>S.h.lead+bon(eq).lead,MM=()=>S.h.mm+bon().mana;
 const maxOf=(t,eq)=>Math.floor(LEAD(eq)/T[t].lead);
 const foeAt=kk=>cur().foes.find(f=>f.k===kk&&!S.beat.includes(kk));
-const pass=(c,r)=>c>=0&&r>=0&&c<MW&&r<MH&&'.='.includes(cur().ter[r][c])&&!foeAt(key(S.m,c,r));
+const pass=(c,r)=>c>=0&&r>=0&&c<MW&&r<MH&&'.=B'.includes(cur().ter[r][c])&&!foeAt(key(S.m,c,r));
 const loc=kk=>kk.split('_').slice(1).map(Number);
 let CAM=[0,0],mBusy=false,msg={type:'hint'},armed=null;
 const uSvg=(t,side,sz=44)=>{const ar=(LOOK[t]||['man'])[0],bust=['man','ghost','ent'].includes(ar),fh=figH(t),sc=bust?58/fh:Math.min(1.1,42/fh),ty=bust?fh*sc-21:Math.min(20,fh*sc/2+4),bg=side==='me'?['#dfe8ff','#9fb6ee']:['#ffe0e0','#eea0a0'];return`<svg class="uic" width="${sz}" height="${sz}" viewBox="-24 -24 48 48" aria-hidden="true"><rect x="-23" y="-23" width="46" height="46" rx="11" fill="${bg[0]}"/><ellipse cy="19" rx="20" ry="7" fill="${bg[1]}"/><g transform="translate(0 ${ty.toFixed(1)}) scale(${sc.toFixed(3)})">${figSvg(t,side)}</g><rect x="-23" y="-23" width="46" height="46" rx="11" fill="none" stroke="${side==='me'?'#2f5fd0':'#c2283a'}" stroke-width="2.5"/></svg>`};
@@ -515,8 +539,9 @@ function drawMap(){const M=cur(),P=reg().p;let base=`<rect width="${MW*TS}" heig
  <g id="sW"><rect width="40.5" height="${TY+.5}" fill="${P.wat}"/><rect width="40.5" height="${TY+.5}" fill="url(#wg)"/><path d="M6 13q5-3 10 0t10 0M13 22q5-3 10 0t10 0" stroke="${P.wave}" stroke-width="2" fill="none"/></g>
  <g id="sM"><ellipse cx="22" cy="${TY-2}" rx="19" ry="4" fill="#0003"/><path d="M1 ${TY}L19-16L38 ${TY}Z" fill="#7b7f78"/><path d="M19-16L38 ${TY}H24Z" fill="#5d615a"/><path d="M12-3L19-16L26-3L19-7Z" fill="#fff"/></g>
  <g id="sTu"><path d="M12 20l-2-6M15 20v-8M18 20l2-6" stroke="${P.tree[1]}" stroke-width="1.6" stroke-linecap="round" opacity=".8"/></g><g id="sFl"><circle cx="14" cy="16" r="2" fill="#ffe27a"/><circle cx="20" cy="19" r="1.8" fill="#fff"/><circle cx="25" cy="15" r="1.8" fill="#f29ac0"/></g><g id="sSt"><ellipse cx="22" cy="18" rx="5" ry="3" fill="#9a9a8e"/><ellipse cx="21" cy="17" rx="3" ry="1.5" fill="#c8c8bc"/></g>
+ <g id="sB"><rect x="-1" y="3" width="42" height="${TY-6}" fill="#8a6a3a"/><path d="M4 3v${TY-6}M12 3v${TY-6}M20 3v${TY-6}M28 3v${TY-6}M36 3v${TY-6}" stroke="#5e4524" stroke-width="1.4"/><path d="M-1 3h42M-1 ${TY-3}h42" stroke="#4a3519" stroke-width="2.2"/></g>
  <rect id="sR" width="40.5" height="${TY+.5}" fill="${P.road}"/></defs>`;
- for(let r=0;r<MH;r++){let row='';for(let c=0;c<MW;c++){const t=M.ter[r][c],x=c*TS,y=r*TY;if(t==='~'||t==='=')base+=`<use href="#s${t==='~'?'W':'R'}" x="${x}" y="${y}"/>`;else if(t==='T')row+=`<use href="#sG" x="${x}" y="${y}"/><use href="#sT" x="${x}" y="${y}"/>`;else if(t==='^')row+=`<use href="#sM" x="${x}" y="${y}"/>`;else if(t==='.'){const h=(c*92821+r*68917)%97;if(h<10)row+=`<use href="#sTu" x="${x+(h%5)*4}" y="${y+(h%3)*4}"/>`;else if(h<13)row+=`<use href="#sFl" x="${x+(h%4)*5}" y="${y}"/>`;else if(h<15)row+=`<use href="#sSt" x="${x}" y="${y}"/>`}}spr+=row}
+ for(let r=0;r<MH;r++){let row='';for(let c=0;c<MW;c++){const t=M.ter[r][c],x=c*TS,y=r*TY;if(t==='~'||t==='=')base+=`<use href="#s${t==='~'?'W':'R'}" x="${x}" y="${y}"/>`;else if(t==='B')base+=`<use href="#sW" x="${x}" y="${y}"/><use href="#sB" x="${x}" y="${y}"/>`;else if(t==='T')row+=`<use href="#sG" x="${x}" y="${y}"/><use href="#sT" x="${x}" y="${y}"/>`;else if(t==='^')row+=`<use href="#sM" x="${x}" y="${y}"/>`;else if(t==='.'){const h=(c*92821+r*68917)%97;if(h<10)row+=`<use href="#sTu" x="${x+(h%5)*4}" y="${y+(h%3)*4}"/>`;else if(h<13)row+=`<use href="#sFl" x="${x+(h%4)*5}" y="${y}"/>`;else if(h<15)row+=`<use href="#sSt" x="${x}" y="${y}"/>`}}spr+=row}
  const[cx,cy]=[M.cas[0]*TS,M.cas[1]*TY-12];
  deco+=`<g transform="translate(${cx} ${cy})"><ellipse cx="20" cy="36" rx="19" ry="4" fill="#0003"/><rect x="6" y="14" width="28" height="22" fill="#cfc6b2"/><rect x="2" y="8" width="10" height="28" fill="#b9af98"/><rect x="28" y="8" width="10" height="28" fill="#b9af98"/><path d="M2 8l5-7 5 7ZM28 8l5-7 5 7Z" fill="#2f5fd0"/><path d="M16 36v-9a4 4 0 0 1 8 0v9Z" fill="#5a3b1e"/><path d="M20 14V2" stroke="#3b2a1a" stroke-width="1.5"/><path d="M20 2h9l-3 3 3 3h-9Z" fill="#e8b23a"/></g>`;
  const at=(kk,dx,dy)=>{const[c,r]=loc(kk);return`translate(${c*TS+dx} ${r*TY+dy*TY/40-4})`};
@@ -697,7 +722,7 @@ function openDlg(id){if(!$('battleView').hidden)return;$(id).hidden=false}
 document.querySelectorAll('.dlg').forEach(d=>d.addEventListener('click',e=>{if(e.target===d||e.target.closest('[data-close]'))d.hidden=true}));
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.dlg').forEach(d=>d.hidden=true)});
 const MIMG={};function miniImg(i){if(MIMG[i])return MIMG[i];const M=MAPS[i],P=REG[i].p,cv=document.createElement('canvas');cv.width=MW*2;cv.height=MH*2;const x=cv.getContext('2d');
- for(let r=0;r<MH;r++)for(let c=0;c<MW;c++){const t=M.ter[r][c];x.fillStyle=t==='~'?P.wat:t==='^'?P.mnt:t==='='?P.road:t==='T'?P.tree[0]:P.g[0];x.fillRect(c*2,r*2,2,2)}
+ for(let r=0;r<MH;r++)for(let c=0;c<MW;c++){const t=M.ter[r][c];x.fillStyle=t==='B'?'#8a6a3a':t==='~'?P.wat:t==='^'?P.mnt:t==='='?P.road:t==='T'?P.tree[0]:P.g[0];x.fillRect(c*2,r*2,2,2)}
  return MIMG[i]=cv.toDataURL()}
 function drawMM(){const m=$('mm');if(!m)return;const hid=!!S.mmHide;m.hidden=hid;$('mmBtn').setAttribute('aria-pressed',String(!hid));$('mmBtn').title=hid?'Показати мінікарту':'Сховати мінікарту';if(!hid)m.innerHTML=mini(S.m,1)}
 $('mmBtn').onclick=e=>{e.stopPropagation();S.mmHide=!S.mmHide;save();drawMM()};
@@ -737,7 +762,7 @@ $('skTree').onclick=e=>{const b=e.target.closest('[data-sk]');if(!b)return;skSel
 $('skInfo').onclick=e=>{const b=e.target.closest('[data-learn]');if(!b||b.disabled)return;const x=SKM[b.dataset.learn];if(!reqOk(x)||sk(x.id)>=x.max||(S.sp||0)<1)return;S.sk[x.id]=sk(x.id)+1;S.sp--;if(x.id==='wis')S.h.mana=Math.min(MM(),S.h.mana+5);save();renderSkills();renderMap()};
 $('bSkill').onclick=()=>{renderSkills();openDlg('skillDlg')};
 let afSlot='all',afRar=0;
-const artWhere=id=>{const A=ART[id];if(A.tier<4)return A.tier===3?'скрині й трофеї, найчастіше в далеких землях':A.tier===2?'скрині й трофеї в будь-яких землях':'скрині й трофеї, найчастіше в ближніх землях';if(id==='dragonc')return'нагорода за Чорного дракона';const i=Object.keys(ART_AT).find(k=>ART_AT[k]===id);return i!=null?`лежить у землі «${REG[i].n}»`:'невідомо'};
+const artWhere=id=>{const A=ART[id];if(A.tier<4)return A.tier===3?'скрині й трофеї, найчастіше в далеких землях':A.tier===2?'скрині й трофеї в будь-яких землях':'скрині й трофеї, найчастіше в ближніх землях';if(id==='dragonc')return'нагорода за Чорного дракона';const i=Object.keys(ART_AT).find(k=>[].concat(ART_AT[k]).includes(id));return i!=null?`лежить у землі «${REG[i].n}»`:'невідомо'};
 function renderArts(){const ids=Object.keys(ART).filter(id=>(afSlot==='all'||ART[id].slot===afSlot)&&(!afRar||ART[id].tier===afRar)).sort((a,b)=>ART[b].tier-ART[a].tier||SLOTS.findIndex(x=>x[0]===ART[a].slot)-SLOTS.findIndex(x=>x[0]===ART[b].slot));
  $('afCount').innerHTML=`Знайдено <b>${S.found.length}</b> з ${ART_TOTAL}. Показано: ${ids.length}. Незнайдені показано блідо.`;
  $('afSlots').innerHTML=[['all','Усі'],...SLOTS].map(([k,n])=>`<button class="${afSlot===k?'on':''}" data-af="${k}">${n}</button>`).join('');
@@ -745,10 +770,18 @@ function renderArts(){const ids=Object.keys(ART).filter(id=>(afSlot==='all'||ART
  $('afList').innerHTML=ids.map(id=>{const A=ART[id],got=S.found.includes(id);return`<div class="afi${got?'':' nf'}">${aSvg(id)}<span><b>${A.n}</b><small style="color:${RAR[A.tier].c}">${RAR[A.tier].n} · ${SLOTS.find(x=>x[0]===A.slot)[1]}${got?' · знайдено':''}</small><small>${got?dsOf(id)+' (рів. '+alv(id)+')':A.ds}</small><small>Де шукати: ${artWhere(id)}</small></span></div>`}).join('')}
 $('artDlg').addEventListener('click',e=>{const a=e.target.closest('[data-af]'),r=e.target.closest('[data-ar]');if(a){afSlot=a.dataset.af;renderArts()}if(r){afRar=+r.dataset.ar;renderArts()}});
 const openArts=()=>{renderArts();$('artDlg').hidden=false};$('bArts').onclick=openArts;$('bArts2').onclick=openArts;
+function heroSvg(){const eq=S.inv.eq,w=eq.weapon||'',hm=eq.helm||'',wt=!w?'sword':/^weapon\.1/.test(w)?'dagger':w==='berserk'?'axe':w==='spear'?'spear':w==='thunderh'?'hammer':'sword',crownH=/helm\.3|sage|dragonc|abysscrown/.test(hm);
+ const armor=eq.armor?(/armor\.1/.test(eq.armor)?'#7a5a3a':'#b8c2cc'):'#6b5a48',o={cape:eq.cloak?(eq.cloak==='invis'?'#8a9ab0':'#2f5fd0'):null,helm:!!hm&&!crownH,crown:crownH,sh:!!eq.shield,gold:/dragonc|warden|aegis2/.test(hm+eq.shield)};
+ let f=man(armor,wt,o,'me');
+ if(eq.mount){const winged=/pegasus|wargriff/.test(eq.mount);f=`${winged?'<path d="M-4-22C-14-46 6-50 8-30C10-42 24-40 14-20Z" fill="#f4f2ee" stroke="#c9c2b0" stroke-width=".8"/>':''}<g transform="translate(-2 0)">${beast(eq.mount==='wargriff'?'#c9a25a':eq.mount==='pegasus'?'#f4f2ee':'#6b4a30',eq.mount==='wargriff'?{}:{horse:1})}</g><g transform="translate(-3 -14) scale(.8)">${man(armor,wt,{...o,noLegs:1},'me')}</g>`}
+ const ban=eq.banner?`<path d="M-17 2V-70" stroke="#3b2a1a" stroke-width="2.4"/><path d="M-17-70h22v18l-11-5-11 5Z" fill="#2f5fd0" stroke="#e8b23a" stroke-width="1.4"/><path d="M-10-64l3 4 3-4 3 4" stroke="#e8b23a" stroke-width="1.4" fill="none"/>`:'';
+ const glow=Object.values(eq).filter(id=>id&&ART[id].tier===4).length;
+ return`<svg viewBox="-42 -92 84 100" aria-label="Герой"><defs><radialGradient id="hg" cx=".5" cy=".6" r=".6"><stop offset="0" stop-color="#e8b23a" stop-opacity="${Math.min(.55,.1*glow)}"/><stop offset="1" stop-color="#e8b23a" stop-opacity="0"/></radialGradient></defs><ellipse cy="-30" rx="40" ry="58" fill="url(#hg)"/><ellipse cy="3" rx="26" ry="7" fill="#0003"/><ellipse cy="1" rx="20" ry="6" fill="#2f5fd0" stroke="#e8b23a" stroke-width="2"/>${ban}<g transform="scale(1.25)">${f}</g></svg>`}
 let invMsg='';
 function renderInv(){const b=bon(),parts=Object.entries(b).filter(([k,v])=>v).map(([k,v])=>FXN[k](v));
  $('bonus').innerHTML=`Зібрано артефактів: <b>${S.found.length} з ${ART_TOTAL}</b>. Бонуси: ${parts.join(', ')||'поки немає'}.`;
- $('slots').innerHTML=SLOTS.map(([sl,n])=>{const id=S.inv.eq[sl];return id?`<button class="slot full" style="border-color:${RAR[ART[id].tier].c}" data-un="${sl}">${aSvg(id)}<b>${ART[id].n}</b><small>${n}${lvTag(id)} · ${dsOf(id)}</small></button>`:`<div class="slot card"><small>${n}</small><small>порожньо</small></div>`}).join('');
+ const sb=([sl,n])=>{const id=S.inv.eq[sl];return id?`<button class="slot2 full" style="border-color:${RAR[ART[id].tier].c}" data-un="${sl}" title="${ART[id].n}: ${dsOf(id)}">${aSvg(id)}<span><b>${ART[id].n}</b><small>${n}${lvTag(id)}</small></span></button>`:`<div class="slot2"><span class="emp">${n}</span></div>`};
+ $('slots').innerHTML=`<div class="doll"><div class="dcol">${SLOTS.slice(0,7).map(sb).join('')}</div><div class="dhero">${heroSvg()}<small>Рівень ${S.h.lv} · атака ${b.atk>=0?'+':''}${b.atk} · захист ${b.def>=0?'+':''}${b.def}</small></div><div class="dcol">${SLOTS.slice(7).map(sb).join('')}</div></div><p class="small">Торкніться вдягнутого предмета, щоб зняти.</p>`;
  const eqd=SLOTS.map(([sl])=>S.inv.eq[sl]).filter(Boolean);
  $('upList').innerHTML=eqd.length?eqd.map(id=>`<div class="bi"><div class="item">${aSvg(id)}<span><b>${ART[id].n}</b><small>рів. ${alv(id)} з ${AMAX} · ${dsOf(id)}</small></span></div><button class="sell" data-up="${id}" ${alv(id)>=AMAX||S.h.gold<upCost(id)?'disabled':''}>${alv(id)>=AMAX?'Макс.':'Покращити'}<small>${alv(id)>=AMAX?'рів. 5':upCost(id)}</small></button></div>`).join(''):'<p class="small">Нічого не вдягнуто.</p>';
  const list=S.inv.bag.map((id,i)=>[id,i]).sort((x,y)=>ART[y[0]].tier-ART[x[0]].tier||SLOTS.findIndex(s=>s[0]===ART[x[0]].slot)-SLOTS.findIndex(s=>s[0]===ART[y[0]].slot));
