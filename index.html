@@ -267,7 +267,7 @@ const SK=[
  {id:'insp',b:1,p:[1,1],ic:'sun',n:'Натхнення',max:2,ds:r=>r<2?'низький дух більше не знижує шкоду':'+1 до духу всіх загонів',req:[['lead',2]]},
  {id:'loot',b:1,p:[1,2],ic:'chest',n:'Шукач скарбів',max:2,ds:r=>`+${15*r}% золота, трофеї частіше на ${10*r}%`,req:[['trade',1]]},
  {id:'fame',b:1,p:[2,1],ic:'star',n:'Слава',max:1,ds:()=>'+50% досвіду за перемоги',req:[['insp',1],['loot',1]]},
- {id:'wis',b:2,p:[0,0],ic:'book',n:'Мудрість',max:3,ds:r=>`+${5*r} до запасу мани`},
+ {id:'wis',b:2,p:[0,0],ic:'book',n:'Мудрість',max:3,ds:r=>`+${5*r} до запасу мани, +${r} інтелекту`},
  {id:'pow',b:2,p:[0,2],ic:'bolt',n:'Сила чар',max:3,ds:r=>`заклинання сильніші на ${15*r}%`},
  {id:'med',b:2,p:[1,0],ic:'eye',n:'Медитація',max:3,ds:r=>`після бою +${5*r} мани`,req:[['wis',1]]},
  {id:'time',b:2,p:[1,1],ic:'hour',n:'Магія часу',max:1,ds:()=>'нове заклинання «Уповільнення»: −2 до швидкості ворога',req:[['pow',2]]},
@@ -280,6 +280,9 @@ const SK=[
  {id:'source',b:2,p:[0,1],ic:'eye',n:'Джерело сили',max:3,ds:r=>`при переході в іншу землю +${5*r} мани`},
  {id:'bloodmag',b:2,p:[2,0],ic:'flame',n:'Магія крові',max:1,ds:()=>'нове заклинання «Кривава жага»: загін п’є кров до кінця бою',req:[['med',2]]},
  {id:'armag',b:2,p:[2,2],ic:'bolt',n:'Армагеддон',max:1,ds:()=>'нове заклинання «Армагеддон»: шкода всім ворогам на полі',req:[['pow',3],['fire',1]]},
+ {id:'mind',b:2,p:[3,0],ic:'book',n:'Ясний розум',max:3,ds:r=>`+${2*r} інтелекту`,req:[['wis',2]]},
+ {id:'genius',b:2,p:[3,1],ic:'hat',n:'Геній',max:1,ds:()=>'+5 інтелекту, усі заклинання на 1 ману дешевші',req:[['mind',2],['arch',1]]},
+ {id:'focus',b:2,p:[3,2],ic:'eye',n:'Зосередження',max:2,ds:r=>`+${r} мани на початку кожного раунду бою`,req:[['pow',2]]},
  {id:'arch',b:2,p:[2,1],ic:'hat',n:'Архімаг',max:1,ds:()=>'два заклинання за раунд замість одного',req:[['med',2],['fire',1]]}
 ];
 const SKM=Object.fromEntries(SK.map(x=>[x.id,x]));
@@ -349,10 +352,10 @@ const ART={
  dawn:{n:'Меч Світанку',slot:'weapon',fx:{atk:5,rng:.1}},
  berserk:{n:'Сокира Берсерка',slot:'weapon',fx:{atk:8,def:-1}},
  general:{n:'Шолом Полководця',slot:'helm',fx:{lead:150,atk:1}},
- sage:{n:'Корона Мудреця',slot:'helm',fx:{mana:25,spell:.6}},
+ sage:{n:'Корона Мудреця',slot:'helm',fx:{mana:25,spell:.6,int:6}},
  dragonc:{n:'Корона Дракона',slot:'helm',fx:{atk:6,def:6,lead:200,spd:1}},
  dwarf:{n:'Кольчуга Гнома',slot:'armor',fx:{def:5,lead:30}},
- mage:{n:'Мантія Архімага',slot:'cloak',fx:{mana:20,spell:.4}},
+ mage:{n:'Мантія Архімага',slot:'cloak',fx:{mana:20,spell:.4,int:5}},
  shadow:{n:'Плащ Тіней',slot:'cloak',fx:{atk:2,def:4,spd:1}},
  warden:{n:'Щит Вартового',slot:'shield',fx:{def:7}},
  titan:{n:'Рукавиці Титана',slot:'gloves',fx:{atk:6,lead:60}},
@@ -364,14 +367,14 @@ const ART={
  gold:{n:'Кільце Скарбника',slot:'ring',fx:{gold:.75,lead:30}},
  excal:{n:'Ескалібур',slot:'weapon',fx:{atk:10,crit:.2}},
  thunderh:{n:'Молот Грому',slot:'weapon',fx:{atk:8,spell:.3}},
- abysscrown:{n:'Корона Безодні',slot:'helm',fx:{atk:5,spell:.5,mana:20}},
+ abysscrown:{n:'Корона Безодні',slot:'helm',fx:{atk:5,spell:.5,mana:20,int:3}},
  phoenix:{n:'Обладунок Фенікса',slot:'armor',fx:{def:8,xp:.3}},
  aegis2:{n:'Щит Егіди',slot:'shield',fx:{def:10}},
- wizgloves:{n:'Рукавиці Чарівника',slot:'gloves',fx:{spell:.5,mana:15}},
+ wizgloves:{n:'Рукавиці Чарівника',slot:'gloves',fx:{spell:.5,mana:15,int:4}},
  mightbelt:{n:'Пояс Могутності',slot:'belt',fx:{atk:5,lead:100}},
  hermes:{n:'Крилаті сандалі',slot:'boots',fx:{spd:3}},
  invis:{n:'Мантія Невидимості',slot:'cloak',fx:{def:6,spd:2}},
- timeamu:{n:'Амулет Часу',slot:'amulet',fx:{spd:1,mana:20,spell:.3}},
+ timeamu:{n:'Амулет Часу',slot:'amulet',fx:{spd:1,mana:20,spell:.3,int:3}},
  immortal:{n:'Кільце Безсмертя',slot:'ring',fx:{def:5,drain:1,lead:50}},
  drakesh:{n:'Наплічники Дракона',slot:'shoulder',fx:{def:6,atk:3}},
  wargriff:{n:'Бойовий грифон',slot:'mount',fx:{spd:2,atk:3}},
@@ -380,22 +383,29 @@ const ART={
  aegis:{n:'Наплічники Титана',slot:'shoulder',fx:{def:5,atk:2}},
  pegasus:{n:'Пегас',slot:'mount',fx:{spd:2,def:2}},
  warbanner:{n:'Штандарт Імперії',slot:'banner',fx:{atk:3,def:3,lead:80}},
- grail:{n:'Святий Грааль',slot:'relic',fx:{mana:15,xp:.4}},
+ grail:{n:'Святий Грааль',slot:'relic',fx:{mana:15,xp:.4,int:3}},
  spear:{n:'Спис Громовержця',slot:'weapon',fx:{atk:6,crit:.15}},
- licheye:{n:'Око Ліча',slot:'amulet',fx:{spell:.5,mana:10}},
+ licheye:{n:'Око Ліча',slot:'amulet',fx:{spell:.5,mana:10,int:4}},
  kingring:{n:'Перстень Королів',slot:'ring',fx:{lead:100,gold:.3}},
- ironboots:{n:'Чоботи Вартового',slot:'boots',fx:{def:4,spd:1}}
+ ironboots:{n:'Чоботи Вартового',slot:'boots',fx:{def:4,spd:1}},
+ staffmind:{n:'Посох Безмежного Розуму',slot:'weapon',fx:{int:8,spell:.35,mana:10}},
+ seercirc:{n:'Обруч Провидця',slot:'helm',fx:{int:6,mana:15,xp:.15}},
+ tome:{n:'Книга Тисячі Знань',slot:'relic',fx:{int:10,mana:25}},
+ clearring:{n:'Перстень Ясного Розуму',slot:'ring',fx:{int:5,spell:.2}},
+ owlcloak:{n:'Плащ Сови',slot:'cloak',fx:{int:4,def:2,mana:10}}
 };
 for(const id in ART)ART[id].tier=4;
 const BASES={shoulder:['Шкіряні наплічники','Наплічники','Лицарські наплічники'],mount:['Поні','Кінь','Бойовий кінь'],banner:['Вимпел','Прапор','Штандарт'],relic:['Тотем','Реліквія','Скарбниця'],weapon:['Кинджал','Меч','Клеймор'],helm:['Шапель','Шолом','Корона'],armor:['Шкірянка','Кольчуга','Лати'],shield:['Баклер','Щит','Павеза'],gloves:['Рукавиці','Наручі','Латні рукавиці'],belt:['Ремінь','Пояс','Кушак'],boots:['Сандалі','Чоботи','Поножі'],cloak:['Накидка','Плащ','Мантія'],amulet:['Оберіг','Амулет','Талісман'],ring:['Перстень','Кільце','Печатка']};
 const SUF=[['fire','Вогню',t=>({atk:t,crit:[0,.03,.06,.1][t]})],['ice','Криги',t=>({def:t,mana:[0,3,5,8][t]})],['storm','Бурі',t=>({spell:[0,.08,.15,.25][t],crit:[0,.02,.04,.06][t]})],['shade','Тіні',t=>({crit:[0,.05,.08,.12][t],atk:t>2?1:0})],
  ['kings','Королів',t=>({lead:[0,20,40,70][t],gold:[0,.05,.1,.15][t]})],['light','Світла',t=>({def:t,xp:[0,.05,.1,.15][t]})],['drake','Дракона',t=>({atk:t,def:t,lead:[0,10,20,35][t]})],['wind','Вітру',t=>({spd:t>=3?1:0,rng:[0,.05,.1,.15][t],shots:t>=2?1:0})],['xp','Мандрівника',t=>({xp:[0,.1,.2,.3][t]})],['crit','Ката',t=>({crit:[0,.05,.1,.15][t]})],['str','Сили',t=>({atk:t})],['fort','Твердині',t=>({def:t})],['lead','Вождя',t=>({lead:[0,15,30,50][t]})],['wise','Мудреця',t=>({mana:[0,4,7,10][t],spell:[0,.05,.1,.15][t]})],['rich','Скарбника',t=>({gold:[0,.1,.2,.3][t]})],['shot','Стрільця',t=>({shots:t>2?2:1,rng:[0,.05,.1,.15][t]})],['hero','Героя',t=>[null,{atk:1,lead:10},{atk:1,def:1,lead:15},{atk:2,def:2,lead:25}][t]]];
+SUF.push(['mind','Розуму',t=>({int:[0,1,2,4][t],mana:[0,2,4,6][t]})],['sage','Мудреця',t=>({int:[0,1,2,3][t],spell:[0,.04,.08,.12][t]})]);
 const GEN={1:[],2:[],3:[]};
 for(const[sl]of SLOTS)for(let t=1;t<=3;t++)for(const[sk,sn,f]of SUF){const id=`${sl}.${t}.${sk}`;ART[id]={n:`${BASES[sl][t-1]} ${sn}`,slot:sl,tier:t,fx:Object.fromEntries(Object.entries(f(t)).filter(([,v])=>v))};GEN[t].push(id)}
 const ART_TOTAL=Object.keys(ART).length;
-const FXN={atk:v=>`атака ${v>0?'+':''}${v}`,def:v=>`захист ${v>0?'+':''}${v}`,lead:v=>`лідерство +${v}`,mana:v=>`мана +${v}`,spell:v=>`заклинання +${Math.round(v*100)}%`,gold:v=>`золото +${Math.round(v*100)}%`,shots:v=>`стрільцям +${v} постр.`,rng:v=>`шкода стрільців +${Math.round(v*100)}%`,spd:v=>`швидкість +${v}`,drain:()=>'вампіри лікуються на всю шкоду',xp:v=>`досвід героя +${Math.round(v*100)}%`,crit:v=>`шанс крит. удару військ +${Math.round(v*100)}%`};
+const FXN={int:v=>`інтелект +${v}`,atk:v=>`атака ${v>0?'+':''}${v}`,def:v=>`захист ${v>0?'+':''}${v}`,lead:v=>`лідерство +${v}`,mana:v=>`мана +${v}`,spell:v=>`заклинання +${Math.round(v*100)}%`,gold:v=>`золото +${Math.round(v*100)}%`,shots:v=>`стрільцям +${v} постр.`,rng:v=>`шкода стрільців +${Math.round(v*100)}%`,spd:v=>`швидкість +${v}`,drain:()=>'вампіри лікуються на всю шкоду',xp:v=>`досвід героя +${Math.round(v*100)}%`,crit:v=>`шанс крит. удару військ +${Math.round(v*100)}%`};
 for(const id in ART)ART[id].ds=Object.entries(ART[id].fx).map(([k,v])=>FXN[k](v)).join(', ');
 const ART_AT={5:'excal',7:'thunderh',11:'abysscrown',12:'phoenix',16:'aegis2',18:'wizgloves',21:'mightbelt',23:'hermes',25:'invis',28:'timeamu',30:'immortal',33:'drakesh',35:['wargriff','zvbanner'],34:['ironboots','philstone'],4:'aegis',10:'pegasus',14:'warbanner',19:'grail',24:'spear',26:'licheye',31:'kingring',0:'dawn',1:'general',6:'warden',2:'archer',8:'dwarf',13:'steed',3:'mage',9:'gold',15:'sage',20:'titan',17:'berserk',22:'giantbelt',27:'swift',29:'shadow',32:'blood'};
+const ART_AT2={3:'staffmind',9:'seercirc',15:'tome',22:'clearring',27:'owlcloak'};
 const AB={'shoulder.1':'<path d="M-12 6c0-10 6-14 12-14s12 4 12 14M-12 6h24"/>','shoulder.2':'<path d="M-12 6c0-10 6-14 12-14s12 4 12 14M-12 6h24M-6 0h.1M0-3h.1M6 0h.1"/>','shoulder.3':'<path d="M-12 6c0-10 6-14 12-14s12 4 12 14M-12 6h24M-8-4l-3-6M8-4l3-6M0-8v-5"/>',
  'mount.1':'<path d="M-6 11L-3 1-6-6l6-1 5 4-1 3-4-1 1 11"/>','mount.2':'<path d="M-7 11L-2-1-5-10 2-7 9-2 7 2 1 0 3 11"/>','mount.3':'<path d="M-7 11L-2-1-5-10 2-7 9-2 7 2 1 0 3 11M-5-10l-3-3M-2-3h3"/>',
  'banner.1':'<path d="M-8 12V-12M-8-11h12l-4 4 4 4H-8"/>','banner.2':'<path d="M-8 12V-12M-8-11h15l-3 5 3 5H-8"/>','banner.3':'<path d="M-6 12V-12M-6-11h14v14l-7-4-7 4M-9-12h6"/>',
@@ -410,7 +420,9 @@ const AB={'shoulder.1':'<path d="M-12 6c0-10 6-14 12-14s12 4 12 14M-12 6h24"/>',
  'amulet.1':'<path d="M-8-12Q0 0 8-12"/><circle r="4" cy="3"/>','amulet.2':'<path d="M-7-12Q0 0 7-12M0-2l5 6-5 7-5-7Z"/>','amulet.3':'<path d="M-7-12Q0-2 7-12M-7 10L0-2 7 10Z"/><circle r="2" cy="6"/>',
  'ring.1':'<circle r="7" cy="3"/><path d="M-4-10h8v6h-8Z"/>','ring.2':'<circle r="8" cy="1"/>','ring.3':'<circle r="7" cy="3"/><circle r="5" cy="-7"/><path d="M-2-7h4"/>'};
 const SB={fire:'<path d="M0 9c-5 0-7-3-7-7 0-4 3-6 3-10 3 2 3 4 3 6 1-2 2-3 2-4 3 3 5 5 5 8 0 4-2 7-6 7Z"/>',ice:'<path d="M0-9V9M-8-4l16 8M-8 4l16-8"/>',storm:'<path d="M2-9L-5 1h5l-2 8 7-11H0Z"/>',shade:'<path d="M4-6a7 7 0 1 0 0 12 5.5 5.5 0 0 1 0-12Z"/>',kings:'<path d="M-7 5h14V-4l-3.5 3L0-6l-3.5 5L-7-4Z"/><circle cy="8" r="1.5"/>',light:'<circle r="4"/><path d="M0-9v2M0 7v2M-9 0h2M7 0h2M-6-6l1.5 1.5M4.5 4.5L6 6M6-6L4.5-4.5M-4.5 4.5L-6 6"/>',drake:'<path d="M-8 6C-6-4 2-8 8-8 5-4 5 0 8 3 2 2 0 5 1 8-2 5-5 5-8 6Z"/>',wind:'<path d="M-8-3h10a3 3 0 1 0-3-3M-8 2h13a3 3 0 1 1-3 3"/>',xp:'<path d="M-7-6h14v12h-14ZM-4-2h8M-4 2h8"/>',crit:'<circle r="7"/><circle r="2"/><path d="M0-11v4M0 11V7M-11 0h4M11 0H7"/>',str:'<path d="M0 8V-8M-5-3l5-5 5 5"/>',fort:'<path d="M-7 8V-6h3v3h3v-3h2v3h3v-3h3V8Z"/>',lead:'<path d="M-7 6h14V-4l-4 3-3-6-3 6-4-3Z"/>',wise:'<path d="M0-8l2 6h6l-5 4 2 6-5-4-5 4 2-6-5-4h6Z"/>',rich:'<circle r="7"/><path d="M0-4v8"/>',shot:'<path d="M-7 7L7-7M7-7H1M7-7v6"/>',hero:'<path d="M-6 7C-9 2-8-5-3-8M6 7C9 2 8-5 3-8"/>'};
+const SB_INT={mind:'<path d="M0 8c-6 0-8-4-8-8s3-8 8-8 8 4 8 8-2 8-8 8ZM0-8v16M-5-3c2 1 3 1 5 0M0 2c2 1 4 1 5-1"/>',sage:'<path d="M-7-8h11a3 3 0 0 1 0 6H-4v10h11M-7-8a3 3 0 0 0 0 6"/>'};
 const LEG={excal:'<path d="M-9 10L8-7M4-10l6-1-1 6M-9 3l7 7M-11 12l3-3"/><path d="M8-12l1-3M11-9l3-1M12-12l2-2" stroke-width="1.4"/>',thunderh:'<path d="M-8 11L4-1"/><rect x="0" y="-11" width="12" height="8" rx="1.5" transform="rotate(45 6 -7)"/><path d="M-2-11l-3 5h4l-2 5"/>',abysscrown:'<path d="M-10 8h20V-6l-5 5-5-8-5 8-5-5Z"/><circle r="2.5" cy="3"/>',phoenix:'<path d="M-10-7l5-4h10l5 4-3 6h-3v12h-8V-1h-3Z"/><path d="M0 9c-4-3-4-7 0-10 4 3 4 7 0 10Z"/>',aegis2:'<path d="M0-11l9 3v6c0 7-4 11-9 13-5-2-9-6-9-13v-6Z"/><circle r="3.5" cy="1"/><path d="M0-6v2M0 6v2M-5 1h2M3 1h2"/>',wizgloves:'<path d="M-7 10V-4h14v14ZM-7-4v-6M-3-4v-8M1-4v-8M5-4v-6"/><path d="M0 1l1.2 2.4h2.6l-2 1.6.8 2.6L0 6l-2.6 1.6.8-2.6-2-1.6h2.6Z"/>',mightbelt:'<path d="M-12-4h24v8h-24ZM-5-6h10v12h-10Z"/><path d="M-2-2l2 4 2-4"/>',hermes:'<path d="M-6-11h7v12l8 4v4h-15Z"/><path d="M-6-6c-4-3-7-3-9-1 3 1 5 2 6 4M-6 0c-4-2-7-1-8 1 3 0 5 1 6 2"/>',invis:'<path d="M-4-11h8l7 22h-22Z" stroke-dasharray="3 2"/>',timeamu:'<path d="M-7-12Q0 0 7-12"/><circle r="6" cy="4"/><path d="M0 1v3l2 2"/>',immortal:'<circle r="7" cy="3"/><path d="M-4-8c2-4 6-4 8 0-2 3-6 3-8 0Z"/>',drakesh:'<path d="M-12 6c0-10 6-14 12-14s12 4 12 14M-12 6h24M-10-2l-4-6M10-2l4-6M-4-6l-2-6M4-6l2-6"/>',wargriff:'<path d="M-7 11L-2-1-5-10 2-7 9-2 7 2 1 0 3 11M-2-3c-6-2-9-7-8-12 5 1 8 4 9 8"/>',zvbanner:'<path d="M-6 12V-12M-6-11h14v14l-7-4-7 4"/><path d="M-2-8l2 3 2-3 2 3" stroke-width="1.4"/>',philstone:'<path d="M0-11l8 6-3 11H-5L-8-5Z"/><path d="M0-11v17M-8-5l8 11 8-11" stroke-width="1.2"/>',aegis:'<path d="M-12 6c0-10 6-14 12-14s12 4 12 14M-12 6h24M0-8v14M-6 0h12"/>',pegasus:'<path d="M-7 11L-2-1-5-10 2-7 9-2 7 2 1 0 3 11M-2-1c-6-2-9-6-9-10 4 0 8 2 10 6"/>',warbanner:'<path d="M-6 12V-12M-6-11h14v14l-7-4-7 4M-1-8l2 3 2-3"/>',grail:'<path d="M-7-10h14c0 9-3 12-7 12S-7-1-7-10ZM0 2v6M-5 10h10"/>',spear:'<path d="M-10 12L8-6M8-6l3-6-6 3M2-3l-3 4h3l-2 4"/>',licheye:'<path d="M-7-12Q0 0 7-12M-8 4c4-6 12-6 16 0-4 6-12 6-16 0Z"/><circle r="2" cy="4"/>',kingring:'<circle r="7" cy="3"/><path d="M-6-6l2-6 2 3 2-4 2 4 2-3 2 6Z"/>',ironboots:'<path d="M-6-12h8v13l7 4v4h-15ZM-6-6h8M-6-1h8M-3-9h.1"/>',dawn:'<path d="M-8 9L7-6M2-8l7-1-1 7M-8 1l8 8"/><circle cx="-6" cy="-6" r="3"/><path d="M-6-12v2M-12-6h2M-10-10l1.5 1.5"/>',berserk:'<path d="M-9 11L5-3M1-11c6 0 10 4 10 10-4 0-7-2-10-5Z"/>',general:'<path d="M-9 9V-1Q-9-11 0-11Q9-11 9-1V9ZM-9 0H9M0-11c3-4 8-4 10-1"/>',sage:'<path d="M-10 8h20V-4l-5 4-5-7-5 7-5-4Z"/><path d="M0 1l1.5 3h3l-2.5 2 1 3-3-2-3 2 1-3-2.5-2h3Z"/>',dragonc:'<path d="M-10 8h20V-6l-5 5-5-8-5 8-5-5ZM-5 4c3-5 7-5 10 0"/>',dwarf:'<path d="M-10-7l5-4h10l5 4-3 6h-3v12h-8V-1h-3ZM-3 0l6 6M3 0l-6 6"/>',mage:'<path d="M-4-11h8l7 22h-22Z"/><path d="M0-3l1.5 3h3l-2.5 2 1 3-3-2-3 2 1-3-2.5-2h3Z"/>',shadow:'<path d="M-4-11h8l7 22h-22Z"/><path d="M3-2a4 4 0 1 1-4-4 3 3 0 0 0 4 4Z"/>',warden:'<path d="M0-11l9 3v6c0 7-4 11-9 13-5-2-9-6-9-13v-6ZM-4 6V-3h2v2h1v-2h2v2h1v-2h2v9Z"/>',titan:'<path d="M-7 10V-4h14v14ZM-7-4v-6M-3-4v-8M1-4v-8M5-4v-6M1 0l-3 4h3l-2 4"/>',giantbelt:'<path d="M-12-4h24v8h-24ZM-5-6h10v12h-10ZM-2 0h4"/>',swift:'<path d="M-6-11h7v12l8 4v4h-15ZM1-7c4-2 8-1 10 2-4 0-7 1-10 3"/>',blood:'<path d="M-7-12Q0 0 7-12M0-3c4 5 5 8 5 10a5 5 0 0 1-10 0c0-2 1-5 5-10Z"/>',steed:'<path d="M-7 9V-2a7 8 0 0 1 14 0V9M-7 5h3M7 5H4M-7 0h3M7 0H4"/>',archer:'<circle r="7" cy="3"/><path d="M-7-12L7-2M7-2H2M7-2v-5"/>',gold:'<circle r="7" cy="4"/><circle r="5" cy="-7"/><path d="M0-10v6"/>'};
+Object.assign(SB,SB_INT);Object.assign(LEG,{staffmind:'<path d="M-8 12L5-1"/><circle cx="7" cy="-4" r="5"/><path d="M7-9v-3M12-4h3M3-8l-2-2"/>',seercirc:'<path d="M-11 2c0-8 22-8 22 0"/><path d="M-6 4a6 4 0 0 0 12 0a6 4 0 0 0-12 0Z"/><circle cy="4" r="1.6"/>',tome:'<path d="M-10-9h9c1 0 1 1 1 2v17c0-1-1-2-2-2h-8ZM10-9H1c-1 0-1 1-1 2v17c0-1 1-2 2-2h8Z"/><path d="M-7-4h4M-7 0h4M3-4h4M3 0h4"/>',clearring:'<circle r="7" cy="3"/><path d="M0-11l4 5-4 4-4-4Z"/>',owlcloak:'<path d="M-4-11h8l7 22h-22Z"/><circle cx="-3" cy="-3" r="2.2"/><circle cx="3" cy="-3" r="2.2"/><path d="M-1 1l1 2 1-2"/>'});
 const alv=id=>Math.min(5,(S&&S.alv&&S.alv[id])||1),AMAX=5;
 const fxOf=id=>{const m=1+.25*(alv(id)-1);return Object.fromEntries(Object.entries(ART[id].fx).map(([k,v])=>[k,k==='drain'||v<0?v:Math.abs(v)>=1?Math.round(v*m):Math.round(v*m*100)/100]))};
 const dsOf=id=>Object.entries(fxOf(id)).map(([k,v])=>FXN[k](v)).join(', ');
@@ -496,15 +508,17 @@ function gen(R){const rnd=rng(R.i*7919+17),ri=(a,b)=>a+Math.floor(rnd()*(b-a+1))
  if(ART_AT[R.i])for(const id of [].concat(ART_AT[R.i])){const k=take();if(k)arts[k]=id}
  const lchests=[];for(let n=0;n<16;n++){const k=take();if(k)lchests.push(k)}
  const rarts=[];for(let n=0;n<10;n++){const k=take();if(k)rarts.push(k)}
+ if(ART_AT2[R.i]){const k=take();if(k)arts[k]=ART_AT2[R.i]}
  return{ter,cas,portals,foes,chests,signs,arts,lchests,rarts}}
 const MAPS=REG.map(gen);
 const grp=(R,g)=>{const G=R.b.G[g];return{...G,st:G.st.map(([t,n])=>[t,Math.round(n*R.scale)]),gold:Math.round(G.gold*R.scale),exp:Math.round(G.exp*R.scale)}};
 
 /* ---------- state ---------- */
-const NEW=()=>({m:0,h:{c:MAPS[0].cas[0],r:MAPS[0].cas[1],lv:1,exp:0,lead:150,gold:400,mana:20,mm:20},army:{archer:22,sword:18,knight:5,priest:8,cav:0,vampire:0},took:[],beat:[],seen:[0],inv:{bag:[],eq:{}},found:[],sk:{},sp:2,sp3:1,ux:{},mapv:4});
+const NEW=()=>({m:0,h:{c:MAPS[0].cas[0],r:MAPS[0].cas[1],lv:1,exp:0,lead:150,gold:400,mana:20,mm:20,int:3},army:{archer:22,sword:18,knight:5,priest:8,cav:0,vampire:0},took:[],beat:[],seen:[0],inv:{bag:[],eq:{}},found:[],sk:{},sp:2,sp3:1,ux:{},mapv:4});
 let S=null;try{S=JSON.parse(localStorage.getItem(SAVE))}catch(e){}
 if(!S||!S.h||!S.inv||S.m==null)S=NEW();
 S.inv.bag=S.inv.bag.filter(id=>ART[id]);for(const[sl,id]of Object.entries(S.inv.eq))if(id&&(!ART[id]||ART[id].slot!==sl)){if(ART[id])S.inv.bag.push(id);S.inv.eq[sl]=null}
+if(S.h.int==null)S.h.int=2+S.h.lv;
 if(S.mapv!==4){S.mapv=4;S.took=[];S.beat=[];S.beatAt={};S.lt={};S.h.c=MAPS[S.m].cas[0];S.h.r=MAPS[S.m].cas[1];try{localStorage.setItem(SAVE,JSON.stringify(S))}catch(e){}}
 if(!S.sk){S.sk={};S.sp=S.h.lv}
 if(!S.sp3){S.sp=(S.sp||0)+2*S.h.lv-1;S.sp3=1}
@@ -521,11 +535,13 @@ const uxp=t=>(S.ux&&S.ux[t])||0,rankOf=t=>{let r=0;RANKS.forEach(([,x],i)=>{if(u
 const rankDs=r=>r?`атака +${r}, захист +${r}, шкода +${5*r}%${rkIni(r)?', ініціатива +'+rkIni(r):''}${rkSpd(r)?', швидкість +'+rkSpd(r):''}`:'без бонусів';
 const trainCost=t=>t==='captain'?100+50*S.h.lv:Math.max(60,Math.round((S.army[t]||0)*price(t)*.25));
 function addUx(t,n){const r0=rankOf(t);S.ux[t]=uxp(t)+n;const r1=rankOf(t);return r1>r0?` ${T[t].n} отримали ранг «${RANKS[r1][0]}»!`:''}
-function bon(eq=S.inv.eq){const b={atk:0,def:0,lead:0,mana:0,spell:0,drain:0,spd:0,shots:0,rng:0,gold:0,xp:0,crit:0};for(const id of Object.values(eq))if(id)for(const[k,v]of Object.entries(fxOf(id)))b[k]+=v;
- b.atk+=sk('atk');b.def+=sk('def');b.lead+=30*sk('lead');b.mana+=5*sk('wis');b.spell+=.15*sk('pow');b.gold+=.15*sk('loot');b.rng+=.1*sk('archery');b.spd+=sk('gen');return b}
+function bon(eq=S.inv.eq){const b={int:0,atk:0,def:0,lead:0,mana:0,spell:0,drain:0,spd:0,shots:0,rng:0,gold:0,xp:0,crit:0};for(const id of Object.values(eq))if(id)for(const[k,v]of Object.entries(fxOf(id)))b[k]+=v;
+ b.atk+=sk('atk');b.def+=sk('def');b.lead+=30*sk('lead');b.mana+=5*sk('wis');b.int+=sk('wis')+2*sk('mind')+5*sk('genius');b.spell+=.15*sk('pow');b.gold+=.15*sk('loot');b.rng+=.1*sk('archery');b.spd+=sk('gen');return b}
 const price=t=>Math.round(T[t].price*(1-.1*sk('trade')));
 const moraleH=(t,ts)=>{let m=morale(t,ts);if(sk('insp')>=1)m=Math.max(0,m);if(sk('insp')>=2)m+=1;return m};
-const LEAD=(eq)=>S.h.lead+bon(eq).lead,MM=()=>S.h.mm+bon().mana;
+const LEAD=(eq)=>S.h.lead+bon(eq).lead,MM=()=>{const b=bon();return S.h.mm+b.mana+2*((S.h.int||0)+b.int)};
+const INT=()=>(S.h.int||0)+bon().int,spc=x=>Math.max(1,x.cost-Math.floor(INT()/10)-sk('genius'));
+function manaRegen(){const rg=Math.floor(INT()/4)+sk('focus'),g=Math.min(rg,MM()-S.h.mana);if(g>0){S.h.mana+=g;addLog(`Інтелект героя відновлює ${g} мани`,'me')}}
 const maxOf=(t,eq)=>Math.floor(LEAD(eq)/T[t].lead);
 const foeAt=kk=>cur().foes.find(f=>f.k===kk&&!S.beat.includes(kk));
 const pass=(c,r)=>c>=0&&r>=0&&c<MW&&r<MH&&'.=B'.includes(cur().ter[r][c])&&!foeAt(key(S.m,c,r));
@@ -594,7 +610,7 @@ function goTo(c,r){if(mBusy||c<0||r<0||c>=MW||r>=MH)return;const kk=key(S.m,c,r)
 
 function power(list){let hp=0,dm=0;for(const[t,n]of list){hp+=n*T[t].hp;dm+=n*(T[t].dmg[0]+T[t].dmg[1])/2}return hp*dm}
 function renderStats(){const h=S.h,b=bon();S.h.mana=Math.min(S.h.mana,MM());
- $('stats').innerHTML=[['Земля',reg().n],['Рівень',h.lv],['Досвід',`${h.exp}/${h.lv*200}`],['Лідерство',LEAD()],['Золото',h.gold],['Мана',`${h.mana}/${MM()}`],['Атака',(b.atk>=0?'+':'')+b.atk],['Захист',(b.def>=0?'+':'')+b.def]].map(([a,v])=>`<span class="chip">${a} <b>${v}</b></span>`).join('');$('bSkill').innerHTML='Навички'+((S.sp||0)>0?` <span class="badge">${S.sp}</span>`:'');$('bMenu').innerHTML=`<svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M-8-6h16M-8 0h16M-8 6h16"/></svg>Меню`+((S.sp||0)>0?` <span class="badge">${S.sp}</span>`:'')}
+ $('stats').innerHTML=[['Земля',reg().n],['Рівень',h.lv],['Досвід',`${h.exp}/${h.lv*200}`],['Лідерство',LEAD()],['Золото',h.gold],['Мана',`${h.mana}/${MM()}`],['Інтелект',INT()],['Атака',(b.atk>=0?'+':'')+b.atk],['Захист',(b.def>=0?'+':'')+b.def]].map(([a,v])=>`<span class="chip">${a} <b>${v}</b></span>`).join('');$('bSkill').innerHTML='Навички'+((S.sp||0)>0?` <span class="badge">${S.sp}</span>`:'');$('bMenu').innerHTML=`<svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M-8-6h16M-8 0h16M-8 6h16"/></svg>Меню`+((S.sp||0)>0?` <span class="badge">${S.sp}</span>`:'')}
 function renderMap(){renderStats();drawMM();
  const have=MINE.filter(t=>S.army[t]>0);$('armyList').innerHTML=`<p class="small">Загонів: ${have.length} з ${maxSt()} (більше дає навичка «Розширена армія»). Архівампір іде окремо. Дух високий (+10% шкоди), якщо вся армія однієї раси або однієї сторони — лише добрі чи лише злі. Дух низький (−10%), якщо змішати добрих і злих. Нейтральні ладнають з усіма.</p>`+`<div class="arow cap"><button class="lnk" data-u="captain">${uSvg('captain','me',26)}<span>Архівампір<small class="rkl">${ROM[rankOf('captain')]} · ${RANKS[rankOf('captain')][0]}</small>${xpBar('captain')}</span></button><span class="small">соратник героя</span></div>`+(have.map(t=>`<div class="arow"><button class="lnk" data-u="${t}">${uSvg(t,'me',26)}<span>${T[t].n}<small class="mor m${moraleH(t,have)}">${RACE[T[t].race]} (${ALN[al(t)][0].toLowerCase()}) · дух ${MORN[moraleH(t,have)]}</small><small class="rkl">${ROM[rankOf(t)]} · ${RANKS[rankOf(t)][0]}</small>${xpBar(t)}</span></button><span><b>${S.army[t]}</b> / ${maxOf(t)} <button class="dis" data-dis="${t}">${armed===t?'Точно?':'Розпустити'}</button></span></div>`).join('')||'<p>Армії немає.</p>');
  let h='';
@@ -755,7 +771,7 @@ let skTab=0,skSel=null;
 const reqOk=x=>(x.req||[]).every(([id,r])=>sk(id)>=r);
 function renderSkills(){$('skPts').innerHTML=`Вільних очок: <b>${S.sp||0}</b>. Кожен рівень героя дає ${SPL} очки.`;
  $('skTabs').innerHTML=BR.map(([n,c],i)=>`<button class="${i===skTab?'on':''}" style="--bc:${c}" data-tab="${i}">${n} <small>${SK.filter(x=>x.b===i).reduce((a,x)=>a+sk(x.id),0)}</small></button>`).join('');
- const L=SK.filter(x=>x.b===skTab),col=BR[skTab][1],xy=x=>[(x.p[1]+.5)*100/3,(x.p[0]+.5)*100/3];
+ const L=SK.filter(x=>x.b===skTab),col=BR[skTab][1],rows=Math.max(3,...L.map(x=>x.p[0]+1)),xy=x=>[(x.p[1]+.5)*100/3,(x.p[0]+.5)*100/rows];$('skTree').style.gridTemplateRows=`repeat(${rows},128px)`;
  const lines=L.flatMap(x=>(x.req||[]).map(([id])=>{const a=xy(SKM[id]),b=xy(x),ok=sk(id)>0;return`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${ok?col:'#9aa792'}" stroke-width="3" vector-effect="non-scaling-stroke" ${ok?'':'stroke-dasharray="6 5"'}/>`})).join('');
  $('skTree').innerHTML=`<svg class="sklines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>`+L.map(x=>{const r=sk(x.id),ok=reqOk(x),cls=r?'got':ok?'open':'lock';return`<button class="skn ${cls}${skSel===x.id?' sel':''}" style="grid-row:${x.p[0]+1};grid-column:${x.p[1]+1};--bc:${col}" data-sk="${x.id}"><svg viewBox="-16 -16 32 32" aria-hidden="true"><circle r="15"/><g>${SKI[x.ic]}</g></svg><b>${x.n}</b><span class="pips">${'●'.repeat(r)}${'○'.repeat(x.max-r)}</span></button>`}).join('');
  const x=SKM[skSel]||L[0];skSel=x.id;const r=sk(x.id),ok=reqOk(x),can=ok&&r<x.max&&(S.sp||0)>0;
@@ -766,7 +782,7 @@ $('skTree').onclick=e=>{const b=e.target.closest('[data-sk]');if(!b)return;skSel
 $('skInfo').onclick=e=>{const b=e.target.closest('[data-learn]');if(!b||b.disabled)return;const x=SKM[b.dataset.learn];if(!reqOk(x)||sk(x.id)>=x.max||(S.sp||0)<1)return;S.sk[x.id]=sk(x.id)+1;S.sp--;if(x.id==='wis')S.h.mana=Math.min(MM(),S.h.mana+5);save();renderSkills();renderMap()};
 $('bSkill').onclick=()=>{renderSkills();openDlg('skillDlg')};
 let afSlot='all',afRar=0;
-const artWhere=id=>{const A=ART[id];if(A.tier<4)return A.tier===3?'скрині й трофеї, найчастіше в далеких землях':A.tier===2?'скрині й трофеї в будь-яких землях':'скрині й трофеї, найчастіше в ближніх землях';if(id==='dragonc')return'нагорода за Чорного дракона';const i=Object.keys(ART_AT).find(k=>[].concat(ART_AT[k]).includes(id));return i!=null?`лежить у землі «${REG[i].n}»`:'невідомо'};
+const artWhere=id=>{const A=ART[id];if(A.tier<4)return A.tier===3?'скрині й трофеї, найчастіше в далеких землях':A.tier===2?'скрині й трофеї в будь-яких землях':'скрині й трофеї, найчастіше в ближніх землях';if(id==='dragonc')return'нагорода за Чорного дракона';const i=Object.keys(ART_AT).find(k=>[].concat(ART_AT[k]).includes(id))??Object.keys(ART_AT2).find(k=>ART_AT2[k]===id);return i!=null?`лежить у землі «${REG[i].n}»`:'невідомо'};
 function renderArts(){const ids=Object.keys(ART).filter(id=>(afSlot==='all'||ART[id].slot===afSlot)&&(!afRar||ART[id].tier===afRar)).sort((a,b)=>ART[b].tier-ART[a].tier||SLOTS.findIndex(x=>x[0]===ART[a].slot)-SLOTS.findIndex(x=>x[0]===ART[b].slot));
  $('afCount').innerHTML=`Знайдено <b>${S.found.length}</b> з ${ART_TOTAL}. Показано: ${ids.length}. Незнайдені показано блідо.`;
  $('afSlots').innerHTML=[['all','Усі'],...SLOTS].map(([k,n])=>`<button class="${afSlot===k?'on':''}" data-af="${k}">${n}</button>`).join('');
@@ -782,8 +798,9 @@ function heroSvg(){const eq=S.inv.eq,w=eq.weapon||'',hm=eq.helm||'',wt=!w?'sword
  const glow=Object.values(eq).filter(id=>id&&ART[id].tier===4).length;
  return`<svg viewBox="-42 -92 84 100" aria-label="Герой"><defs><radialGradient id="hg" cx=".5" cy=".6" r=".6"><stop offset="0" stop-color="#e8b23a" stop-opacity="${Math.min(.55,.1*glow)}"/><stop offset="1" stop-color="#e8b23a" stop-opacity="0"/></radialGradient></defs><ellipse cy="-30" rx="40" ry="58" fill="url(#hg)"/><ellipse cy="3" rx="26" ry="7" fill="#0003"/><ellipse cy="1" rx="20" ry="6" fill="#2f5fd0" stroke="#e8b23a" stroke-width="2"/>${ban}<g transform="scale(1.25)">${f}</g></svg>`}
 let invMsg='';
+const intTxt=()=>{const I=INT();return`<b>Інтелект ${I}</b>: +${2*I} до запасу мани, заклинання сильніші на ${4*I}%, щораунду бою +${Math.floor(I/4)+sk('focus')} мани`+(Math.floor(I/10)+sk('genius')?`, чари дешевші на ${Math.floor(I/10)+sk('genius')}`:'')+'. Кожен рівень героя дає +1 інтелекту.'};
 function renderInv(){const b=bon(),parts=Object.entries(b).filter(([k,v])=>v).map(([k,v])=>FXN[k](v));
- $('bonus').innerHTML=`Зібрано артефактів: <b>${S.found.length} з ${ART_TOTAL}</b>. Бонуси: ${parts.join(', ')||'поки немає'}.`;
+ $('bonus').innerHTML=`Зібрано артефактів: <b>${S.found.length} з ${ART_TOTAL}</b>. Бонуси: ${parts.join(', ')||'поки немає'}.<br>${intTxt()}`;
  const sb=([sl,n])=>{const id=S.inv.eq[sl];return id?`<button class="slot2 full" style="border-color:${RAR[ART[id].tier].c}" data-un="${sl}" title="${ART[id].n}: ${dsOf(id)}">${aSvg(id)}<span><b>${ART[id].n}</b><small>${n}${lvTag(id)}</small></span></button>`:`<div class="slot2"><span class="emp">${n}</span></div>`};
  $('slots').innerHTML=`<div class="doll"><div class="dcol">${SLOTS.slice(0,7).map(sb).join('')}</div><div class="dhero">${heroSvg()}<small>Рівень ${S.h.lv} · атака ${b.atk>=0?'+':''}${b.atk} · захист ${b.def>=0?'+':''}${b.def}</small></div><div class="dcol">${SLOTS.slice(7).map(sb).join('')}</div></div><p class="small">Торкніться вдягнутого предмета, щоб зняти.</p>`;
  const eqd=SLOTS.map(([sl])=>S.inv.eq[sl]).filter(Boolean);
@@ -821,7 +838,7 @@ const SP=[
  {id:'armag',n:'Армагеддон',cost:15,tg:'foe',v:50,need:'armag'}
 ];
 const spells=()=>SP.filter(x=>!x.need||sk(x.need)),maxSp=()=>sk('arch')?2:1;
-const spv=sp=>Math.round(sp.v*(1+BB.spell));
+const spv=sp=>Math.round(sp.v*(1+BB.spell+.04*INT()));
 const spds=sp=>sp.id==='armag'?`${spv(sp)} шкоди всім ворогам`:sp.id==='fire'?`${spv(sp)} шкоди цілі й сусідам`:sp.id==='bolt'?`${spv(sp)} шкоди ворогу`:sp.id==='heal'?`+${spv(sp)} HP, повертає полеглих`:sp.ds;
 const bsvg=$('bsvg'),SW=W*C+W/2,SH=TOP+(R*2+1.5*R*(RW-1))*SQ+DEP+4;
 bsvg.setAttribute('viewBox',`-4 -4 ${SW+8} ${SH+8}`);
@@ -876,7 +893,7 @@ function shoot(a,b){a.shots--;const m=(dist(a,b)>6&&!(a.side==='me'&&sk('sniper'
 function doMelee(s,f,spot,done){const mv=dist(s,{c:spot[0],r:spot[1]})+(s.mv||0),go=()=>{melee(s,f,mv);render();setTimeout(done,450)};if(spot[0]!==s.c||spot[1]!==s.r){s.c=spot[0];s.r=spot[1];render();setTimeout(go,340)}else go()}
 function newRound(){order=units.filter(u=>u.count>0).sort((a,b)=>ini(b)-ini(a)||(a.side==='me'?-1:1));oi=0;units.forEach(u=>{u.ret=false;u.wait=false});spellUsed=0}
 function checkEnd(){const me=units.some(u=>u.side==='me'&&u.count>0),foe=units.some(u=>u.side==='foe'&&u.count>0);if(me&&foe)return false;over=me?'win':'lose';render();return true}
-function next(){if(checkEnd())return;oi++;while(oi<order.length&&order[oi].count<=0)oi++;if(oi>=order.length){round++;newRound();addLog('— Раунд '+round+' —')}begin()}
+function next(){if(checkEnd())return;oi++;while(oi<order.length&&order[oi].count<=0)oi++;if(oi>=order.length){round++;newRound();addLog('— Раунд '+round+' —');manaRegen()}begin()}
 function begin(){const s=order[oi];s.def=false;s.mv=0;spellMode=null;hintMsg='';
  if(s.poison&&s.poison.n>0){const b=s.count;setTot(s,tot(s)-s.poison.d);float(s,'−'+s.poison.d+' отрута','#b6f27a');addLog(`${nm(s)} страждають від отрути: −${s.poison.d}, загинуло ${b-s.count}`,s.side==='me'?'foe':'me');s.poison.n--;if(!s.count){render();busy=true;setTimeout(fin,500);return}}
  if(s.stun){s.stun=0;addLog(`${nm(s)} оглушені й пропускають хід`,s.side);render();busy=true;setTimeout(fin,600);return}
@@ -891,7 +908,7 @@ function ai(s,done){const foes=units.filter(u=>u.side==='me'&&u.count>0);
  if(best){doMelee(s,best.f,best.spot,done);return}
  let bk=null,bd=1e9;for(const kk of m.keys()){const[c,r]=kk.split(',').map(Number);const d=Math.min(...foes.map(f=>dist({c,r},f)));if(d<bd){bd=d;bk=[c,r]}}
  if(bk){s.c=bk[0];s.r=bk[1];addLog(nm(s)+' наступають','foe')}else addLog(nm(s)+' чекають','foe');render();setTimeout(done,420)}
-function cast(sp,u){S.h.mana-=sp.cost;spellUsed++;spellMode=null;const v=spv(sp);
+function cast(sp,u){S.h.mana-=spc(sp);spellUsed++;spellMode=null;const v=spv(sp);
  if(sp.id==='fire'){const hit=[u,...nb(u.c,u.r).map(([c,r])=>at(c,r)).filter(x=>x&&x.side==='foe')];let dead=0;hit.forEach(x=>{fxBoom(x);const b=x.count;float(x,'−'+v,'#ffb36b');setTot(x,tot(x)-v);dead+=b-x.count});addLog(`Вогняна куля вражає ${hit.length} загін(и): загинуло ${dead}`,'me')}
  if(sp.id==='vamp'){u.drainB=1;float(u,'Кривава жага','#ff9a9a');addLog(`${nm(u)} відчули кривавий голод`,'me')}
  if(sp.id==='armag'){let dead=0,n=0;anim($('bBoard'),[{transform:'translate(0,0)'},{transform:'translate(-6px,3px)'},{transform:'translate(6px,-3px)'},{transform:'translate(-3px,2px)'},{transform:'translate(0,0)'}],420);units.filter(x=>x.side==='foe'&&x.count>0).forEach(x=>{fxBoom(x,'#ff4a2a');const b=x.count;float(x,'−'+v,'#ff7a3a');setTot(x,tot(x)-v);dead+=b-x.count;n++});addLog(`Армагеддон обрушується на ${n} загін(и): загинуло ${dead}`,'me')}
@@ -929,7 +946,7 @@ function leave(){save();$('battleView').hidden=true;$('mapView').hidden=false;se
 $('toMap').onclick=()=>{const g=fightG;
  if(over==='win'){keepArmy();S.beat.push(fightKey);S.beatAt[fightKey]=S.trans||0;const gold=Math.round(g.gold*(1+BB.gold));const ex=Math.round(g.exp*(sk('fame')?1.5:1)*(1+BB.xp));S.h.gold+=gold;S.h.exp+=ex;S.h.lead+=g.lead;S.h.mana=Math.min(MM(),S.h.mana+5+5*sk('med'));const capDead=units.some(u=>u.t==='captain'&&!u.count);let nec='';if(sk('necro')){const killed=units.filter(u=>u.side==='foe').reduce((a,u)=>a+u.n0-u.count,0),stk=MINE.filter(x=>S.army[x]>0).length,room=(S.army.skeleton>0||stk<maxSt())?Math.max(0,maxOf('skeleton')-(S.army.skeleton||0)):0,n=Math.min(room,Math.floor(killed*.04*sk('necro')));if(n>0){S.army.skeleton=(S.army.skeleton||0)+n;nec=` Некромантія: ${n} скелетів приєдналися до армії.`}}let t=`Перемога! +${gold} золота, +${ex} досвіду, +${g.lead} лідерства. Загони здобули бойовий досвід.`+nec+armyExp(1)+(capDead?' Архівампір загинув у бою: він повернувся з повним здоров’ям, але без досвіду за цей бій.':'');
   if(sk('aid')){let back=0;units.filter(u=>u.side==='me'&&u.t!=='captain').forEach(u=>{const n=Math.floor((u.n0-u.count)*.15*sk('aid'));if(n>0){S.army[u.t]+=n;back+=n}});if(back)t+=` Перша допомога повернула ${back} бійців.`}
-  while(S.h.exp>=S.h.lv*200){S.h.exp-=S.h.lv*200;S.h.lv++;S.h.lead+=40;S.h.mm+=4;S.sp=(S.sp||0)+SPL;S.h.mana=MM();t+=` Новий рівень ${S.h.lv}: лідерство +40, мана +4, +${SPL} очки навичок!`}
+  while(S.h.exp>=S.h.lv*200){S.h.exp-=S.h.lv*200;S.h.lv++;S.h.lead+=40;S.h.mm+=4;S.h.int=(S.h.int||0)+1;S.sp=(S.sp||0)+SPL;S.h.mana=MM();t+=` Новий рівень ${S.h.lv}: лідерство +40, мана +4, інтелект +1, +${SPL} очки навичок!`}
   if(g.art)t+=' '+gainArt(g.art);if(Math.random()<.6+.1*sk('loot'))t+=' Трофей: '+gainArt(rollArt(reg().t));
   if(g.boss)t+=' Чорного дракона переможено — королівство врятовано!';msg={type:'text',t}}
  else{S.army={archer:0,sword:10,knight:0,priest:0,cav:0,vampire:0};S.h.gold=Math.floor(S.h.gold/2);S.h.c=cur().cas[0];S.h.r=cur().cas[1];S.h.mana=MM();msg={type:'text',t:'Поразка. Герой повернувся до замку цієї землі з королівською вартою (10 мечників) і втратив половину золота.'}}
@@ -949,7 +966,7 @@ function render(){const s=order[oi],mine=!over&&s&&s.side==='me'&&!busy,sp=spell
  let h=hintMsg;if(!h){if(over)h='';else if(s.side==='foe')h='Хід суперника…';else if(s.mv&&!sp)h=`Загін пройшов ${s.mv} кл. Можна атакувати${spd(s)-s.mv>0?` або пройти ще ${spd(s)-s.mv} кл.`:'.'} «Кінець ходу» — завершити.`;else if(sp)h=`Оберіть ціль для «${sp.n}». Торкніться заклинання ще раз, щоб скасувати.`;else if(canShoot(s))h=`Стріляйте по будь-якому ворогу (пострілів: ${s.shots}) або перейдіть на світлу клітинку.`;else if(T[s.t].shots&&adjFoe(s))h='Ворог поруч: стрілки б’ються врукопашну з половинною шкодою.';else h='Світлі клітинки: куди можна піти. Червоні: кого можна атакувати.'}
  $('hint').textContent=h;
  $('bDef').disabled=$('bRun').disabled=!mine;$('bWait').disabled=!mine||(!s.mv&&s.wait);$('bWait').textContent=s&&s.mv&&!over?'Кінець ходу':'Чекати';
- $('spells').innerHTML=spells().map(x=>`<button data-id="${x.id}" class="${spellMode===x.id?'on':''}" ${!mine||spellUsed>=maxSp()||S.h.mana<x.cost?'disabled':''}>${x.n} · ${x.cost}<small>${spds(x)}</small></button>`).join('');
+ $('spells').innerHTML=spells().map(x=>`<button data-id="${x.id}" class="${spellMode===x.id?'on':''}" ${!mine||spellUsed>=maxSp()||S.h.mana<spc(x)?'disabled':''}>${x.n} · ${spc(x)}<small>${spds(x)}</small></button>`).join('');
  $('queue').innerHTML=over?'':order.slice(oi).filter(u=>u.count>0).map((u,i)=>`<span class="q${i?'':' now'}">${uSvg(u.t,u.side,24)}${nm(u)}</span>`).join('');
  const army=side=>units.filter(u=>u.side===side).map(u=>`<div class="row${u.count?'':' gone'}"><button class="lnk" data-u="${u.t}" data-side="${side}">${nm(u)} ×${u.count}</button><div class="hp"><i style="width:${tot(u)/(u.n0*T[u.t].hp)*100}%;background:var(--${side})"></i></div></div>`).join('');
  $('armyMe').innerHTML=army('me');$('armyFoe').innerHTML=army('foe');
