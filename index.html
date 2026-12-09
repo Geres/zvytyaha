@@ -31,6 +31,9 @@ body.pad{padding-bottom:30px}
 .arow{flex-wrap:wrap}.mvb{flex-basis:100%;display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;margin-top:2px}.mvb button{font-size:12.5px;padding:4px 9px}.rslot{flex-wrap:wrap}.rslot>span{justify-content:flex-end}
 .uxp{background:color-mix(in srgb,var(--gold) 10%,transparent);border-radius:12px;padding:8px 10px;margin:8px 0}.uxp h3{margin:0 0 4px}.uxbar{position:relative;height:20px;background:var(--line);border-radius:10px;overflow:hidden;margin:6px 0}.uxbar i{display:block;height:100%;background:linear-gradient(90deg,#e8b23a,#f5d77a)}.uxbar span{position:absolute;inset:0;display:grid;place-items:center;font-size:12.5px;font-weight:700;color:#2a1c00}.ust tr.curk td{font-weight:700;color:#b07d10}
 .stk{flex-basis:100%;text-align:right;color:var(--muted)}
+.mrow{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}.mmed{display:flex;gap:1px;flex:none}.mbody{flex:1;display:flex;gap:6px;align-items:center;min-width:0}.mbody>div{flex:1;min-width:0}.mbody .uxbar{height:16px;margin:3px 0 0}.mic svg{display:block}
+#toast{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:90;display:flex;flex-direction:column;gap:6px;pointer-events:none}.tst{display:flex;gap:8px;align-items:center;background:#fffdf3;border:2px solid #e8b23a;border-radius:14px;padding:8px 14px;box-shadow:0 6px 20px #0004;font-size:14px;animation:tstin .3s}
+@keyframes tstin{from{transform:translateY(-20px);opacity:0}}
 </style></head><body>
 <style>
 .wrap{max-width:1240px;margin:0 auto;padding:14px max(3vw,12px) 40px}
@@ -158,7 +161,8 @@ body.pad{padding-bottom:30px}
 <div class="dlg" id="unitDlg" hidden><div><div class="dh"><span></span><button data-close>Закрити</button></div><div id="unitBody"></div></div></div>
 <div class="dlg" id="bookDlg" hidden><div><div class="dh"><h2>Довідник військ</h2><button data-close>Закрити</button></div><div id="book"></div></div></div>
 <div class="dlg" id="skillDlg" hidden><div><div class="dh"><h2>Навички героя</h2><button data-close>Закрити</button></div><p class="small" id="skPts"></p><div class="sktabs" id="skTabs"></div><p class="small" id="skDesc"></p><div class="sktree" id="skTree"></div><div class="card" id="skInfo"></div></div></div>
-<div class="dlg" id="menuDlg" hidden><div><div class="dh"><h2>Меню</h2><button data-close>Закрити</button></div><div class="menu"><button id="bWorld">Карта світу</button><button id="bSkill">Навички</button><button id="bInv">Інвентар</button><button id="bBook">Довідник військ</button><button id="bArts">Довідник артефактів</button><button id="bFull2">На весь екран</button><button id="newGame">Нова гра</button></div><p class="small" style="margin-top:10px">Альбомний режим: поверніть телефон горизонтально — карта розтягнеться на всю ширину, а панелі стануть праворуч.</p></div></div>
+<div class="dlg" id="menuDlg" hidden><div><div class="dh"><h2>Меню</h2><button data-close>Закрити</button></div><div class="menu"><button id="bWorld">Карта світу</button><button id="bSkill">Навички</button><button id="bInv">Інвентар</button><button id="bBook">Довідник військ</button><button id="bArts">Довідник артефактів</button><button id="bMedal">Медалі</button><button id="bFull2">На весь екран</button><button id="newGame">Нова гра</button></div><p class="small" style="margin-top:10px">Альбомний режим: поверніть телефон горизонтально — карта розтягнеться на всю ширину, а панелі стануть праворуч.</p></div></div>
+<div class="dlg" id="medalDlg" hidden><div><div class="dh"><h2>Медалі</h2><button data-close>Закрити</button></div><div id="medals"></div></div></div>
 <div class="dlg" id="artDlg" hidden><div><div class="dh"><h2>Довідник артефактів</h2><button data-close>Закрити</button></div><p class="small" id="afCount"></p><div class="chips" id="afSlots"></div><div class="chips" id="afRars"></div><div class="afl" id="afList"></div></div></div>
 <script>
 {
@@ -609,7 +613,7 @@ const price=t=>Math.round(T[t].price*(1-.1*sk('trade')));
 const moraleH=(t,ts)=>{let m=morale(t,ts);if(sk('insp')>=1)m=Math.max(0,m);if(sk('insp')>=2)m+=1;return m};
 const LEAD=(eq)=>S.h.lead+bon(eq).lead,MM=()=>{const b=bon();return S.h.mm+b.mana+2*((S.h.int||0)+b.int)};
 const INT=()=>(S.h.int||0)+bon().int,spc=x=>Math.max(1,x.cost-Math.floor(INT()/10)-sk('genius'));
-function manaRegen(){const rg=Math.floor(INT()/4)+sk('focus'),g=Math.min(rg,MM()-S.h.mana);if(g>0){S.h.mana+=g;addLog(`Інтелект героя відновлює ${g} мани`,'me')}}
+function manaRegen(){const rg=1+Math.floor(INT()/4)+sk('focus'),g=Math.min(rg,MM()-S.h.mana);if(g>0){S.h.mana+=g;addLog(`Герой відновлює ${g} мани`,'me')}}
 const maxOf=(t,eq)=>Math.floor(LEAD(eq)/T[t].lead);
 const foeAt=kk=>cur().foes.find(f=>f.k===kk&&!S.beat.includes(kk));
 const pass=(c,r)=>c>=0&&r>=0&&c<MW&&r<MH&&'.=B'.includes(cur().ter[r][c])&&!foeAt(key(S.m,c,r));
@@ -893,7 +897,7 @@ function heroSvg(){const eq=S.inv.eq,w=eq.weapon||'',hm=eq.helm||'',wt=!w?'sword
  const glow=Object.values(eq).filter(id=>id&&ART[id].tier===4).length;
  return`<svg viewBox="-42 -92 84 100" aria-label="Герой"><defs><radialGradient id="hg" cx=".5" cy=".6" r=".6"><stop offset="0" stop-color="#e8b23a" stop-opacity="${Math.min(.55,.1*glow)}"/><stop offset="1" stop-color="#e8b23a" stop-opacity="0"/></radialGradient></defs><ellipse cy="-30" rx="40" ry="58" fill="url(#hg)"/><ellipse cy="3" rx="26" ry="7" fill="#0003"/><ellipse cy="1" rx="20" ry="6" fill="#2f5fd0" stroke="#e8b23a" stroke-width="2"/>${ban}<g transform="scale(1.25)">${f}</g></svg>`}
 let invMsg='';
-const intTxt=()=>{const I=INT();return`<b>Інтелект ${I}</b>: +${2*I} до запасу мани, заклинання сильніші на ${4*I}%, щораунду бою +${Math.floor(I/4)+sk('focus')} мани`+(Math.floor(I/10)+sk('genius')?`, чари дешевші на ${Math.floor(I/10)+sk('genius')}`:'')+'. Кожен рівень героя дає +1 інтелекту.'};
+const intTxt=()=>{const I=INT();return`<b>Інтелект ${I}</b>: +${2*I} до запасу мани, заклинання сильніші на ${4*I}%, щораунду бою +${1+Math.floor(I/4)+sk('focus')} мани (1 базова + інтелект)`+(Math.floor(I/10)+sk('genius')?`, чари дешевші на ${Math.floor(I/10)+sk('genius')}`:'')+'. Кожен рівень героя дає +1 інтелекту.'};
 function renderInv(){const b=bon(),parts=Object.entries(b).filter(([k,v])=>v).map(([k,v])=>FXN[k](v));
  $('bonus').innerHTML=`Зібрано артефактів: <b>${S.found.length} з ${ART_TOTAL}</b>. Бонуси: ${parts.join(', ')||'поки немає'}.<br>${intTxt()}`;
  const sb=([sl,n])=>{const id=S.inv.eq[sl];return id?`<button class="slot2 full" style="border-color:${RAR[ART[id].tier].c}" data-un="${sl}" title="${ART[id].n}: ${dsOf(id)}">${aSvg(id)}<span><b>${ART[id].n}</b><small>${n}${lvTag(id)}</small></span></button>`:`<div class="slot2"><span class="emp">${n}</span></div>`};
@@ -935,7 +939,7 @@ const SP=[
  {id:'armag',n:'Армагеддон',cost:15,tg:'foe',v:50,need:'armag'}
 ];
 const spells=()=>SP.filter(x=>!x.need||sk(x.need)),maxSp=()=>sk('arch')?2:1;
-const spv=sp=>Math.round(sp.v*(1+BB.spell+.04*INT()));
+const spv=sp=>Math.round(sp.v*(1+BB.spell+.04*INT()+spMed(sp.id)));
 const spds=sp=>sp.id==='armag'?`${spv(sp)} шкоди всім ворогам`:sp.id==='fire'?`${spv(sp)} шкоди цілі й сусідам`:sp.id==='bolt'?`${spv(sp)} шкоди ворогу`:sp.id==='heal'?`+${spv(sp)} HP, повертає полеглих`:sp.ds;
 const bsvg=$('bsvg'),SW=W*C+W/2,SH=TOP+(R*2+1.5*R*(RW-1))*SQ+DEP+4;
 bsvg.setAttribute('viewBox',`-4 -4 ${SW+8} ${SH+8}`);
@@ -971,8 +975,8 @@ const canShoot=s=>s.shots>0&&!adjFoe(s);
 function meleeSpot(s,f,m){if(dist(s,f)===1)return[s.c,s.r];m=m||reach(s);let best=null,bd=99;for(const[c,r]of nb(f.c,f.r)){const d=m.get(k(c,r));if(d!=null&&d<bd){bd=d;best=[c,r]}}return best}
 const auraB=u=>nb(u.c,u.r).some(([c,r])=>{const x=at(c,r);return x&&x!==u&&x.side===u.side&&T[x.t].aura})?2:0;
 const atkOf=u=>T[u.t].a+(u.side==='me'?BB.atk:0)+(u.rk||0)+auraB(u),defOf=u=>T[u.t].d+u.bD+(u.side==='me'?BB.def:0)+(u.rk||0)+(u.def?4:0)+auraB(u);
-function roll(a,b,mult,rg){const t=T[a.t],u=T[b.t];const base=a.count*(t.dmg[0]+Math.random()*(t.dmg[1]-t.dmg[0]));const mod=Math.min(2.5,Math.max(.3,1+.06*(atkOf(a)-(t.magic?0:defOf(b)*(t.pierce?.5:1)))));if(u.tough)mult*=.7;if(b.side==='me')mult*=1-.05*sk('wall');if(rg&&u.shieldwall)mult*=.5;if(t.rage&&a.count<a.n0/2)mult*=1.5;mult*=1+.1*(a.mor||0)+.05*(a.rk||0);if(t.holy&&al(b.t)==='evil')mult*=1.5;return Math.max(1,Math.round(base*mod*mult))}
-function setTot(u,v){const hp=T[u.t].hp;if(v<=0){u.count=0;u.top=0}else{u.count=Math.ceil(v/hp);u.top=v-(u.count-1)*hp}}
+function roll(a,b,mult,rg){const t=T[a.t],u=T[b.t];const base=a.count*(t.dmg[0]+Math.random()*(t.dmg[1]-t.dmg[0]));const mod=Math.min(2.5,Math.max(.3,1+.06*(atkOf(a)-(t.magic?0:defOf(b)*(t.pierce?.5:1)))));if(u.tough)mult*=.7;if(b.side==='me')mult*=1-.05*sk('wall');if(rg&&u.shieldwall)mult*=.5;if(t.rage&&a.count<a.n0/2)mult*=1.5;mult*=1+.1*(a.mor||0)+.05*(a.rk||0);if(a.side==='me')mult*=1+medB(b.t);if(t.holy&&al(b.t)==='evil')mult*=1.5;return Math.max(1,Math.round(base*mod*mult))}
+function setTot(u,v){const hp=T[u.t].hp,c0=u.count;if(v<=0){u.count=0;u.top=0}else{u.count=Math.ceil(v/hp);u.top=v-(u.count-1)*hp}if(u.side==='foe'&&u.count<c0&&!over&&!$('battleView').hidden){if(!S.kills)S.kills={};S.kills[u.t]=(S.kills[u.t]||0)+(c0-u.count);medCheck()}}
 function strike(a,b,mult,verb,rg){fxHit(a,b,rg);if(T[b.t].evade&&Math.random()<.2){float(b,'Ухилення','#e2e8ff');addLog(`${nm(b)} ухилилися від удару (${nm(a).toLowerCase()})`,b.side);return}
  let cr='';if((T[a.t].crit&&Math.random()<.2)||(a.side==='me'&&BB.crit&&Math.random()<BB.crit)){mult*=2;cr=' Критичний удар!';float(a,'Крит!','#ffe27a',-14)}
  const d=roll(a,b,mult,rg),before=b.count,real=Math.min(d,tot(b));a.dealt+=real;float(b,'−'+d,'#ffe0dc');setTot(b,tot(b)-d);addLog(`${nm(a)} ${verb} ${nm(b).toLowerCase()}: ${d} шкоди, загинуло ${before-b.count}`+(b.count?'':'. Загін знищено!')+cr,a.side);
@@ -1005,7 +1009,7 @@ function ai(s,done){const foes=units.filter(u=>u.side!==s.side&&u.count>0);
  if(best){doMelee(s,best.f,best.spot,done);return}
  let bk=null,bd=1e9;for(const kk of m.keys()){const[c,r]=kk.split(',').map(Number);const d=Math.min(...foes.map(f=>dist({c,r},f)));if(d<bd){bd=d;bk=[c,r]}}
  if(bk){s.c=bk[0];s.r=bk[1];addLog(nm(s)+' наступають',s.side)}else addLog(nm(s)+' чекають',s.side);render();setTimeout(done,420)}
-function cast(sp,u){S.h.mana-=spc(sp);spellUsed++;spellMode=null;const v=spv(sp);
+function cast(sp,u){S.h.mana-=spc(sp);if(!S.casts)S.casts={};S.casts[sp.id]=(S.casts[sp.id]||0)+1;medCheck();spellUsed++;spellMode=null;const v=spv(sp);
  if(sp.id==='fire'){const hit=[u,...nb(u.c,u.r).map(([c,r])=>at(c,r)).filter(x=>x&&x.side==='foe')];let dead=0;hit.forEach(x=>{fxBoom(x);const b=x.count;float(x,'−'+v,'#ffb36b');setTot(x,tot(x)-v);dead+=b-x.count});addLog(`Вогняна куля вражає ${hit.length} загін(и): загинуло ${dead}`,'me')}
  if(sp.id==='vamp'){u.drainB=1;float(u,'Кривава жага','#ff9a9a');addLog(`${nm(u)} відчули кривавий голод`,'me')}
  if(sp.id==='armag'){let dead=0,n=0;anim($('bBoard'),[{transform:'translate(0,0)'},{transform:'translate(-6px,3px)'},{transform:'translate(6px,-3px)'},{transform:'translate(-3px,2px)'},{transform:'translate(0,0)'}],420);units.filter(x=>x.side==='foe'&&x.count>0).forEach(x=>{fxBoom(x,'#ff4a2a');const b=x.count;float(x,'−'+v,'#ff7a3a');setTot(x,tot(x)-v);dead+=b-x.count;n++});addLog(`Армагеддон обрушується на ${n} загін(и): загинуло ${dead}`,'me')}
@@ -1042,7 +1046,7 @@ function keepArmy(){const m={};units.filter(u=>u.side==='me'&&u.t!=='captain').f
 function armyExp(k){let t='';const d={};units.filter(u=>u.side==='me'&&u.count>0).forEach(u=>{d[u.t]=(d[u.t]||0)+u.dealt});for(const ut in d)t+=addUx(ut,Math.round((25+d[ut]/10)*k));return t}
 function leave(){save();$('battleView').hidden=true;$('mapView').hidden=false;setTimeout(fitView,50);$('bWorld').disabled=$('bInv').disabled=$('bSkill').disabled=$('newGame').disabled=false;syncObjects();placeHero();renderMap();window.scrollTo(0,0)}
 $('toMap').onclick=()=>{const g=fightG;
- if(over==='win'){keepArmy();S.beat.push(fightKey);S.beatAt[fightKey]=S.trans||0;const gold=Math.round(g.gold*(1+BB.gold));const ex=Math.round(g.exp*(sk('fame')?1.5:1)*(1+BB.xp));S.h.gold+=gold;S.h.exp+=ex;S.h.lead+=g.lead;S.h.mana=Math.min(MM(),S.h.mana+5+5*sk('med'));const capDead=units.some(u=>u.t==='captain'&&!u.count);let nec='';if(sk('necro')){const killed=units.filter(u=>u.side==='foe').reduce((a,u)=>a+u.n0-u.count,0),stk=MINE.filter(x=>S.army[x]>0).length,room=(S.army.skeleton>0||stk<maxSt())?Math.max(0,maxOf('skeleton')-(S.army.skeleton||0)):0,n=Math.min(room,Math.floor(killed*.04*sk('necro')));if(n>0){S.army.skeleton=(S.army.skeleton||0)+n;nec=` Некромантія: ${n} скелетів приєдналися до армії.`}}let t=`Перемога! +${gold} золота, +${ex} досвіду, +${g.lead} лідерства. Загони здобули бойовий досвід.`+nec+armyExp(1)+(capDead?' Архівампір загинув у бою: він повернувся з повним здоров’ям, але без досвіду за цей бій.':'');
+ if(over==='win'){S.wins=(S.wins||0)+1;keepArmy();S.beat.push(fightKey);S.beatAt[fightKey]=S.trans||0;const gold=Math.round(g.gold*(1+BB.gold));const ex=Math.round(g.exp*(sk('fame')?1.5:1)*(1+BB.xp));S.h.gold+=gold;S.h.exp+=ex;S.h.lead+=g.lead;S.h.mana=Math.min(MM(),S.h.mana+5+5*sk('med'));const capDead=units.some(u=>u.t==='captain'&&!u.count);let nec='';if(sk('necro')){const killed=units.filter(u=>u.side==='foe').reduce((a,u)=>a+u.n0-u.count,0),stk=MINE.filter(x=>S.army[x]>0).length,room=(S.army.skeleton>0||stk<maxSt())?Math.max(0,maxOf('skeleton')-(S.army.skeleton||0)):0,n=Math.min(room,Math.floor(killed*.04*sk('necro')));if(n>0){S.army.skeleton=(S.army.skeleton||0)+n;nec=` Некромантія: ${n} скелетів приєдналися до армії.`}}let t=`Перемога! +${gold} золота, +${ex} досвіду, +${g.lead} лідерства. Загони здобули бойовий досвід.`+nec+armyExp(1)+(capDead?' Архівампір загинув у бою: він повернувся з повним здоров’ям, але без досвіду за цей бій.':'');
   if(sk('aid')){let back=0;units.filter(u=>u.side==='me'&&u.t!=='captain').forEach(u=>{const n=Math.floor((u.n0-u.count)*.15*sk('aid'));if(n>0){S.army[u.t]+=n;back+=n}});if(back)t+=` Перша допомога повернула ${back} бійців.`}
   while(S.h.exp>=S.h.lv*200){S.h.exp-=S.h.lv*200;S.h.lv++;S.h.lead+=40;S.h.mm+=4;S.h.int=(S.h.int||0)+1;S.sp=(S.sp||0)+SPL;S.h.mana=MM();t+=` Новий рівень ${S.h.lv}: лідерство +40, мана +4, інтелект +1, +${SPL} очки навичок!`}
   if(g.art)t+=' '+gainArt(g.art);if(Math.random()<.6+.1*sk('loot'))t+=' Трофей: '+gainArt(rollArt(reg().t));
@@ -1141,6 +1145,49 @@ function padLoop(t){const gs=navigator.getGamepads?[...navigator.getGamepads()].
 addEventListener('gamepadconnected',()=>{PAD.prev=[]});
 requestAnimationFrame(padLoop);
 document.addEventListener('pointerdown',()=>{if(PAD.f)padSet(null)},true);
+
+
+// ===== Медалі =====
+const MED=['','Бронза','Срібло','Золото'],MEDC=['','#c27c3e','#b9c2cc','#e8b23a'];
+const MRAR=[[6,'Звичайний',[150,600,2500]],[15,'Поширений',[80,350,1500]],[35,'Незвичайний',[40,180,700]],[80,'Рідкісний',[15,70,300]],[200,'Елітний',[6,30,120]],[1e9,'Легендарний',[3,12,50]]];
+const rarW=t=>T[t].lead||Math.round(T[t].hp/2),rarOf=t=>MRAR.find(r=>rarW(t)<=r[0]);
+const FOET=(()=>{const s=new Set();for(const R of REG)for(const g of Object.keys(R.b.G))for(const[t]of grp(R,g).st)s.add(t);return[...s].filter(t=>T[t]&&t!=='captain')})();
+const GENM=[
+ {id:'wins',n:'Переможець',ds:'Виграні бої',v:()=>S.wins||0,th:[5,25,100]},
+ {id:'kills',n:'Гроза ворогів',ds:'Знищено ворожих бійців',v:()=>Object.values(S.kills||{}).reduce((a,b)=>a+b,0),th:[300,3000,20000]},
+ {id:'legend',n:'Вбивця велетнів',ds:'Знищено елітних і легендарних істот (лідерство понад 80)',v:()=>Object.entries(S.kills||{}).filter(([t])=>T[t]&&rarW(t)>80).reduce((a,[,n])=>a+n,0),th:[5,40,200]},
+ {id:'casts',n:'Чарівник',ds:'Використано заклинань',v:()=>Object.values(S.casts||{}).reduce((a,b)=>a+b,0),th:[10,60,250]},
+ {id:'arts',n:'Колекціонер',ds:'Знайдено різних артефактів',v:()=>(S.found||[]).length,th:[25,150,500]},
+ {id:'lvl',n:'Досвідчений герой',ds:'Рівень героя',v:()=>S.h.lv,th:[5,12,25]},
+ {id:'trav',n:'Мандрівник',ds:'Переходи між землями',v:()=>S.trans||0,th:[10,50,150]},
+ {id:'medals',n:'Кавалер орденів',ds:'Здобуто медалей',v:()=>medCount(),th:[10,50,150]}];
+const GREW=[0,[300,10],[1000,30],[3000,80]];
+const lvlOf=(v,th)=>v>=th[2]?3:v>=th[1]?2:v>=th[0]?1:0;
+const uMed=t=>lvlOf((S.kills||{})[t]||0,rarOf(t)[2]),sMed=id=>lvlOf((S.casts||{})[id]||0,[5,25,100]);
+const medB=t=>.05*uMed(t),spMed=id=>.05*sMed(id);
+function medCount(){let n=0;for(const t of FOET)n+=uMed(t);for(const sp of SP)n+=sMed(sp.id);for(const m of GENM)if(m.id!=='medals')n+=lvlOf(m.v(),m.th);return n}
+const medSvg=(l,sz=22)=>`<svg viewBox="-12 -14 24 28" width="${sz}" height="${sz*28/24}"><path d="M-6-14l3 9h6l3-9z" fill="${l?'#2f5fd0':'#bbb'}"/><circle r="8.5" cy="5" fill="${l?MEDC[l]:'#ddd'}" stroke="${l?'#0004':'#bbb'}" stroke-width="1.4"/>${l?`<path d="M0-.5l1.7 3.4 3.8.6-2.7 2.6.6 3.7L0 8l-3.4 1.8.6-3.7-2.7-2.6 3.8-.6z" fill="#fff8"/>`:''}</svg>`;
+function medToast(t){let e=$('toast');if(!e){e=document.createElement('div');e.id='toast';document.body.appendChild(e)}const d=document.createElement('div');d.className='tst';d.innerHTML=t;e.appendChild(d);setTimeout(()=>d.remove(),3600)}
+function medCheck(){if(!S.medSeen)S.medSeen={};const got=[];const chk=(k,l,txt,rw)=>{const o=S.medSeen[k]||0;if(l>o){S.medSeen[k]=l;got.push([txt,l,rw])}};
+ for(const t of FOET)chk('u:'+t,uMed(t),`${MED[uMed(t)]} за «${T[t].n}»: +${5*uMed(t)}% шкоди проти них`);
+ for(const sp of SP)chk('s:'+sp.id,sMed(sp.id),`${MED[sMed(sp.id)]} за «${sp.n}»: заклинання сильніше на ${5*sMed(sp.id)}%`);
+ for(let pass=0;pass<2;pass++)for(const m of GENM){const l=lvlOf(m.v(),m.th),o=S.medSeen['g:'+m.id]||0;if(l>o){let rw=0;for(let x=o+1;x<=l;x++){S.h.gold+=GREW[x][0];S.h.lead+=GREW[x][1];rw=x}S.medSeen['g:'+m.id]=l;got.push([`${MED[l]} «${m.n}»: +${GREW[l][0]} золота, +${GREW[l][1]} лідерства`,l])}}
+ for(const[t,l]of got){medToast(`${medSvg(l,26)}<span><b>Нова медаль!</b><br>${t}</span>`);if(!$('battleView').hidden)addLog('🏅 Нова медаль: '+t,'me')}
+ if(got.length){updMedBadge();save()}return got}
+function updMedBadge(){const b=$('bMedal');if(b)b.textContent=`Медалі (${medCount()})`}
+let medTab='u';
+function renderMedals(){const all=FOET.length*3+SP.length*3+(GENM.length)*3,tabs=[['u','Вороги'],['s','Магія'],['g','Загальні']];
+ let h=`<p class="small">Здобуто медалей: <b>${medCount()}</b> з ${all}. Медаль за вид ворогів дає +5% шкоди проти нього за кожен ступінь. Що рідкісніший вид, то менше його треба знищити.</p><div class="sktabs">${tabs.map(([k,n])=>`<button data-tab="${k}" class="${medTab===k?'on':''}">${n}</button>`).join('')}</div>`;
+ const bar=(v,th,l)=>{const nx=th[l],pv=l?th[l-1]:0,pc=nx?Math.min(100,(v-pv)/(nx-pv)*100):100;return`<div class="uxbar"><i style="width:${pc}%"></i><span>${nx?`${v} / ${nx}`:`${v} · усі медалі`}</span></div>`};
+ const row=(ic,name,sub,v,th,l)=>`<div class="mrow"><div class="mmed">${[1,2,3].map(x=>medSvg(x<=l?x:0,18)).join('')}</div><div class="mbody">${ic}<div><b>${name}</b><div class="small">${sub}</div>${bar(v,th,l)}</div></div></div>`;
+ if(medTab==='u'){const byR={};for(const t of FOET)(byR[T[t].race]=byR[T[t].race]||[]).push(t);
+  for(const r of Object.keys(byR)){h+=`<h3>${RACE[r]||r}</h3>`;for(const t of byR[r].sort((a,b)=>rarW(a)-rarW(b))){const rr=rarOf(t),k=(S.kills||{})[t]||0;h+=row(`<span class="mic">${uSvg(t,'foe',28)}</span>`,T[t].n,`${rr[1]} · пороги ${rr[2].join(' / ')} · знищено ${k}`,k,rr[2],uMed(t))}}}
+ else if(medTab==='s'){for(const sp of SP){const k=(S.casts||{})[sp.id]||0;h+=row('',sp.n,`Використано ${k} разів · ${sMed(sp.id)?`зараз +${5*sMed(sp.id)}% сили`:'пороги 5 / 25 / 100'}`,k,[5,25,100],sMed(sp.id))}}
+ else{for(const m of GENM){const v=m.v(),l=lvlOf(v,m.th);h+=row('',m.n,`${m.ds} · нагорода: бронза ${GREW[1][0]} зол., срібло ${GREW[2][0]}, золото ${GREW[3][0]} + лідерство`,v,m.th,l)}}
+ $('medals').innerHTML=h}
+$('medals').onclick=e=>{const b=e.target.closest('[data-tab]');if(b){medTab=b.dataset.tab;renderMedals()}};
+$('bMedal').onclick=()=>{$('menuDlg').hidden=true;renderMedals();openDlg('medalDlg')};
+updMedBadge();
 
 }
 </script>
