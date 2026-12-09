@@ -27,6 +27,8 @@ button.main{background:var(--me);border-color:var(--me);color:#fff;font-weight:7
 body.pad{padding-bottom:30px}
 #msvg .bob{animation-timing-function:steps(10,jump-none)}#msvg .fig{animation-timing-function:steps(12,jump-none)}#msvg .spin{animation-timing-function:steps(16)}
 .hb0{fill:#000a}.rh{display:flex;justify-content:space-between;align-items:baseline;gap:4px}.cnt{font-size:13px;white-space:nowrap}.hn{color:#c0392b;font-size:12px;margin-top:2px}
+.rslot{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 0;border-top:1px solid var(--line)}.rslot span{display:flex;gap:4px;flex-wrap:wrap;align-items:center}.rslot.empty{color:var(--muted);font-size:13px;justify-content:center;border-top:1px dashed var(--line)}.rslot button[data-rv],.arow button[data-rv]{font-size:12.5px;padding:4px 8px}#bAuto{grid-column:1/-1}#bAuto.on{background:#2f5fd0;color:#fff;border-color:#2f5fd0}
+.arow{flex-wrap:wrap}.mvb{flex-basis:100%;display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;margin-top:2px}.mvb button{font-size:12.5px;padding:4px 9px}.rslot{flex-wrap:wrap}.rslot>span{justify-content:flex-end}
 </style></head><body>
 <style>
 .wrap{max-width:1240px;margin:0 auto;padding:14px max(3vw,12px) 40px}
@@ -142,7 +144,7 @@ body.pad{padding-bottom:30px}
 <p class="note">Світлі клітинки: куди можна піти. Червоні: кого можна атакувати.</p></section>
 <aside class="side">
 <div class="card"><div id="turn"></div><div class="mana"><span>Мана</span><div class="bar"><i id="mbar"></i></div><b id="mtxt"></b></div><p id="hint"></p></div>
-<div class="card"><div class="acts"><button id="bDef">Захист</button><button id="bWait">Чекати</button><button id="bRun">Відступ</button></div><h3>Книга заклинань · одне за раунд</h3><div id="spells" class="spells"></div></div>
+<div class="card"><div class="acts"><button id="bDef">Захист</button><button id="bWait">Чекати</button><button id="bRun">Відступ</button><button id="bAuto" aria-pressed="false">Автобій</button></div><h3>Книга заклинань · одне за раунд</h3><div id="spells" class="spells"></div></div>
 <div class="card"><h3>Черга ходів</h3><div id="queue" class="queue"></div></div>
 <div class="card armies"><div><h3>Ваша армія</h3><div id="armyMe"></div></div><div><h3>Вороги</h3><div id="armyFoe"></div></div></div>
 <div class="card"><h3>Журнал бою</h3><ol id="log"></ol></div>
@@ -521,6 +523,7 @@ let S=null;try{S=JSON.parse(localStorage.getItem(SAVE))}catch(e){}
 if(!S||!S.h||!S.inv||S.m==null)S=NEW();
 S.inv.bag=S.inv.bag.filter(id=>ART[id]);for(const[sl,id]of Object.entries(S.inv.eq))if(id&&(!ART[id]||ART[id].slot!==sl)){if(ART[id])S.inv.bag.push(id);S.inv.eq[sl]=null}
 if(S.h.int==null)S.h.int=2+S.h.lv;
+if(!S.res)S.res=Array(5).fill(null);if(!S.gar)S.gar={};
 if(S.mapv!==5){S.mapv=5;S.took=[];S.beat=[];S.beatAt={};S.lt={};S.h.c=MAPS[S.m].cas[0];S.h.r=MAPS[S.m].cas[1];try{localStorage.setItem(SAVE,JSON.stringify(S))}catch(e){}}
 if(!S.sk){S.sk={};S.sp=S.h.lv}
 if(!S.sp3){S.sp=(S.sp||0)+2*S.h.lv-1;S.sp3=1}
@@ -528,6 +531,7 @@ if(!S.ux)S.ux={};if(!S.alv)S.alv={};if(!S.lt)S.lt={};if(S.steps==null)S.steps=0;
 if(!S.found)S.found=[...new Set([...S.inv.bag,...Object.values(S.inv.eq).filter(Boolean)])];
 const save=()=>{try{localStorage.setItem(SAVE,JSON.stringify(S))}catch(e){}};
 const cur=()=>MAPS[S.m],reg=()=>REG[S.m];
+const RES=5,slots5=()=>Array(RES).fill(null);
 const sk=id=>(S.sk&&S.sk[id])||0,SPL=3,maxSt=()=>5+sk('legion');
 function updCap(){const l=S.h.lv,c=T.captain;c.hp=150+40*l;c.a=8+l;c.d=8+l;c.dmg=[12+3*l,18+4*l]}
 const RANKS=[['Новобранці',0],['Бійці',150],['Ветерани',400],['Еліта',900],['Чемпіони',1800],['Герої',3200],['Майстри',5200],['Лорди війни',8000],['Безсмертні',12000],['Легенди',18000]];
@@ -608,7 +612,7 @@ function walk(p,done){mBusy=true;let i=0;const step=()=>{if(i>=p.length){mBusy=f
  placeHero();setTimeout(step,65)};step()}
 
 $('msvg').addEventListener('click',e=>{if(mBusy)return;const sv=$('msvg'),pt=sv.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const p=pt.matrixTransform(sv.getScreenCTM().inverse());goTo(Math.floor((p.x+CAM[0])/TS),Math.floor((p.y+CAM[1])/TY))});
-function goTo(c,r){if(mBusy||c<0||r<0||c>=MW||r>=MH)return;const kk=key(S.m,c,r);
+function goTo(c,r){resNote='';if(mBusy||c<0||r<0||c>=MW||r>=MH)return;const kk=key(S.m,c,r);
  const m=$('mark');m.setAttribute('x',c*TS);m.setAttribute('y',r*TY);m.setAttribute('opacity',1);setTimeout(()=>m.setAttribute('opacity',0),600);
  if(foeAt(kk)){const p=findPath((x,y)=>Math.abs(x-c)+Math.abs(y-r)===1);if(!p){msg={type:'text',t:'До цього загону не дійти.'};renderMap();return}msg={type:'hint'};walk(p,()=>{msg={type:'enemy',k:kk};renderMap()});return}
  if(!pass(c,r)){msg={type:'text',t:'Туди не пройти.'};renderMap();return}
@@ -619,19 +623,35 @@ function power(list){let hp=0,dm=0;for(const[t,n]of list){hp+=n*T[t].hp;dm+=n*(T
 function renderStats(){const h=S.h,b=bon();S.h.mana=Math.min(S.h.mana,MM());
  $('stats').innerHTML=[['Земля',reg().n],['Рівень',h.lv],['Досвід',`${h.exp}/${h.lv*200}`],['Лідерство',LEAD()],['Золото',h.gold],['Мана',`${h.mana}/${MM()}`],['Інтелект',INT()],['Атака',(b.atk>=0?'+':'')+b.atk],['Захист',(b.def>=0?'+':'')+b.def]].map(([a,v])=>`<span class="chip">${a} <b>${v}</b></span>`).join('');$('bSkill').innerHTML='Навички'+((S.sp||0)>0?` <span class="badge">${S.sp}</span>`:'');$('bMenu').innerHTML=`<svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M-8-6h16M-8 0h16M-8 6h16"/></svg>Меню`+((S.sp||0)>0?` <span class="badge">${S.sp}</span>`:'')}
 function renderMap(){renderStats();drawMM();
- const have=MINE.filter(t=>S.army[t]>0);$('armyList').innerHTML=`<p class="small">Загонів: ${have.length} з ${maxSt()} (більше дає навичка «Розширена армія»). Архівампір іде окремо. Дух високий (+10% шкоди), якщо вся армія однієї раси або однієї сторони — лише добрі чи лише злі. Дух низький (−10%), якщо змішати добрих і злих. Нейтральні ладнають з усіма.</p>`+`<div class="arow cap"><button class="lnk" data-u="captain">${uSvg('captain','me',26)}<span>Архівампір<small class="rkl">${ROM[rankOf('captain')]} · ${RANKS[rankOf('captain')][0]}</small>${xpBar('captain')}</span></button><span class="small">соратник героя</span></div>`+(have.map(t=>`<div class="arow"><button class="lnk" data-u="${t}">${uSvg(t,'me',26)}<span>${T[t].n}<small class="mor m${moraleH(t,have)}">${RACE[T[t].race]} (${ALN[al(t)][0].toLowerCase()}) · дух ${MORN[moraleH(t,have)]}</small><small class="rkl">${ROM[rankOf(t)]} · ${RANKS[rankOf(t)][0]}</small>${xpBar(t)}</span></button><span><b>${S.army[t]}</b> / ${maxOf(t)} <button class="dis" data-dis="${t}">${armed===t?'Точно?':'Розпустити'}</button></span></div>`).join('')||'<p>Армії немає.</p>');
+ const have=MINE.filter(t=>S.army[t]>0);$('armyList').innerHTML=`<p class="small">Загонів: ${have.length} з ${maxSt()} (більше дає навичка «Розширена армія»). Архівампір іде окремо. Дух високий (+10% шкоди), якщо вся армія однієї раси або однієї сторони — лише добрі чи лише злі. Дух низький (−10%), якщо змішати добрих і злих. Нейтральні ладнають з усіма.</p>`+`<div class="arow cap"><button class="lnk" data-u="captain">${uSvg('captain','me',26)}<span>Архівампір<small class="rkl">${ROM[rankOf('captain')]} · ${RANKS[rankOf('captain')][0]}</small>${xpBar('captain')}</span></button><span class="small">соратник героя</span></div>`+(have.map(t=>`<div class="arow"><button class="lnk" data-u="${t}">${uSvg(t,'me',26)}<span>${T[t].n}<small class="mor m${moraleH(t,have)}">${RACE[T[t].race]} (${ALN[al(t)][0].toLowerCase()}) · дух ${MORN[moraleH(t,have)]}</small><small class="rkl">${ROM[rankOf(t)]} · ${RANKS[rankOf(t)][0]}</small>${xpBar(t)}</span></button><span><b>${S.army[t]}</b> / ${maxOf(t)}</span><div class="mvb"><button data-rv="ar:${t}">У резерв</button>${atCastle()?`<button data-rv="ag:${t}">У гарнізон</button>`:''}<button class="dis" data-dis="${t}">${armed===t?'Точно?':'Розпустити'}</button></div></div>`).join('')||'<p>Армії немає.</p>')+resHTML();
  let h='';
+ if(msg.type==='castle'&&!atCastle())msg={type:'hint'};
  if(msg.type==='castle'){const hv=['captain',...MINE.filter(t=>S.army[t]>0)];h=(hv.length?`<h3>Казарма · тренування загонів</h3><p class="small">Тренування дає +100 досвіду загону. Ранг зберігається назавжди, навіть якщо загін загинув чи розпущений. Ранги: ${RANKS.map(([n],i)=>ROM[i]+' '+n).join(', ')}.</p>`+hv.map(t=>{const r=rankOf(t),nx=RANKS[r+1],c=trainCost(t);return`<div class="hire"><div><button class="lnk" data-u="${t}">${uSvg(t,'me',30)}<b>${T[t].n}</b></button> ${ROM[r]} ${RANKS[r][0]}<small>${nx?`досвід ${uxp(t)} / ${nx[1]}`:'найвищий ранг'} · ${rankDs(r)}</small></div><div class="hb"><button data-train="${t}" ${!nx||S.h.gold<c?'disabled':''}>Тренувати · ${c}</button></div></div>`}).join(''):'')+`<h3 style="margin-top:12px">${reg().castle} · найм військ</h3><p class="small">Мана відновлена. Наймати можна до ліміту лідерства.</p>`+reg().shop.map(t=>{const mx=maxOf(t),have=S.army[t]||0,full=!have&&MINE.filter(x=>S.army[x]>0).length>=maxSt(),can=Math.max(0,Math.min(mx-have,Math.floor(S.h.gold/price(t)))),d=can<1||full?'disabled':'';return`<div class="hire"><div><button class="lnk" data-u="${t}">${uSvg(t,'me',30)}<b>${T[t].n}</b></button> ${have}/${mx}<small>${RACE[T[t].race]}, ${ALN[al(t)][0].toLowerCase()} · ${price(t)} золота · ${abl(t).map(a=>a[0]).join(', ')||'без здібностей'}${full?' · немає вільного загону':''}</small></div><div class="hb"><button data-h="${t}" data-n="1" ${d}>+1</button><button data-h="${t}" data-n="5" ${d}>+5</button><button data-h="${t}" data-n="max" ${d}>Макс</button></div></div>`}).join('')}
+ if(msg.type==='castle')h=garHTML()+h;
  else if(msg.type==='enemy'){const f=foeAt(msg.k);if(f){updCap();const g=grp(reg(),f.g),mine=[['captain',1],...MINE.filter(t=>S.army[t]>0).map(t=>[t,S.army[t]])],b=bon(),ratio=power(mine)*(1+.06*(b.atk+b.def))/power(g.st);
   const rate=ratio>2.5?'Легкий':ratio>1.2?'Рівний':ratio>.6?'Небезпечний':'Смертельний';
   h=`<h3>${g.n}</h3><p>${g.st.map(s=>`<button class="lnk" data-u="${s[0]}" data-side="foe">${uSvg(s[0],'foe',26)}${T[s[0]].n} ×${s[1]}</button>`).join(' ')}</p><p class="small">Оцінка: <b>${rate}</b> · Нагорода: ${Math.round(g.gold*(1+b.gold))} золота, ${g.exp} досвіду, +${g.lead} лідерства${g.art?`, артефакт «${ART[g.art].n}»`:''}</p><button class="main" data-fight="${msg.k}">Атакувати</button>`}}
  else if(msg.type==='text')h=`<p>${msg.t}</p>`;
  if(!h){const left=cur().foes.filter(f=>!S.beat.includes(f.k)).length;h=left?`<h3>${reg().n}</h3><p>Ворожих загонів тут: <b>${left}</b>. Торкніться мінікарти в кутку, щоб швидко піти в будь-яке місце; кнопка з картою ховає й показує її. Замок: найм і відновлення мани. Скрині дають золото, фіолетові скрині з короною й прапори — лідерство, кулі — артефакти, сині сфери зі знаком питання — випадковий артефакт. Переможені вороги й скрині лідерства відновлюються після 5 переходів між землями (зараз переходів: ${S.trans||0}).</p>`:`<h3>${reg().n}: зачищено!</h3><p>Усі вороги цієї землі переможені. Відкрийте карту світу й обирайте наступну.</p>`}
  $('mapMsg').innerHTML=h}
+
+const atCastle=()=>{const M=cur();return S.h.c===M.cas[0]&&S.h.r===M.cas[1]};
+const gar=()=>S.gar[S.m]||(S.gar[S.m]=slots5());
+function slotPut(A,t,n){let i=A.findIndex(x=>x&&x.t===t);if(i<0)i=A.findIndex(x=>!x);if(i<0)return false;A[i]=A[i]?{t,n:A[i].n+n}:{t,n};return true}
+function toArmy(A,i){const x=A[i];if(!x)return'';const have=S.army[x.t]||0;if(!have&&MINE.filter(t=>S.army[t]>0).length>=maxSt())return'В армії немає вільного місця для нового загону.';const n=Math.min(x.n,maxOf(x.t)-have);if(n<1)return`Не вистачає лідерства: ${T[x.t].n} уже на максимумі (${maxOf(x.t)}).`;S.army[x.t]=have+n;x.n-=n;if(x.n<=0)A[i]=null;return x.n>0?`До армії перейшло ${n}, решта ${x.n} лишилися — не вистачає лідерства.`:''}
+function slotMove(A,i,B){const x=A[i];if(!x)return'';if(!slotPut(B,x.t,x.n))return'Немає вільного слота.';A[i]=null;return''}
+function armyTo(B,t){if(!S.army[t])return'';if(!slotPut(B,t,S.army[t]))return'Немає вільного слота.';S.army[t]=0;return''}
+let resNote='';
+function resClick(e){const b=e.target.closest('[data-rv]');if(!b||b.disabled)return false;const[op,a]=b.dataset.rv.split(':'),i=+a,c=atCastle();let r='';
+ if(op==='ar')r=armyTo(S.res,a);else if(op==='ag'&&c)r=armyTo(gar(),a);else if(op==='ra')r=toArmy(S.res,i);else if(op==='rg'&&c)r=slotMove(S.res,i,gar());else if(op==='ga'&&c)r=toArmy(gar(),i);else if(op==='gr'&&c)r=slotMove(gar(),i,S.res);
+ resNote=r;save();renderMap();return true}
+const slotHTML=(A,acts)=>A.map((x,i)=>x?`<div class="rslot"><button class="lnk" data-u="${x.t}">${uSvg(x.t,'me',26)}<span>${T[x.t].n} <b>×${x.n}</b></span></button><span>${acts(i).join('')}</span></div>`:`<div class="rslot empty">порожній слот</div>`).join('');
+function resHTML(){const c=atCastle();return`<h3 style="margin-top:12px">Резерв героя · ${S.res.filter(Boolean).length} з ${RES}</h3><p class="small">Війська в резерві йдуть із героєм, не займають лідерство й не беруть участі в бою. В армію їх можна повернути в межах лідерства.</p>${resNote?`<p class="small" style="color:#c0392b">${resNote}</p>`:''}`+slotHTML(S.res,i=>[`<button data-rv="ra:${i}">В армію</button>`,c?`<button data-rv="rg:${i}">У гарнізон</button>`:''])}
+function garHTML(){return`<h3 style="margin-top:12px">Гарнізон: ${reg().castle} · ${gar().filter(Boolean).length} з ${RES}</h3><p class="small">Війська залишаються в цьому замку без ліміту лідерства. Забрати їх можна, коли герой у замку.</p>`+slotHTML(gar(),i=>[`<button data-rv="ga:${i}">В армію</button>`,`<button data-rv="gr:${i}">У резерв</button>`])}
 const xpBar=t=>{const r=rankOf(t),a=RANKS[r][1],b=RANKS[r+1]?.[1];return b?`<span class="xp"><i style="width:${Math.min(100,(uxp(t)-a)/(b-a)*100)}%"></i></span>`:'<span class="xp"><i style="width:100%"></i></span>'};
 const uClick=e=>{const b=e.target.closest('[data-u]');if(b){openUnit(b.dataset.u,b.dataset.side||(MINE.includes(b.dataset.u)||b.dataset.u==='captain'?'me':'foe'));return true}const d=e.target.closest('[data-dis]');if(d){const t=d.dataset.dis;if(armed===t){S.army[t]=0;armed=null;save()}else armed=t;renderMap();return true}return false};
-$('armyList').onclick=uClick;
-$('mapMsg').onclick=e=>{if(uClick(e))return;const b=e.target.closest('button');if(!b||b.disabled)return;
+$('armyList').onclick=e=>{if(resClick(e))return;uClick(e)};
+$('mapMsg').onclick=e=>{if(resClick(e)||uClick(e))return;const b=e.target.closest('button');if(!b||b.disabled)return;
  if(b.dataset.h){const t=b.dataset.h,have=S.army[t]||0;if(!have&&MINE.filter(x=>S.army[x]>0).length>=maxSt())return;const can=Math.min(maxOf(t)-have,Math.floor(S.h.gold/price(t))),n=b.dataset.n==='max'?can:Math.min(+b.dataset.n,can);if(n<1)return;S.army[t]=have+n;S.h.gold-=n*price(t);save();renderMap()}
  if(b.dataset.train){const t=b.dataset.train,c=trainCost(t);if(S.h.gold<c||rankOf(t)>=RANKS.length-1)return;S.h.gold-=c;const up=addUx(t,100);save();renderMap();if(up){msg={type:'castle'};$('mapMsg').insertAdjacentHTML('afterbegin',`<p><b>${up.trim()}</b></p>`)}}
  if(b.dataset.fight)startBattle(b.dataset.fight)};
@@ -830,6 +850,8 @@ const nb=(c,r)=>(r&1?[[1,0],[1,-1],[0,-1],[-1,0],[0,1],[1,1]]:[[1,0],[0,-1],[-1,
 const cube=o=>{const q=o.c-(o.r-(o.r&1))/2;return[q,o.r,-q-o.r]};
 const dist=(a,b)=>{const p=cube(a),q=cube(b);return Math.max(...p.map((v,i)=>Math.abs(v-q[i])))};
 const rock=(c,r)=>ROCKS.includes(k(c,r));
+let autoB=false;
+function setAuto(v){autoB=v;$('bAuto').classList.toggle('on',v);$('bAuto').textContent=v?'Автобій: увімк.':'Автобій';$('bAuto').setAttribute('aria-pressed',String(v));const s=order&&order[oi];if(v&&s&&s.side==='me'&&!busy&&!over){spellMode=null;busy=true;render();setTimeout(()=>{if(!over)ai(s,fin)},300)}else render()}
 let units=[],spellUsed,order,oi,round,busy,spellMode,log,over,hintMsg,fightKey,fightG,BB=bon();
 const at=(c,r)=>units.find(u=>u.count>0&&u.c===c&&u.r===r);
 const nm=u=>T[u.t].n,tot=u=>(u.count-1)*T[u.t].hp+u.top;
@@ -906,15 +928,15 @@ function begin(){const s=order[oi];s.def=false;s.mv=0;spellMode=null;hintMsg='';
  if(s.stun){s.stun=0;addLog(`${nm(s)} оглушені й пропускають хід`,s.side);render();busy=true;setTimeout(fin,600);return}
  if(T[s.t].healer){const al=units.filter(x=>x.side===s.side&&x.count>0&&x.n0*T[x.t].hp-tot(x)>0).sort((x,y)=>(y.n0*T[y.t].hp-tot(y))-(x.n0*T[x.t].hp-tot(x)))[0];if(al){const b=al.count,v=Math.min(al.n0*T[al.t].hp-tot(al),s.count*4);setTot(al,tot(al)+v);float(al,'+'+v,'#c9ffc0',-14);addLog(`${nm(s)} лікують ${nm(al).toLowerCase()}: +${v} HP`+(al.count>b?`, повернулося ${al.count-b}`:''),s.side)}}
  if(T[s.t].regen&&s.top<T[s.t].hp){s.top=T[s.t].hp;float(s,'+реген','#c9ffc0');addLog(nm(s)+': регенерація вилікувала пораненого бійця',s.side)}
- render();if(s.side==='foe'){busy=true;setTimeout(()=>ai(s,fin),650)}}
+ render();if(s.side==='foe'||autoB){busy=true;setTimeout(()=>{if(over)return;ai(s,fin)},s.side==='foe'?650:420)}}
 const fin=()=>{busy=false;next()};
-function ai(s,done){const foes=units.filter(u=>u.side==='me'&&u.count>0);
+function ai(s,done){const foes=units.filter(u=>u.side!==s.side&&u.count>0);
  if(canShoot(s)){const f=foes.sort((a,b)=>(T[b.t].shots?1:0)-(T[a.t].shots?1:0)||tot(a)-tot(b))[0];shoot(s,f);render();setTimeout(done,450);return}
  const m=reach(s);let best=null;
  for(const f of foes)for(const[c,r]of nb(f.c,f.r)){const d=c===s.c&&r===s.r?0:m.get(k(c,r));if(d==null)continue;const sc=-d*.1+(T[f.t].shots?2:0)-tot(f)/600;if(!best||sc>best.sc)best={sc,f,spot:[c,r]}}
  if(best){doMelee(s,best.f,best.spot,done);return}
  let bk=null,bd=1e9;for(const kk of m.keys()){const[c,r]=kk.split(',').map(Number);const d=Math.min(...foes.map(f=>dist({c,r},f)));if(d<bd){bd=d;bk=[c,r]}}
- if(bk){s.c=bk[0];s.r=bk[1];addLog(nm(s)+' наступають','foe')}else addLog(nm(s)+' чекають','foe');render();setTimeout(done,420)}
+ if(bk){s.c=bk[0];s.r=bk[1];addLog(nm(s)+' наступають',s.side)}else addLog(nm(s)+' чекають',s.side);render();setTimeout(done,420)}
 function cast(sp,u){S.h.mana-=spc(sp);spellUsed++;spellMode=null;const v=spv(sp);
  if(sp.id==='fire'){const hit=[u,...nb(u.c,u.r).map(([c,r])=>at(c,r)).filter(x=>x&&x.side==='foe')];let dead=0;hit.forEach(x=>{fxBoom(x);const b=x.count;float(x,'−'+v,'#ffb36b');setTot(x,tot(x)-v);dead+=b-x.count});addLog(`Вогняна куля вражає ${hit.length} загін(и): загинуло ${dead}`,'me')}
  if(sp.id==='vamp'){u.drainB=1;float(u,'Кривава жага','#ff9a9a');addLog(`${nm(u)} відчули кривавий голод`,'me')}
@@ -935,6 +957,7 @@ bsvg.addEventListener('click',e=>{const el=e.target.closest('[data-k]');if(!el||
  if(u){info(u);return}
  const rm=reach(s);if(rm.has(k(c,r))){busy=true;s.mv=(s.mv||0)+rm.get(k(c,r));s.c=c;s.r=r;hintMsg='';render();setTimeout(()=>{busy=false;if(canAct(s))render();else fin()},380)}});
 const canAct=s=>{const m=reach(s);return canShoot(s)||adjFoe(s)||m.size>0&&units.some(u=>u.side!==s.side&&u.count>0&&meleeSpot(s,u,m))};
+$('bAuto').onclick=()=>{if(!over)setAuto(!autoB)};
 $('bDef').onclick=()=>{const s=order[oi];if(busy||over||s.side!=='me')return;s.def=true;addLog(nm(s)+' стають у захист (+4 захисту)','me');busy=true;render();setTimeout(fin,250)};
 $('bWait').onclick=()=>{const s=order[oi];if(busy||over||s.side!=='me')return;if(s.mv){addLog(nm(s)+' завершують хід','me');busy=true;render();setTimeout(fin,200);return}if(s.wait)return;s.wait=true;order.splice(oi,1);order.push(s);addLog(nm(s)+' чекають','me');begin()};
 $('bRun').onclick=()=>{const s=order[oi];if(busy||over||s.side!=='me')return;keepArmy();msg={type:'text',t:'Ви відступили з бою. Втрати залишилися, а ворог чекає на місці.'+armyExp(.5)};leave()};
@@ -945,7 +968,7 @@ function startBattle(kk){const f=foeAt(kk);if(!f)return;fightKey=kk;fightG=grp(r
  {updCap();const tys=MINE.filter(t=>S.army[t]>0).slice(0,MAXST);tys.forEach((t,i)=>units.push(mk(t,'me',...SLOT[i],S.army[t],moraleH(t,tys))));units.push(mk('captain','me',1,3,1,0))}
  fightG.st.forEach(([t,n],i)=>units.push(mk(t,'foe',...FSLOT[i],n)));
  const P=reg().p,b=$('bBoard');b.style.setProperty('--hx1',P.hx[0]);b.style.setProperty('--hx2',P.hx[1]);b.style.background=`linear-gradient(160deg,${P.bg[0]},${P.bg[1]})`;
- round=1;log=[];over=null;spellMode=null;busy=false;hintMsg='';buildUnits();newRound();addLog(`Бій із загоном «${fightG.n}». Раунд 1`);
+ round=1;log=[];over=null;spellMode=null;busy=false;hintMsg='';autoB=false;$('bAuto').classList.remove('on');$('bAuto').textContent='Автобій';buildUnits();newRound();addLog(`Бій із загоном «${fightG.n}». Раунд 1`);
  $('mapView').hidden=true;$('battleView').hidden=false;setTimeout(fitView,50);$('bWorld').disabled=$('bInv').disabled=$('bSkill').disabled=$('newGame').disabled=true;armed=null;window.scrollTo(0,0);begin()}
 function keepArmy(){units.filter(u=>u.side==='me'&&u.t!=='captain').forEach(u=>{S.army[u.t]=u.count})}
 function armyExp(k){let t='';units.filter(u=>u.side==='me'&&u.count>0).forEach(u=>{t+=addUx(u.t,Math.round((25+u.dealt/10)*k))});return t}
@@ -975,9 +998,9 @@ function render(){const s=order[oi],mine=!over&&s&&s.side==='me'&&!busy,sp=spell
  units.forEach((u,i)=>{const g=$('u'+i),[x,y]=ctr(u.c,u.r);g.style.transform=`translate(${x}px,${y}px)`;g.setAttribute('class',`u ${u.side}${u.count?'':' dead'}${u===s&&!over?' on':''}${u.def?' df':''}`);badge(g,u)});
  $('turn').innerHTML=over?'Бій завершено':`<span class="dot" style="background:var(--${s.side})"></span>Раунд ${round} · ${nm(s)} ×${s.count}`;
  $('mbar').style.width=S.h.mana/MM()*100+'%';$('mtxt').textContent=S.h.mana+'/'+MM();
- let h=hintMsg;if(!h){if(over)h='';else if(s.side==='foe')h='Хід суперника…';else if(s.mv&&!sp)h=`Загін пройшов ${s.mv} кл. Можна атакувати${spd(s)-s.mv>0?` або пройти ще ${spd(s)-s.mv} кл.`:'.'} «Кінець ходу» — завершити.`;else if(sp)h=`Оберіть ціль для «${sp.n}». Торкніться заклинання ще раз, щоб скасувати.`;else if(canShoot(s))h=`Стріляйте по будь-якому ворогу (пострілів: ${s.shots}) або перейдіть на світлу клітинку.`;else if(T[s.t].shots&&adjFoe(s))h='Ворог поруч: стрілки б’ються врукопашну з половинною шкодою.';else h='Світлі клітинки: куди можна піти. Червоні: кого можна атакувати.'}
+ let h=hintMsg;if(!h){if(over)h='';else if(s.side==='foe')h='Хід суперника…';else if(autoB)h='Автобій: ваші загони діють самі. Заклинання в автобою не використовуються. Натисніть «Автобій» ще раз, щоб керувати самому.';else if(s.mv&&!sp)h=`Загін пройшов ${s.mv} кл. Можна атакувати${spd(s)-s.mv>0?` або пройти ще ${spd(s)-s.mv} кл.`:'.'} «Кінець ходу» — завершити.`;else if(sp)h=`Оберіть ціль для «${sp.n}». Торкніться заклинання ще раз, щоб скасувати.`;else if(canShoot(s))h=`Стріляйте по будь-якому ворогу (пострілів: ${s.shots}) або перейдіть на світлу клітинку.`;else if(T[s.t].shots&&adjFoe(s))h='Ворог поруч: стрілки б’ються врукопашну з половинною шкодою.';else h='Світлі клітинки: куди можна піти. Червоні: кого можна атакувати.'}
  $('hint').textContent=h;
- $('bDef').disabled=$('bRun').disabled=!mine;$('bWait').disabled=!mine||(!s.mv&&s.wait);$('bWait').textContent=s&&s.mv&&!over?'Кінець ходу':'Чекати';
+ $('bDef').disabled=$('bRun').disabled=!mine;$('bAuto').disabled=!!over;$('bWait').disabled=!mine||(!s.mv&&s.wait);$('bWait').textContent=s&&s.mv&&!over?'Кінець ходу':'Чекати';
  $('spells').innerHTML=spells().map(x=>`<button data-id="${x.id}" class="${spellMode===x.id?'on':''}" ${!mine||spellUsed>=maxSp()||S.h.mana<spc(x)?'disabled':''}>${x.n} · ${spc(x)}<small>${spds(x)}</small></button>`).join('');
  $('queue').innerHTML=over?'':order.slice(oi).filter(u=>u.count>0).map((u,i)=>`<span class="q${i?'':' now'}">${uSvg(u.t,u.side,24)}${nm(u)}</span>`).join('');
  const army=side=>units.filter(u=>u.side===side).map(u=>{const mx=u.n0*T[u.t].hp,f=tot(u)/mx,lost=u.n0-u.count,wnd=u.count&&u.top<T[u.t].hp;return`<div class="row${u.count?'':' gone'}"><div class="rh"><button class="lnk" data-u="${u.t}" data-side="${side}">${nm(u)}</button><b class="cnt">${u.count}/${u.n0}</b></div><div class="hp"><i style="width:${f*100}%;background:${side==='me'?hpc(f):'var(--foe)'}"></i></div>${side==='me'&&u.count&&(lost||wnd)?`<div class="small hn">⚕ ${lost?`полягло ${lost}`:''}${lost&&wnd?', ':''}${wnd?`поранений ${u.top}/${T[u.t].hp} HP`:''}</div>`:''}</div>`}).join('');
@@ -1011,7 +1034,7 @@ function padHex(dx,dy){let[c,r]=PAD.cur;if(dy){const odd=r&1;r+=dy;if(dx>0&&odd)
  PAD.cur=[Math.max(0,Math.min(C-1,c)),Math.max(0,Math.min(RW-1,r))];padCur()}
 function padShowHint(){let t='';const d=padDlg();
  if(d)t='✥ вибір · Ⓐ натиснути · Ⓑ закрити · R-стік прокрутка';
- else if(!$('battleView').hidden)t=over?'Ⓐ на карту':'✥ клітинка · Ⓐ вибрати · Ⓑ скасувати · Ⓧ захист · Ⓨ чекати · LB/RB чари · Start меню';
+ else if(!$('battleView').hidden)t=over?'Ⓐ на карту':'✥ клітинка · Ⓐ вибрати · Ⓑ скасувати · Ⓧ захист · Ⓨ чекати · LB/RB чари · LT/RT автобій';
  else t='✥ рух · Ⓐ дія · LB/RB вибір кнопки · Ⓧ навички · Ⓨ інвентар · View карта світу · Start меню';
  if(t!==PAD.ctx){PAD.ctx=t;padHint.textContent=t}}
 function padBtn(i,g){
@@ -1023,7 +1046,7 @@ function padBtn(i,g){
  if(bat){if(over){if(i===0)$('toMap').click();return}
   if(i===0){const el=hexEls.find(h=>h.dataset.k===k(...PAD.cur));el&&el.dispatchEvent(new MouseEvent('click',{bubbles:true}))}
   else if(i===1){if(spellMode){spellMode=null;hintMsg='';render()}}
-  else if(i===2)$('bDef').click();else if(i===3)$('bWait').click();
+  else if(i===2)$('bDef').click();else if(i===3)$('bWait').click();else if(i===6||i===7)$('bAuto').click();
   else if(i===4||i===5){const ids=[null,...[...$('spells').querySelectorAll('button')].filter(x=>!x.disabled).map(x=>x.dataset.id)];if(ids.length<2)return;const j=Math.max(0,ids.indexOf(spellMode||null));spellMode=ids[(j+(i===5?1:-1)+ids.length)%ids.length];hintMsg='';render()}
   return}
  const mm=$('mapMsg');
