@@ -1,0 +1,45 @@
+name: Збірка Godot-версії для Steam Deck
+on:
+  push:
+    branches: [main]
+    paths: ['godot/**', '.github/workflows/godot.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  GODOT: 4.3-stable
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Завантажити Godot і шаблон експорту для Linux
+        run: |
+          wget -q https://github.com/godotengine/godot/releases/download/${GODOT}/Godot_v${GODOT}_linux.x86_64.zip
+          unzip -q Godot_v${GODOT}_linux.x86_64.zip
+          mv Godot_v${GODOT}_linux.x86_64 godot-bin
+          wget -q https://github.com/godotengine/godot/releases/download/${GODOT}/Godot_v${GODOT}_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
+          unzip -q -j Godot_v${GODOT}_export_templates.tpz templates/linux_release.x86_64 templates/linux_debug.x86_64 templates/version.txt -d ~/.local/share/godot/export_templates/4.3.stable
+      - name: Перевірити бій автотестом
+        run: |
+          ./godot-bin --headless --path godot --import || true
+          timeout 600 ./godot-bin --headless --path godot -- --autotest | tee test.log
+          grep -c "^TEST" test.log
+          ! grep -q "SCRIPT ERROR" test.log
+      - name: Експортувати гру
+        run: |
+          mkdir -p godot/build
+          ./godot-bin --headless --path godot --export-release "Linux" build/Zvytyaha-Godot.x86_64
+          ls -la godot/build
+      - name: Опублікувати реліз
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: godot
+          name: Звитяга на Godot (тестова версія)
+          prerelease: true
+          make_latest: false
+          body: |
+            Тестова версія «Звитяги» на рушії Godot 4.
+            Файл **Zvytyaha-Godot.x86_64** — гра для Steam Deck і Linux. Зробіть його виконуваним і додайте в Steam як сторонню гру.
+          files: godot/build/Zvytyaha-Godot.x86_64
