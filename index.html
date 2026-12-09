@@ -26,6 +26,7 @@ button.main{background:var(--me);border-color:var(--me);color:#fff;font-weight:7
 #padHint{position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:60;background:#0d1a0ee6;color:#f3f0dc;border:1px solid #ffd54a77;border-radius:14px;padding:4px 12px;font-size:13px;white-space:nowrap;max-width:98vw;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 body.pad{padding-bottom:30px}
 #msvg .bob{animation-timing-function:steps(10,jump-none)}#msvg .fig{animation-timing-function:steps(12,jump-none)}#msvg .spin{animation-timing-function:steps(16)}
+.hb0{fill:#000a}.rh{display:flex;justify-content:space-between;align-items:baseline;gap:4px}.cnt{font-size:13px;white-space:nowrap}.hn{color:#c0392b;font-size:12px;margin-top:2px}
 </style></head><body>
 <style>
 .wrap{max-width:1240px;margin:0 auto;padding:14px max(3vw,12px) 40px}
@@ -472,16 +473,16 @@ const BIO={
      D:{n:'Чорний дракон',ic:'dragon',boss:1,st:[['dragon',4],['demon',15],['troll',15]],gold:6000,exp:2500,lead:150,art:'dragonc'}}}
 };
 const GW=6,BT=[['meadow'],['meadow'],['forest'],['forest','hills'],['hills','steppe'],['steppe','desert'],['desert','snow'],['snow','swamp'],['swamp','dead'],['dead','volcano'],['volcano']];
-let VW=11;const MW=120,MH=88,TS=40,TY=28,VH=13,key=(m,c,r)=>m+'_'+c+'_'+r;
+let VW=11;const MW=84,MH=62,TS=40,TY=28,VH=13,key=(m,c,r)=>m+'_'+c+'_'+r;
 const NUSE={};
 const REG=[...Array(GW*GW)].map((_,i)=>{const r=Math.floor(i/GW),c=i%GW,t=r+c,L=BT[t],bn=L[(r>c?1:0)%L.length],b=BIO[bn],k=NUSE[bn]=(NUSE[bn]||0)+1;return{i,r,c,t,bn,b,p:b.p,castle:b.castle,shop:b.shop,n:b.names[(k-1)%b.names.length]+(k>b.names.length?' '+['II','III','IV'][Math.floor((k-1)/b.names.length)-1]:''),chest:150+100*t,sign:15+5*t}});
 const MINT={};REG.forEach(R=>MINT[R.bn]=Math.min(MINT[R.bn]??99,R.t));REG.forEach(R=>R.scale=1+.3*(R.t-MINT[R.bn]));
 function rng(seed){return()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function gen(R){const rnd=rng(R.i*7919+17),ri=(a,b)=>a+Math.floor(rnd()*(b-a+1));
  const ter=[...Array(MH)].map((_,r)=>[...Array(MW)].map((_,c)=>r===0||c===0||r===MH-1||c===MW-1?'T':'.'));
- for(let n=0;n<520;n++){const ch=R.b.obs[ri(0,R.b.obs.length-1)];let c=ri(2,MW-3),r=ri(2,MH-3);for(let s=ri(6,18);s--;){ter[r][c]=ch;const d=ri(0,3);c=Math.max(1,Math.min(MW-2,c+[1,-1,0,0][d]));r=Math.max(1,Math.min(MH-2,r+[0,0,1,-1][d]))}}
+ const AF=MW*MH/10560;for(let n=0;n<Math.round(520*AF);n++){const ch=R.b.obs[ri(0,R.b.obs.length-1)];let c=ri(2,MW-3),r=ri(2,MH-3);for(let s=ri(6,18);s--;){ter[r][c]=ch;const d=ri(0,3);c=Math.max(1,Math.min(MW-2,c+[1,-1,0,0][d]));r=Math.max(1,Math.min(MH-2,r+[0,0,1,-1][d]))}}
  const bridgePts=[];
- for(let k=0;k<3;k++){const vert=rnd()<.5;let c=vert?ri(10,MW-11):1,r=vert?1:ri(8,MH-9),dir=0,step=0;
+ for(let k=0;k<(AF>.7?3:2);k++){const vert=rnd()<.5;let c=vert?ri(10,MW-11):1,r=vert?1:ri(8,MH-9),dir=0,step=0;
   while(c>0&&r>0&&c<MW-1&&r<MH-1){for(const[dc,dr]of[[0,0],[vert?1:0,vert?0:1]]){const cc=c+dc,rr=r+dr;if(cc>0&&rr>0&&cc<MW-1&&rr<MH-1)ter[rr][cc]='~'}
    if(++step%16===8)bridgePts.push([c,r,vert]);
    if(rnd()<.25)dir=ri(-1,1);if(vert){r++;c=Math.max(1,Math.min(MW-2,c+dir))}else{c++;r=Math.max(1,Math.min(MH-2,r+dir))}}}
@@ -494,7 +495,7 @@ function gen(R){const rnd=rng(R.i*7919+17),ri=(a,b)=>a+Math.floor(rnd()*(b-a+1))
  if(R.r<GW-1){const x=sx(R.r,R.c);add(x,MH-1,x,MH-2,R.i+GW)}
  if(R.r>0){const x=sx(R.r-1,R.c);add(x,0,x,1,R.i-GW)}
  for(const[ic,ir]of inner){let c=cas[0],r=cas[1];const pv=(c,r)=>{ter[r][c]=ter[r][c]==='~'||ter[r][c]==='B'?'B':'='};while(c!==ic){pv(c,r);c+=Math.sign(ic-c)}while(r!==ir){pv(c,r);r+=Math.sign(ir-r)}pv(c,r)}
- for(let n=0;n<8;n++){const tc=ri(3,MW-4),tr=ri(3,MH-4);let c=cas[0],r=cas[1];const pv=(c,r)=>{ter[r][c]=ter[r][c]==='~'||ter[r][c]==='B'?'B':'='};while(r!==tr){pv(c,r);r+=Math.sign(tr-r)}while(c!==tc){pv(c,r);c+=Math.sign(tc-c)}pv(c,r)}
+ for(let n=0;n<6;n++){const tc=ri(3,MW-4),tr=ri(3,MH-4);let c=cas[0],r=cas[1];const pv=(c,r)=>{ter[r][c]=ter[r][c]==='~'||ter[r][c]==='B'?'B':'='};while(r!==tr){pv(c,r);r+=Math.sign(tr-r)}while(c!==tc){pv(c,r);c+=Math.sign(tc-c)}pv(c,r)}
  for(const[dc,dr]of[[0,0],[1,0],[-1,0],[0,1],[0,-1]]){const c=cas[0]+dc,r=cas[1]+dr;if(ter[r][c]!=='=')ter[r][c]='.'}
  const seen=new Set([cas[0]+','+cas[1]]),q=[cas];
  while(q.length){const[c,r]=q.shift();for(const[dc,dr]of[[1,0],[-1,0],[0,1],[0,-1]]){const nc=c+dc,nr=r+dr;if(nc<0||nr<0||nc>=MW||nr>=MH||seen.has(nc+','+nr)||!'.=B'.includes(ter[nr][nc]))continue;seen.add(nc+','+nr);q.push([nc,nr])}}
@@ -503,24 +504,24 @@ function gen(R){const rnd=rng(R.i*7919+17),ri=(a,b)=>a+Math.floor(rnd()*(b-a+1))
  const used=[],take=far=>{if(far)cand.sort((a,b)=>(Math.abs(b[0]-cas[0])+Math.abs(b[1]-cas[1]))-(Math.abs(a[0]-cas[0])+Math.abs(a[1]-cas[1])));const i=cand.findIndex(([c,r])=>used.every(([x,y])=>Math.abs(x-c)+Math.abs(y-r)>=2));if(i<0)return null;const p=cand.splice(i,1)[0];used.push(p);return key(R.i,p[0],p[1])};
  const foes=[],chests=[],signs=[],arts={};
  if(R.i===GW*GW-1){const k=take(true);if(k)foes.push({k,g:'D'})}
- for(let n=0;n<80;n++){const k=take();if(k)foes.push({k,g:'abc'[n%3]})}
- for(let n=0;n<48;n++){const k=take();if(k)chests.push(k)}
- for(let n=0;n<24;n++){const k=take();if(k)signs.push(k)}
+ for(let n=0;n<40;n++){const k=take();if(k)foes.push({k,g:'abc'[n%3]})}
+ for(let n=0;n<26;n++){const k=take();if(k)chests.push(k)}
+ for(let n=0;n<14;n++){const k=take();if(k)signs.push(k)}
  if(ART_AT[R.i])for(const id of [].concat(ART_AT[R.i])){const k=take();if(k)arts[k]=id}
- const lchests=[];for(let n=0;n<16;n++){const k=take();if(k)lchests.push(k)}
- const rarts=[];for(let n=0;n<10;n++){const k=take();if(k)rarts.push(k)}
+ const lchests=[];for(let n=0;n<9;n++){const k=take();if(k)lchests.push(k)}
+ const rarts=[];for(let n=0;n<6;n++){const k=take();if(k)rarts.push(k)}
  if(ART_AT2[R.i]){const k=take();if(k)arts[k]=ART_AT2[R.i]}
  return{ter,cas,portals,foes,chests,signs,arts,lchests,rarts}}
 const MAPS=REG.map(gen);
 const grp=(R,g)=>{const G=R.b.G[g];return{...G,st:G.st.map(([t,n])=>[t,Math.round(n*R.scale)]),gold:Math.round(G.gold*R.scale),exp:Math.round(G.exp*R.scale)}};
 
 /* ---------- state ---------- */
-const NEW=()=>({m:0,h:{c:MAPS[0].cas[0],r:MAPS[0].cas[1],lv:1,exp:0,lead:150,gold:400,mana:20,mm:20,int:3},army:{archer:22,sword:18,knight:5,priest:8,cav:0,vampire:0},took:[],beat:[],seen:[0],inv:{bag:[],eq:{}},found:[],sk:{},sp:2,sp3:1,ux:{},mapv:4});
+const NEW=()=>({m:0,h:{c:MAPS[0].cas[0],r:MAPS[0].cas[1],lv:1,exp:0,lead:150,gold:400,mana:20,mm:20,int:3},army:{archer:22,sword:18,knight:5,priest:8,cav:0,vampire:0},took:[],beat:[],seen:[0],inv:{bag:[],eq:{}},found:[],sk:{},sp:2,sp3:1,ux:{},mapv:5});
 let S=null;try{S=JSON.parse(localStorage.getItem(SAVE))}catch(e){}
 if(!S||!S.h||!S.inv||S.m==null)S=NEW();
 S.inv.bag=S.inv.bag.filter(id=>ART[id]);for(const[sl,id]of Object.entries(S.inv.eq))if(id&&(!ART[id]||ART[id].slot!==sl)){if(ART[id])S.inv.bag.push(id);S.inv.eq[sl]=null}
 if(S.h.int==null)S.h.int=2+S.h.lv;
-if(S.mapv!==4){S.mapv=4;S.took=[];S.beat=[];S.beatAt={};S.lt={};S.h.c=MAPS[S.m].cas[0];S.h.r=MAPS[S.m].cas[1];try{localStorage.setItem(SAVE,JSON.stringify(S))}catch(e){}}
+if(S.mapv!==5){S.mapv=5;S.took=[];S.beat=[];S.beatAt={};S.lt={};S.h.c=MAPS[S.m].cas[0];S.h.r=MAPS[S.m].cas[1];try{localStorage.setItem(SAVE,JSON.stringify(S))}catch(e){}}
 if(!S.sk){S.sk={};S.sp=S.h.lv}
 if(!S.sp3){S.sp=(S.sp||0)+2*S.h.lv-1;S.sp3=1}
 if(!S.ux)S.ux={};if(!S.alv)S.alv={};if(!S.lt)S.lt={};if(S.steps==null)S.steps=0;if(!S.beatAt){S.beatAt={};S.beat.forEach(k=>S.beatAt[k]=0)}if(!S.rv2){S.rv2=1;S.trans=0;for(const k in S.beatAt)S.beatAt[k]=0;for(const k in S.lt)S.lt[k]=0}
@@ -857,7 +858,7 @@ const rockHTML=ROCKS.map(s=>{const[x,y]=ctr(...s.split(',').map(Number));return`
 bsvg.innerHTML=`<defs><radialGradient id="shine" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient><radialGradient id="lightG" cx=".45" cy=".35" r=".75"><stop offset="0" stop-color="#fff6d8" stop-opacity=".22"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".32"/></radialGradient></defs><g>${hexHTML}</g><g pointer-events="none">${decoB}${rockHTML}<rect x="-4" y="-4" width="${SW+8}" height="${SH+8}" fill="url(#lightG)"/></g><g id="ul"></g><g id="fx"></g>`;
 const hexEls=[...bsvg.querySelectorAll('[data-k]')];
 
-function buildUnits(){$('ul').innerHTML=units.map((u,i)=>`<g class="u ${u.side}" id="u${i}">${ped(u.side,u.t==='captain')}<g class="bd2"><g class="fig" style="animation-delay:-${(i*.37)%2.6}s"><g transform="scale(1.3)">${figSvg(u.t,u.side)}</g></g></g>${(()=>{const y=-Math.round(figH(u.t)*1.3)-22,pw=6+6*(ROM[u.rk]||'').length;return`<rect class="bd" x="-15" y="${y}" width="30" height="16" rx="5"/><text class="bt" x="0" y="${y+12}"></text>${u.rk?`<rect x="${-19-pw}" y="${y+1}" width="${pw}" height="14" rx="7" fill="#e8b23a" stroke="#fff" stroke-width="1.5"/><text class="rk" x="${-19-pw/2}" y="${y+11.2}">${ROM[u.rk]}</text>`:''}`})()}</g>`).join('')}
+function buildUnits(){$('ul').innerHTML=units.map((u,i)=>`<g class="u ${u.side}" id="u${i}">${ped(u.side,u.t==='captain')}<g class="bd2"><g class="fig" style="animation-delay:-${(i*.37)%2.6}s"><g transform="scale(1.3)">${figSvg(u.t,u.side)}</g></g></g>${(()=>{const y=-Math.round(figH(u.t)*1.3)-22,pw=6+6*(ROM[u.rk]||'').length;return`<g class="bdg" data-y="${y}" data-pw="${pw}"><rect class="bd" x="-15" y="${y}" width="30" height="16" rx="5"/><text class="bt" x="0" y="${y+12}"></text><rect class="hb0" x="-15" y="${y+18}" width="30" height="4.5" rx="2.2"/><rect class="hb" x="-15" y="${y+18}" width="30" height="4.5" rx="2.2"/>${u.rk?`<rect class="rkp" x="${-19-pw}" y="${y+1}" width="${pw}" height="14" rx="7" fill="#e8b23a" stroke="#fff" stroke-width="1.5"/><text class="rk" x="${-19-pw/2}" y="${y+11.2}">${ROM[u.rk]}</text>`:''}</g>`})()}</g>`).join('')}
 function svgEl(tag,at){const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);return e}
 function burst(x,y,col,n=7){if(RM)return;for(let i=0;i<n;i++){const a=i/n*Math.PI*2+Math.random()*.5,d=10+Math.random()*12,c=svgEl('circle',{cx:x,cy:y,r:(1.8+Math.random()*1.6).toFixed(1),fill:col});$('fx').appendChild(c);try{c.animate([{transform:'translate(0px,0px)',opacity:1},{transform:`translate(${Math.cos(a)*d}px,${Math.sin(a)*d*.7}px)`,opacity:0}],{duration:440,easing:'ease-out'})}catch(e){}setTimeout(()=>c.remove(),450)}}
 function proj(x1,y1,x2,y2,col,orb){if(RM)return;const g=svgEl('g',{});g.innerHTML=orb?`<circle r="9" fill="${col}" opacity=".35"/><circle r="5" fill="${col}"/>`:`<path d="M-9 0H6M6 0l-4-2.5M6 0l-4 2.5M-9 0l-2-2M-9 0l-2 2" stroke="${col}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`;$('fx').appendChild(g);const ang=Math.atan2(y2-y1,x2-x1)*180/Math.PI;g.setAttribute('opacity','0');try{g.animate([{transform:`translate(${x1}px,${y1}px) rotate(${ang}deg)`,opacity:1},{transform:`translate(${x2}px,${y2}px) rotate(${ang}deg)`,opacity:1}],{duration:230,easing:'linear'})}catch(e){}setTimeout(()=>g.remove(),235)}
@@ -958,6 +959,11 @@ $('toMap').onclick=()=>{const g=fightG;
  else{S.army={archer:0,sword:10,knight:0,priest:0,cav:0,vampire:0};S.h.gold=Math.floor(S.h.gold/2);S.h.c=cur().cas[0];S.h.r=cur().cas[1];S.h.mana=MM();msg={type:'text',t:'Поразка. Герой повернувся до замку цієї землі з королівською вартою (10 мечників) і втратив половину золота.'}}
  over=null;leave()};
 
+const hpc=f=>f>.66?'#5fd35a':f>.33?'#f2c94c':'#ef5a4a';
+function badge(g,u){const b=g.querySelector('.bdg');if(!b)return;const y=+b.dataset.y,pw=+b.dataset.pw,lost=u.side==='me'&&u.count<u.n0,txt=!u.count?'':lost?`${u.count}/${u.n0}`:String(u.count),w=Math.max(30,txt.length*6.6+10),f=u.n0?tot(u)/(u.n0*T[u.t].hp):0;
+ b.querySelector('.bt').textContent=txt;const bd=b.querySelector('.bd');bd.setAttribute('width',w);bd.setAttribute('x',-w/2);bd.style.fill=lost?'#5a1414e8':'';
+ for(const c of b.querySelectorAll('.hb0,.hb')){c.setAttribute('x',-w/2)}b.querySelector('.hb0').setAttribute('width',w);const hb=b.querySelector('.hb');hb.setAttribute('width',Math.max(0,w*f));hb.setAttribute('fill',hpc(f));
+ const rp=b.querySelector('.rkp');if(rp){rp.setAttribute('x',-w/2-4-pw);b.querySelector('.rk').setAttribute('x',-w/2-4-pw/2)}b.style.display=u.count?'':'none'}
 function render(){const s=order[oi],mine=!over&&s&&s.side==='me'&&!busy,sp=spellMode&&SP.find(x=>x.id===spellMode);
  const m=mine&&!sp?reach(s):new Map();
  for(const el of hexEls){const[c,r]=el.dataset.k.split(',').map(Number),u=at(c,r);let cl='h'+((c+r)%2?' alt':'');
@@ -966,7 +972,7 @@ function render(){const s=order[oi],mine=!over&&s&&s.side==='me'&&!busy,sp=spell
   if(sp&&mine&&u===s&&sp.tg==='me')cl+=' st';
   el.setAttribute('class',cl)}
  clearTimeout(window.__zs);window.__zs=setTimeout(()=>{const ul=$('ul');units.map((u,i)=>[u.r,i]).sort((a,b)=>a[0]-b[0]).forEach(([,i])=>{const g=$('u'+i);if(g&&ul.lastChild!==g)ul.appendChild(g)})},360);
- units.forEach((u,i)=>{const g=$('u'+i),[x,y]=ctr(u.c,u.r);g.style.transform=`translate(${x}px,${y}px)`;g.setAttribute('class',`u ${u.side}${u.count?'':' dead'}${u===s&&!over?' on':''}${u.def?' df':''}`);g.querySelector('text').textContent=u.count||''});
+ units.forEach((u,i)=>{const g=$('u'+i),[x,y]=ctr(u.c,u.r);g.style.transform=`translate(${x}px,${y}px)`;g.setAttribute('class',`u ${u.side}${u.count?'':' dead'}${u===s&&!over?' on':''}${u.def?' df':''}`);badge(g,u)});
  $('turn').innerHTML=over?'Бій завершено':`<span class="dot" style="background:var(--${s.side})"></span>Раунд ${round} · ${nm(s)} ×${s.count}`;
  $('mbar').style.width=S.h.mana/MM()*100+'%';$('mtxt').textContent=S.h.mana+'/'+MM();
  let h=hintMsg;if(!h){if(over)h='';else if(s.side==='foe')h='Хід суперника…';else if(s.mv&&!sp)h=`Загін пройшов ${s.mv} кл. Можна атакувати${spd(s)-s.mv>0?` або пройти ще ${spd(s)-s.mv} кл.`:'.'} «Кінець ходу» — завершити.`;else if(sp)h=`Оберіть ціль для «${sp.n}». Торкніться заклинання ще раз, щоб скасувати.`;else if(canShoot(s))h=`Стріляйте по будь-якому ворогу (пострілів: ${s.shots}) або перейдіть на світлу клітинку.`;else if(T[s.t].shots&&adjFoe(s))h='Ворог поруч: стрілки б’ються врукопашну з половинною шкодою.';else h='Світлі клітинки: куди можна піти. Червоні: кого можна атакувати.'}
@@ -974,7 +980,7 @@ function render(){const s=order[oi],mine=!over&&s&&s.side==='me'&&!busy,sp=spell
  $('bDef').disabled=$('bRun').disabled=!mine;$('bWait').disabled=!mine||(!s.mv&&s.wait);$('bWait').textContent=s&&s.mv&&!over?'Кінець ходу':'Чекати';
  $('spells').innerHTML=spells().map(x=>`<button data-id="${x.id}" class="${spellMode===x.id?'on':''}" ${!mine||spellUsed>=maxSp()||S.h.mana<spc(x)?'disabled':''}>${x.n} · ${spc(x)}<small>${spds(x)}</small></button>`).join('');
  $('queue').innerHTML=over?'':order.slice(oi).filter(u=>u.count>0).map((u,i)=>`<span class="q${i?'':' now'}">${uSvg(u.t,u.side,24)}${nm(u)}</span>`).join('');
- const army=side=>units.filter(u=>u.side===side).map(u=>`<div class="row${u.count?'':' gone'}"><button class="lnk" data-u="${u.t}" data-side="${side}">${nm(u)} ×${u.count}</button><div class="hp"><i style="width:${tot(u)/(u.n0*T[u.t].hp)*100}%;background:var(--${side})"></i></div></div>`).join('');
+ const army=side=>units.filter(u=>u.side===side).map(u=>{const mx=u.n0*T[u.t].hp,f=tot(u)/mx,lost=u.n0-u.count,wnd=u.count&&u.top<T[u.t].hp;return`<div class="row${u.count?'':' gone'}"><div class="rh"><button class="lnk" data-u="${u.t}" data-side="${side}">${nm(u)}</button><b class="cnt">${u.count}/${u.n0}</b></div><div class="hp"><i style="width:${f*100}%;background:${side==='me'?hpc(f):'var(--foe)'}"></i></div>${side==='me'&&u.count&&(lost||wnd)?`<div class="small hn">⚕ ${lost?`полягло ${lost}`:''}${lost&&wnd?', ':''}${wnd?`поранений ${u.top}/${T[u.t].hp} HP`:''}</div>`:''}</div>`}).join('');
  $('armyMe').innerHTML=army('me');$('armyFoe').innerHTML=army('foe');
  $('log').innerHTML=log.map(l=>`<li style="color:${l.side?`var(--${l.side})`:'inherit'}">${l.txt}</li>`).join('');
  $('over').classList.toggle('show',!!over);renderStats();
