@@ -30,7 +30,7 @@ func fig_tex(t: String, side: String) -> Texture2D:
 	if _tex.has(key):
 		return _tex[key]
 	var img := Image.new()
-	var svg := FileAccess.get_file_as_string("res://data/figs/%s.svg" % key)
+	var svg: String = FIG[key].svg if FIG.has(key) else ""
 	if svg == "" or img.load_svg_from_string(svg, FIG_SCALE) != OK:
 		img = Image.create(8, 8, false, Image.FORMAT_RGBA8)
 	img.generate_mipmaps()
@@ -39,7 +39,7 @@ func fig_tex(t: String, side: String) -> Texture2D:
 	return tex
 
 func fig_origin(t: String, side: String) -> Vector2:
-	var m = FIG.get(t + "_" + side, [-20, -50, 40, 52])
+	var m = FIG[t + "_" + side].b if FIG.has(t + "_" + side) else [-20, -50, 40, 52]
 	return Vector2(m[0], m[1])
 
 func align_of(t: String) -> String:
