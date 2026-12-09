@@ -1,0 +1,29 @@
+{
+  "name": "zvytyaha",
+  "productName": "Zvytyaha",
+  "version": "1.0.0",
+  "description": "Звитяга — покрокова тактична гра",
+  "main": "main.js",
+  "author": "geres",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dist": "electron-builder --linux AppImage --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "io.github.geres.zvytyaha",
+    "productName": "Zvytyaha",
+    "files": ["main.js", "preload.js", "app/**/*"],
+    "directories": { "output": "dist", "buildResources": "build" },
+    "linux": {
+      "target": "AppImage",
+      "category": "Game",
+      "icon": "build/icon.png",
+      "artifactName": "Zvytyaha.AppImage",
+      "executableArgs": ["--no-sandbox"]
+    }
+  }
+}

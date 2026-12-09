@@ -1,0 +1,36 @@
+name: Збірка для Steam Deck (Linux AppImage)
+on:
+  push:
+    branches: [main]
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Вбудувати копію гри для гри без інтернету
+        run: |
+          mkdir -p desktop/app
+          cp index.html sw.js manifest.json icon-192.png icon-512.png icon-maskable-512.png desktop/app/
+          cp icon-512.png desktop/app/icon.png
+      - name: Зібрати AppImage
+        working-directory: desktop
+        run: |
+          npm install --no-audit --no-fund
+          npm run dist
+      - name: Опублікувати реліз
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: steamdeck
+          name: Звитяга для Steam Deck
+          body: |
+            Файл **Zvytyaha.AppImage** — гра для Steam Deck і Linux.
+            Онлайн вона завантажує найновішу версію сама, без інтернету запускається вбудована копія.
+          files: desktop/dist/Zvytyaha.AppImage
+          make_latest: true

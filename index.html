@@ -1196,6 +1196,9 @@ $('medals').onclick=e=>{const b=e.target.closest('[data-tab]');if(b){medTab=b.da
 $('bMedal').onclick=()=>{$('menuDlg').hidden=true;renderMedals();openDlg('medalDlg')};
 updMedBadge();
 
+
+// Настільна версія (Steam Deck): кнопка виходу з гри
+if(window.zvDesktop){const q=document.createElement('button');q.id='bQuit';q.textContent='Вийти з гри';q.onclick=()=>{save();window.zvDesktop.quit()};$('menuDlg').querySelector('.menu').appendChild(q)}
 }
 </script>
 <script>if('serviceWorker' in navigator)addEventListener('load',()=>{navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{setInterval(()=>r.update().catch(()=>{}),15*60*1000)}).catch(()=>{})})</script>
