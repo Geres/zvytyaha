@@ -73,9 +73,9 @@ func _build_ui() -> void:
 	var acts := HBoxContainer.new()
 	acts.position = Vector2(20, 560); acts.add_theme_constant_override("separation", 8)
 	add_child(acts)
-	b_def = _btn("Захист (X)", acts, func(): _on_def())
-	b_wait = _btn("Чекати (Y)", acts, func(): _on_wait())
-	b_auto = _btn("Автобій (LT)", acts, func(): _set_auto(not auto_b))
+	b_def = _btn("Захист (X / D)", acts, func(): _on_def())
+	b_wait = _btn("Чекати (Y / W)", acts, func(): _on_wait())
+	b_auto = _btn("Автобій (LT / A)", acts, func(): _set_auto(not auto_b))
 	b_run = _btn("Відступ", acts, func(): _end_battle("run"))
 	mana_lbl = Label.new(); mana_lbl.add_theme_font_size_override("font_size", 17)
 	acts.add_child(mana_lbl)
@@ -84,7 +84,7 @@ func _build_ui() -> void:
 	add_child(spell_box)
 	for sp in Db.SPELLS:
 		var b := Button.new()
-		b.text = "%s · %d" % [sp.n, sp.cost]
+		b.text = "%d. %s · %d" % [Db.SPELLS.find(sp) + 1, sp.n, sp.cost]
 		b.toggle_mode = true
 		b.set_meta("id", sp.id)
 		b.tooltip_text = _spell_ds(sp)
@@ -119,7 +119,7 @@ func _build_ui() -> void:
 	result_lbl = RichTextLabel.new(); result_lbl.bbcode_enabled = true; result_lbl.fit_content = true
 	result_lbl.custom_minimum_size = Vector2(540, 120); result_lbl.add_theme_font_size_override("normal_font_size", 18)
 	rv.add_child(result_lbl)
-	var rb := Button.new(); rb.text = "Далі (A)"; rb.custom_minimum_size = Vector2(0, 50)
+	var rb := Button.new(); rb.text = "Далі (A / Enter)"; rb.custom_minimum_size = Vector2(0, 50)
 	rb.pressed.connect(func(): finished.emit(over))
 	rv.add_child(rb)
 
@@ -722,7 +722,12 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseMotion:
 		var h := pick_hex(e.position)
 		if h != hover:
-			hover = h; refresh()
+			hover = h
+			var u := at(h.x, h.y) if h.x >= 0 else null
+			if u and spell_mode == "" and not busy:
+				info(u)
+			else:
+				hint = ""; refresh()
 
 # геймпад: хрестовина/стік — курсор, A — дія, B — скасувати, X — захист, Y — чекати, LB/RB — чари, LT/RT — автобій
 var _rep := {}
@@ -745,6 +750,12 @@ func _process(delta: float) -> void:
 func _input(e: InputEvent) -> void:
 	if not visible:
 		return
+	if e is InputEventKey and e.pressed:
+		_key(e)
+		return
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
+		spell_mode = ""; hint = ""; refresh()
+		return
 	if e is InputEventJoypadButton and e.pressed:
 		cursor_on = true
 		if over != "":
@@ -765,6 +776,30 @@ func _input(e: InputEvent) -> void:
 		elif e.axis_value < 0.3:
 			_trig = false
 var _trig := false
+
+# клавіатура: стрілки — курсор, Enter/пробіл — дія, Esc — скасувати, D — захист, W — чекати, A — автобій, 1–8 — заклинання
+func _key(e: InputEventKey) -> void:
+	if over != "":
+		if e.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_ESCAPE]:
+			finished.emit(over)
+		return
+	match e.keycode:
+		KEY_LEFT: _move_cursor("l")
+		KEY_RIGHT: _move_cursor("r")
+		KEY_UP: _move_cursor("u")
+		KEY_DOWN: _move_cursor("d")
+		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
+			if not e.echo: click_hex(cursor)
+		KEY_ESCAPE:
+			spell_mode = ""; hint = ""; refresh()
+		KEY_D: if not e.echo: _on_def()
+		KEY_W: if not e.echo: _on_wait()
+		KEY_A: if not e.echo: _set_auto(not auto_b)
+		_:
+			var n := e.keycode - KEY_1
+			if n >= 0 and n < Db.SPELLS.size() and not e.echo:
+				_pick_spell(Db.SPELLS[n].id)
+	get_viewport().set_input_as_handled()
 
 func _cycle_spell(d: int) -> void:
 	var ids := [""]
@@ -839,7 +874,7 @@ func refresh() -> void:
 			if u.side == "foe" and u.count > 0 and (can_shoot(s) or melee_spot(s, u) != null):
 				u.node.target = true
 	b_def.disabled = not mine; b_wait.disabled = not mine; b_run.disabled = not mine
-	b_auto.text = "Автобій: увімк. (LT)" if auto_b else "Автобій (LT)"
+	b_auto.text = "Автобій: увімк. (LT / A)" if auto_b else "Автобій (LT / A)"
 	mana_lbl.text = "  Мана: %d / %d" % [mana, mana_max]
 	for b in spell_box.get_children():
 		var sp := _spell(b.get_meta("id"))

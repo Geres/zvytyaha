@@ -88,13 +88,13 @@ func _build_setup() -> void:
 	preview = RichTextLabel.new(); preview.bbcode_enabled = true; preview.fit_content = true
 	preview.custom_minimum_size = Vector2(760, 120)
 	setup_box.add_child(preview)
-	var go := Button.new(); go.text = "До бою!  (A / Start)"
+	var go := Button.new(); go.text = "До бою!  (Enter / A / Start)"
 	go.custom_minimum_size = Vector2(0, 60)
 	go.add_theme_font_size_override("font_size", 24)
 	go.pressed.connect(_start)
 	setup_box.add_child(go)
 	var help := Label.new()
-	help.text = "Керування: торкання або миша. Геймпад: хрестовина — курсор, A — дія, B — скасувати, X — захист, Y — чекати, LB/RB — заклинання, LT/RT — автобій. F11 — повний екран."
+	help.text = "Миша: ліва кнопка — хід, атака, вибір; права — скасувати заклинання; наведення показує характеристики. Клавіатура: стрілки — курсор, Enter/пробіл — дія, D — захист, W — чекати, A — автобій, 1–8 — заклинання, Esc — скасувати, F11 або Alt+Enter — повний екран. Геймпад: хрестовина — курсор, A — дія, B — скасувати, X — захист, Y — чекати, LB/RB — заклинання, LT/RT — автобій. F11 — повний екран."
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	help.add_theme_font_size_override("font_size", 15)
 	setup_box.add_child(help)
@@ -207,7 +207,7 @@ func _on_finished(_res: String) -> void:
 	setup_box.get_parent().visible = true
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventKey and e.pressed and e.keycode == KEY_F11:
+	if e is InputEventKey and e.pressed and (e.keycode == KEY_F11 or (e.keycode == KEY_ENTER and e.alt_pressed)):
 		var w := get_window()
 		w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN or w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN else Window.MODE_FULLSCREEN
 	if setup_box.get_parent().visible and e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START:
