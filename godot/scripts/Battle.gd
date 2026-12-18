@@ -38,7 +38,7 @@ var me_box: RichTextLabel
 var foe_box: RichTextLabel
 var order_box: HBoxContainer
 var mana_lbl: Label
-var spell_box: HBoxContainer
+var spell_box: GridContainer
 var b_def: Button
 var b_wait: Button
 var b_auto: Button
@@ -48,10 +48,18 @@ var result_lbl: RichTextLabel
 
 # ---------- побудова ----------
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for s in Db.ROCKS:
 		rocks[s] = true
+	var bg := TextureRect.new(); bg.texture = Db.tex("bg_battle")
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	add_child(bg); bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for r in [Rect2(8, 4, 812, 120), Rect2(822, 4, 450, 792), Rect2(8, 662, 812, 134)]:
+		var pc := PanelContainer.new(); pc.position = r.position; pc.size = r.size
+		pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(pc)
 	board = Node2D.new(); add_child(board)
+	board.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	board.draw.connect(_draw_board)
 	unit_layer = Node2D.new(); add_child(unit_layer)
 	unit_layer.y_sort_enabled = true
@@ -60,55 +68,57 @@ func _ready() -> void:
 
 func _build_ui() -> void:
 	var top := HBoxContainer.new()
-	top.position = Vector2(20, 10); top.size = Vector2(800, 40)
+	top.position = Vector2(30, 18); top.size = Vector2(800, 40)
 	add_child(top)
 	var lt := Label.new(); lt.text = "Черга ходів:"; top.add_child(lt)
 	order_box = HBoxContainer.new(); top.add_child(order_box)
 	hint_lbl = Label.new()
-	hint_lbl.position = Vector2(20, 62); hint_lbl.size = Vector2(800, 60)
+	hint_lbl.position = Vector2(30, 64); hint_lbl.size = Vector2(770, 56)
 	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint_lbl.add_theme_font_size_override("font_size", 17)
 	add_child(hint_lbl)
 
 	var acts := HBoxContainer.new()
-	acts.position = Vector2(20, 560); acts.add_theme_constant_override("separation", 8)
+	acts.position = Vector2(16, 536); acts.add_theme_constant_override("separation", 8)
 	add_child(acts)
 	b_def = _btn("Захист (X / D)", acts, func(): _on_def())
 	b_wait = _btn("Чекати (Y / W)", acts, func(): _on_wait())
 	b_auto = _btn("Автобій (LT / A)", acts, func(): _set_auto(not auto_b))
 	b_run = _btn("Відступ", acts, func(): _end_battle("run"))
-	mana_lbl = Label.new(); mana_lbl.add_theme_font_size_override("font_size", 17)
+	mana_lbl = Label.new(); mana_lbl.add_theme_font_size_override("font_size", 20)
+	mana_lbl.add_theme_color_override("font_color", Color("#e8f0ff")); mana_lbl.add_theme_color_override("font_outline_color", Color("#0a1a40")); mana_lbl.add_theme_constant_override("outline_size", 6)
 	acts.add_child(mana_lbl)
-	spell_box = HBoxContainer.new()
-	spell_box.position = Vector2(20, 610); spell_box.add_theme_constant_override("separation", 6)
+	spell_box = GridContainer.new(); spell_box.columns = 4
+	spell_box.position = Vector2(16, 586); spell_box.size = Vector2(796, 70)
+	spell_box.add_theme_constant_override("h_separation", 4); spell_box.add_theme_constant_override("v_separation", 4)
 	add_child(spell_box)
 	for sp in Db.SPELLS:
 		var b := Button.new()
-		b.text = "%d. %s · %d" % [Db.SPELLS.find(sp) + 1, sp.n, sp.cost]
+		b.text = "%d %s %d" % [Db.SPELLS.find(sp) + 1, sp.n, sp.cost]
 		b.toggle_mode = true
 		b.set_meta("id", sp.id)
 		b.tooltip_text = _spell_ds(sp)
 		b.pressed.connect(func(): _pick_spell(sp.id))
-		b.add_theme_font_size_override("font_size", 14)
+		b.add_theme_font_size_override("font_size", 13)
+		b.custom_minimum_size = Vector2(195, 34)
 		spell_box.add_child(b)
 
 	log_box = RichTextLabel.new()
-	log_box.position = Vector2(20, 660); log_box.size = Vector2(790, 130)
+	log_box.position = Vector2(34, 678); log_box.size = Vector2(760, 104)
 	log_box.bbcode_enabled = true; log_box.scroll_following = true
 	log_box.add_theme_font_size_override("normal_font_size", 14)
-	_panel_bg(log_box)
 	add_child(log_box)
 
 	var side := VBoxContainer.new()
-	side.position = Vector2(830, 10); side.size = Vector2(430, 780)
+	side.position = Vector2(848, 22); side.size = Vector2(400, 760)
 	add_child(side)
-	var l1 := Label.new(); l1.text = "Ваша армія"; l1.add_theme_font_size_override("font_size", 20); side.add_child(l1)
+	var l1 := Label.new(); l1.text = "Ваша армія"; l1.add_theme_font_size_override("font_size", 24); l1.add_theme_font_override("font", Db.font(true)); side.add_child(l1)
 	me_box = RichTextLabel.new(); me_box.bbcode_enabled = true; me_box.fit_content = true
-	me_box.custom_minimum_size = Vector2(430, 10); me_box.add_theme_font_size_override("normal_font_size", 15)
+	me_box.custom_minimum_size = Vector2(400, 10); me_box.add_theme_font_size_override("normal_font_size", 15)
 	side.add_child(me_box)
-	var l2 := Label.new(); l2.text = "Суперник"; l2.add_theme_font_size_override("font_size", 20); side.add_child(l2)
+	var l2 := Label.new(); l2.text = "Суперник"; l2.add_theme_font_size_override("font_size", 24); l2.add_theme_font_override("font", Db.font(true)); side.add_child(l2)
 	foe_box = RichTextLabel.new(); foe_box.bbcode_enabled = true; foe_box.fit_content = true
-	foe_box.custom_minimum_size = Vector2(430, 10); foe_box.add_theme_font_size_override("normal_font_size", 15)
+	foe_box.custom_minimum_size = Vector2(400, 10); foe_box.add_theme_font_size_override("normal_font_size", 15)
 	side.add_child(foe_box)
 
 	result_panel = PanelContainer.new()
@@ -942,35 +952,40 @@ func _draw_board() -> void:
 	var s := cur()
 	var mine := over == "" and s != null and s.side == "me" and not busy and not auto_b and spell_mode == ""
 	var m := reach(s) if mine else {}
-	# тінь і бічна грань дошки для об'єму
+	var grass := Db.tex("grass"); var dirt := Db.tex("dirt"); var rock := Db.tex("rock")
+	var uv := func(pts: PackedVector2Array) -> PackedVector2Array:
+		var a := PackedVector2Array()
+		for p in pts:
+			a.append(p / 260.0)
+		return a
+	# бічні грані дошки (земля) — для об'єму
 	for r in RW:
 		for c in C:
 			var pts := hex_pts(c, r)
-			var side_pts := PackedVector2Array()
+			var sp := PackedVector2Array()
 			for p in pts:
-				side_pts.append(p + Vector2(0, 9))
-			board.draw_colored_polygon(side_pts, Color("#6b8a4a"))
+				sp.append(p + Vector2(0, 12))
+			board.draw_polygon(sp, PackedColorArray([Color(0.62, 0.55, 0.5)]), uv.call(sp), dirt)
 	for r in RW:
 		for c in C:
 			var pts := hex_pts(c, r)
-			var col := Color("#a9c98a") if (c + r) % 2 == 0 else Color("#a2c283")
-			if is_rock(c, r):
-				col = Color("#8f9a86")
+			var k := 0.9 + 0.12 * fposmod(sin(c * 12.9898 + r * 78.233) * 43758.5453, 1.0)
+			board.draw_polygon(pts, PackedColorArray([Color(k, k, k * 0.96)]), uv.call(pts), grass)
 			var v := Vector2i(c, r)
 			if m.has(v):
-				col = Color("#d9f0a8")
+				board.draw_colored_polygon(pts, Color(1.0, 0.92, 0.55, 0.3))
 			if v == hover and over == "":
-				col = col.lightened(0.15)
-			board.draw_colored_polygon(pts, col)
+				board.draw_colored_polygon(pts, Color(1, 1, 1, 0.14))
 			var ol := pts.duplicate(); ol.append(pts[0])
-			board.draw_polyline(ol, Color(0, 0, 0, 0.18), 1.5)
+			board.draw_polyline(ol, Color(0.12, 0.08, 0.03, 0.38), 1.6, true)
+	for r in RW:
+		for c in C:
 			if is_rock(c, r):
 				var p := ctr(c, r)
-				board.draw_colored_polygon(PackedVector2Array([p + Vector2(-26, 6), p + Vector2(-14, -26), p + Vector2(6, -34), p + Vector2(26, -8), p + Vector2(22, 8)]), Color("#7d7468"))
-				board.draw_colored_polygon(PackedVector2Array([p + Vector2(-14, -26), p + Vector2(6, -34), p + Vector2(4, -10), p + Vector2(-8, -6)]), Color("#968c7e"))
+				board.draw_texture_rect(rock, Rect2(p + Vector2(-44, -50), Vector2(88, 68)), false)
 	if s and over == "":
 		var ap := hex_pts(s.c, s.r, 0.92); ap.append(ap[0])
-		board.draw_polyline(ap, Color("#ffd54a"), 4)
+		board.draw_polyline(ap, Color("#ffd54a"), 4, true)
 	if cursor_on and over == "":
 		var cp := hex_pts(cursor.x, cursor.y, 0.96); cp.append(cp[0])
-		board.draw_polyline(cp, Color("#2f5fd0"), 5)
+		board.draw_polyline(cp, Color("#7ab0ff"), 5, true)

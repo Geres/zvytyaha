@@ -30,13 +30,14 @@ func _draw() -> void:
 	if u == null or u.count <= 0:
 		return
 	var me: bool = u.side == "me"
-	var col := Color("#2f5fd0") if me else Color("#c0392b")
+	var col := Color("#2a4fb0") if me else Color("#a02a20")
 	if u.t == "captain":
 		col = Color("#7a2ab0")
 	draw_set_transform(Vector2.ZERO, 0, Vector2(1, 0.38))
 	draw_circle(Vector2(0, 8), 32, Color(0, 0, 0, 0.28))
 	draw_circle(Vector2(0, 0), 27, col.darkened(0.25))
 	draw_circle(Vector2(0, -2), 24, col)
+	draw_arc(Vector2(0, -2), 24, 0, TAU, 40, Color("#d8a440"), 3)
 	if active:
 		draw_arc(Vector2(0, -2), 31, 0, TAU, 40, Color("#ffd54a"), 5)
 	if target:

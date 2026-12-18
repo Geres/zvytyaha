@@ -38,6 +38,14 @@ func fig_tex(t: String, side: String) -> Texture2D:
 	_tex[key] = tex
 	return tex
 
+func tex(n: String) -> Texture2D:
+	if not _tex.has("t:" + n):
+		_tex["t:" + n] = load("res://data/tex/%s.png" % n)
+	return _tex["t:" + n]
+
+func font(bold := false) -> Font:
+	return load("res://data/fonts/LiberationSerif-%s.ttf" % ("Bold" if bold else "Regular"))
+
 func fig_origin(t: String, side: String) -> Vector2:
 	var m = FIG[t + "_" + side].b if FIG.has(t + "_" + side) else [-20, -50, 40, 52]
 	return Vector2(m[0], m[1])

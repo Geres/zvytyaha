@@ -11,7 +11,7 @@ var battle: Control
 var races: Array = []
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = make_theme()
 	_build_setup()
 	battle = preload("res://scripts/Battle.gd").new()
@@ -21,45 +21,61 @@ func _ready() -> void:
 
 static func make_theme() -> Theme:
 	var th := Theme.new()
-	th.default_font_size = 18
-	var ink := Color("#2b2a22")
+	th.default_font = Db.font(false)
+	th.default_font_size = 19
+	var ink := Color("#3a2614")
 	th.set_color("font_color", "Label", ink)
 	th.set_color("default_color", "RichTextLabel", ink)
-	var mk := func(c: Color) -> StyleBoxFlat:
-		var sb := StyleBoxFlat.new(); sb.bg_color = c; sb.set_corner_radius_all(10)
-		sb.content_margin_left = 12; sb.content_margin_right = 12; sb.content_margin_top = 6; sb.content_margin_bottom = 6
+	th.set_font("bold_font", "RichTextLabel", Db.font(true))
+	var tx := func(n: String, m: int) -> StyleBoxTexture:
+		var sb := StyleBoxTexture.new(); sb.texture = Db.tex(n)
+		sb.texture_margin_left = m; sb.texture_margin_right = m; sb.texture_margin_top = m; sb.texture_margin_bottom = m
+		sb.content_margin_left = 16; sb.content_margin_right = 16; sb.content_margin_top = 7; sb.content_margin_bottom = 7
 		return sb
+	var focus := StyleBoxFlat.new(); focus.draw_center = false; focus.border_color = Color("#ffe27a"); focus.set_border_width_all(3); focus.set_corner_radius_all(8)
 	for ty in ["Button", "OptionButton"]:
-		th.set_stylebox("normal", ty, mk.call(Color("#5b4a32")))
-		th.set_stylebox("hover", ty, mk.call(Color("#715c3e")))
-		th.set_stylebox("pressed", ty, mk.call(Color("#2f5fd0")))
-		th.set_stylebox("hover_pressed", ty, mk.call(Color("#3d6ee0")))
-		th.set_stylebox("disabled", ty, mk.call(Color("#b3ad9f")))
-		var f: StyleBoxFlat = mk.call(Color("#715c3e")); f.border_color = Color("#ffd54a"); f.set_border_width_all(3)
-		th.set_stylebox("focus", ty, f)
-		th.set_color("font_color", ty, Color.WHITE)
-		th.set_color("font_disabled_color", ty, Color("#f4f1e8"))
-		th.set_color("font_pressed_color", ty, Color.WHITE)
-		th.set_color("font_hover_color", ty, Color.WHITE)
-	th.set_stylebox("normal", "LineEdit", mk.call(Color("#5b4a32")))
-	th.set_color("font_color", "LineEdit", Color.WHITE)
-	var pn: StyleBoxFlat = mk.call(Color("#fffdf3")); pn.border_color = Color("#e8b23a"); pn.set_border_width_all(3)
-	pn.content_margin_left = 20; pn.content_margin_right = 20; pn.content_margin_top = 16; pn.content_margin_bottom = 16
-	pn.shadow_size = 12; pn.shadow_color = Color(0, 0, 0, 0.3)
+		th.set_stylebox("normal", ty, tx.call("btn", 12))
+		th.set_stylebox("hover", ty, tx.call("btn_hover", 12))
+		th.set_stylebox("pressed", ty, tx.call("btn_pressed", 12))
+		th.set_stylebox("hover_pressed", ty, tx.call("btn_pressed", 12))
+		th.set_stylebox("disabled", ty, tx.call("btn_disabled", 12))
+		th.set_stylebox("focus", ty, focus)
+		th.set_font("font", ty, Db.font(true))
+		th.set_color("font_color", ty, Color("#f6e7c4"))
+		th.set_color("font_hover_color", ty, Color("#fff4d8"))
+		th.set_color("font_pressed_color", ty, Color("#ffffff"))
+		th.set_color("font_hover_pressed_color", ty, Color("#ffffff"))
+		th.set_color("font_disabled_color", ty, Color("#c9c2b4"))
+		th.set_color("font_outline_color", ty, Color(0, 0, 0, 0.6))
+		th.set_constant("outline_size", ty, 3)
+	th.set_stylebox("normal", "LineEdit", tx.call("btn", 12))
+	th.set_color("font_color", "LineEdit", Color("#f6e7c4"))
+	var pn: StyleBoxTexture = tx.call("panel", 34)
+	pn.content_margin_left = 24; pn.content_margin_right = 24; pn.content_margin_top = 18; pn.content_margin_bottom = 18
 	th.set_stylebox("panel", "PanelContainer", pn)
+	var pm := StyleBoxTexture.new(); pm.texture = Db.tex("parchment")
+	pm.content_margin_left = 10; pm.content_margin_right = 10; pm.content_margin_top = 8; pm.content_margin_bottom = 8
+	th.set_stylebox("panel", "PopupMenu", pm)
+	th.set_color("font_color", "PopupMenu", ink); th.set_color("font_hover_color", "PopupMenu", Color("#8a3a10"))
 	return th
 
 func _build_setup() -> void:
+	var bg := TextureRect.new(); bg.texture = Db.tex("bg_menu")
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	add_child(bg); bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var cc := CenterContainer.new()
-	cc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(cc)
+	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var pc := PanelContainer.new(); cc.add_child(pc)
 	setup_box = VBoxContainer.new()
 	setup_box.custom_minimum_size = Vector2(760, 0)
 	setup_box.add_theme_constant_override("separation", 10)
-	cc.add_child(setup_box)
-	var t := Label.new(); t.text = "Звитяга · Godot"
-	t.add_theme_font_size_override("font_size", 40)
-	t.add_theme_color_override("font_color", Color("#5b3a12"))
+	pc.add_child(setup_box)
+	var t := Label.new(); t.text = "Звитяга"
+	t.add_theme_font_override("font", Db.font(true))
+	t.add_theme_font_size_override("font_size", 46)
+	t.add_theme_color_override("font_color", Color("#7a4a10"))
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	setup_box.add_child(t)
 	var st := Label.new(); st.text = "Етап 1: тестовий бій. Виберіть суперника й армію."
@@ -191,7 +207,7 @@ func _start() -> void:
 	c.hp = 150 + 40 * lv; c.a = 8 + lv; c.d = 8 + lv; c.dmg = [12 + 3 * lv, 18 + 4 * lv]
 	battle.hero_int = 2 + lv
 	battle.mana_max = 20 + 4 * (lv - 1) + 2 * battle.hero_int
-	setup_box.get_parent().visible = false
+	setup_box.get_parent().get_parent().visible = false
 	battle.visible = true
 	var R: Dictionary = Db.REGS[land_opt.selected]
 	battle.start(_army(), _foe().st, "%s — %s" % [R.name, _foe().n])
@@ -204,11 +220,11 @@ func _on_finished(_res: String) -> void:
 			get_tree().quit(); return
 		_autotest(); return
 	battle.visible = false
-	setup_box.get_parent().visible = true
+	setup_box.get_parent().get_parent().visible = true
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and (e.keycode == KEY_F11 or (e.keycode == KEY_ENTER and e.alt_pressed)):
 		var w := get_window()
 		w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN or w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN else Window.MODE_FULLSCREEN
-	if setup_box.get_parent().visible and e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START:
+	if setup_box.get_parent().get_parent().visible and e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START:
 		_start()
