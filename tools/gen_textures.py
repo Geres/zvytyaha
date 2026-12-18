@@ -301,3 +301,91 @@ def dark_ui():
 if __name__ == '__main__':
     ground(); dark_ui(); print('style2 ok')
 
+
+
+# ---------- стиль 3: справжні текстури Poly Haven (CC0) ----------
+CC0 = os.path.join(os.path.dirname(__file__), 'cc0')
+
+
+def ld(n, size=None):
+    im = cv2.imread(os.path.join(CC0, n + '_diff_1k.jpg'))
+    return cv2.resize(im, (size, size), interpolation=cv2.INTER_AREA) if size else im
+
+
+def grade(im, sat=1.0, val=1.0, hue=0, warm=0):
+    h = cv2.cvtColor(im, cv2.COLOR_BGR2HSV).astype(np.float32)
+    h[..., 0] = (h[..., 0] + hue) % 180; h[..., 1] = np.clip(h[..., 1] * sat, 0, 255); h[..., 2] = np.clip(h[..., 2] * val, 0, 255)
+    out = cv2.cvtColor(h.astype(np.uint8), cv2.COLOR_HSV2BGR).astype(np.float32)
+    out[..., 2] += warm; out[..., 0] -= warm * 0.6
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
+def tile_to(im, w, h):
+    return np.tile(im, (h // im.shape[0] + 1, w // im.shape[1] + 1, 1))[:h, :w]
+
+
+def cc0_ground(w=1024, h=640):
+    # трава: лісова земля (соковита) + трав'яний ґрунт, змішані шумом
+    g1 = grade(ld('forrest_ground_01', 512), sat=2.0, val=1.02, hue=5)
+    g2 = grade(ld('grass_ground', 512), sat=1.8, val=1.05, hue=7, warm=6)
+    mud = grade(ld('brown_mud_leaves_01', 512), sat=1.2, val=0.85)
+    path = grade(ld('red_laterite_soil_stones', 512), sat=0.85, val=0.82, warm=4)
+    G1, G2, MU, PA = (tile_to(x, w, h).astype(np.float32) for x in (g1, g2, mud, path))
+    n = cv2.resize(fbm(512, 3, 4, 201), (w, h))[..., None]
+    grass = G1 * n + G2 * (1 - n)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    nn = cv2.resize(fbm(512, 3, 4, 91), (w, h))
+    pathd = np.abs(yy - (h * 0.52 + 120 * np.sin(xx / w * 3.4 + 0.6) + 80 * (nn - 0.5))) / (50 + 34 * nn)
+    blobs = cv2.resize(fbm(512, 4, 4, 93), (w, h))
+    m = np.clip(1.35 - pathd, 0, 1) + np.clip((blobs - 0.76) * 5, 0, 1)
+    m = cv2.GaussianBlur(np.clip(m, 0, 1), (0, 0), 5)
+    edge = np.clip(1 - np.abs(m - 0.45) / 0.3, 0, 1)[..., None] * 0.7
+    m = m[..., None]
+    img = grass * (1 - m) + PA * m
+    img = img * (1 - edge) + MU * edge
+    shade = cv2.resize(fbm(512, 2, 3, 205), (w, h))[..., None]
+    img = img * (0.92 + 0.22 * shade)
+    save('ground.png', np.clip(img, 0, 255).astype(np.uint8))
+    save('dirt.png', grade(ld('rock_face_03', 512), sat=0.8, val=0.7))
+    save('grass.png', np.clip(grass[:512, :512], 0, 255).astype(np.uint8))
+
+
+def cc0_rock():
+    w, h = 180, 140
+    tex = grade(ld('rock_face_03', 512), sat=0.6, val=0.95)[100:100 + h, 60:60 + w].astype(np.float32)
+    body = np.array([[18, 118], [30, 70], [62, 34], [104, 22], [142, 44], [164, 86], [160, 118], [100, 132], [44, 130]], np.int32)
+    top = np.array([[30, 70], [62, 34], [104, 22], [142, 44], [120, 66], [70, 74]], np.int32)
+    mask = np.zeros((h, w), np.uint8); cv2.fillPoly(mask, [body], 255, cv2.LINE_AA)
+    tm = np.zeros((h, w), np.uint8); cv2.fillPoly(tm, [top], 255, cv2.LINE_AA)
+    tm = cv2.GaussianBlur(tm, (0, 0), 3).astype(np.float32)[..., None] / 255
+    yy = np.linspace(0, 1, h, dtype=np.float32)[:, None, None]
+    img = tex * (1.0 - 0.45 * yy) * (1 + 0.35 * tm)
+    moss = (fbm(256, 8, 3, 57)[:h, :w] > 0.6)[..., None] * tm
+    img = img * (1 - 0.5 * moss) + np.array((40, 100, 60), np.float32) * 0.5 * moss
+    out = np.zeros((h, w, 4), np.uint8); out[..., :3] = np.clip(img, 0, 255).astype(np.uint8)
+    cv2.polylines(out, [body], True, (30, 32, 34, 255), 2, cv2.LINE_AA)
+    out[..., 3] = mask
+    cv2.imwrite(os.path.join(OUT, 'rock.png'), out)
+
+
+def cc0_buttons():
+    pl = grade(ld('weathered_brown_planks', 512), sat=0.9, val=0.5)
+    w, h = 160, 52
+    def mk(name, k, tint=None, gray=False):
+        im = cv2.resize(pl[40:40 + 104, 20:20 + 320], (w, h)).astype(np.float32) * k
+        if tint is not None:
+            im = im * 0.45 + np.array(tint, np.float32) * 0.55
+        if gray:
+            g = im.mean(axis=2, keepdims=True); im = g * 0.7 + 10
+        im = np.clip(im * np.linspace(1.2, 0.75, h, dtype=np.float32)[:, None, None], 0, 255)
+        rgba = cv2.cvtColor(np.clip(im, 0, 255).astype(np.uint8), cv2.COLOR_BGR2BGRA)
+        if gray:
+            cv2.rectangle(rgba, (0, 0), (w - 1, h - 1), (90, 90, 90, 255), 1, cv2.LINE_AA)
+        else:
+            thin_gold(rgba, 0)
+        cv2.imwrite(os.path.join(OUT, name), rgba)
+    mk('dbtn.png', 1.0); mk('dbtn_hover.png', 1.4); mk('dbtn_pressed.png', 0.9, tint=(110, 50, 20)); mk('dbtn_disabled.png', 0.7, gray=True)
+
+
+if __name__ == '__main__' and os.path.isdir(CC0):
+    cc0_ground(); cc0_rock(); cc0_buttons(); print('cc0 ok')
