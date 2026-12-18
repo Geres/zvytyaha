@@ -54,7 +54,7 @@ func _ready() -> void:
 	var bg := TextureRect.new(); bg.texture = Db.tex("bg_battle")
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	add_child(bg); bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for r in [Rect2(8, 4, 812, 120), Rect2(822, 4, 450, 792), Rect2(8, 662, 812, 134)]:
+	for r in [Rect2(8, 4, 812, 98), Rect2(822, 4, 450, 792), Rect2(8, 662, 812, 134)]:
 		var pc := PanelContainer.new(); pc.position = r.position; pc.size = r.size
 		pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(pc)
@@ -68,14 +68,14 @@ func _ready() -> void:
 
 func _build_ui() -> void:
 	var top := HBoxContainer.new()
-	top.position = Vector2(30, 18); top.size = Vector2(800, 40)
+	top.position = Vector2(30, 14); top.size = Vector2(800, 40)
 	add_child(top)
 	var lt := Label.new(); lt.text = "Черга ходів:"; top.add_child(lt)
 	order_box = HBoxContainer.new(); top.add_child(order_box)
 	hint_lbl = Label.new()
-	hint_lbl.position = Vector2(30, 64); hint_lbl.size = Vector2(770, 56)
+	hint_lbl.position = Vector2(30, 58); hint_lbl.size = Vector2(770, 40)
 	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint_lbl.add_theme_font_size_override("font_size", 17)
+	hint_lbl.add_theme_font_size_override("font_size", 16)
 	add_child(hint_lbl)
 
 	var acts := HBoxContainer.new()
@@ -86,7 +86,7 @@ func _build_ui() -> void:
 	b_auto = _btn("Автобій (LT / A)", acts, func(): _set_auto(not auto_b))
 	b_run = _btn("Відступ", acts, func(): _end_battle("run"))
 	mana_lbl = Label.new(); mana_lbl.add_theme_font_size_override("font_size", 20)
-	mana_lbl.add_theme_color_override("font_color", Color("#e8f0ff")); mana_lbl.add_theme_color_override("font_outline_color", Color("#0a1a40")); mana_lbl.add_theme_constant_override("outline_size", 6)
+	mana_lbl.add_theme_color_override("font_color", Color("#9cd0ff")); mana_lbl.add_theme_color_override("font_outline_color", Color("#05080f")); mana_lbl.add_theme_constant_override("outline_size", 6)
 	acts.add_child(mana_lbl)
 	spell_box = GridContainer.new(); spell_box.columns = 4
 	spell_box.position = Vector2(16, 586); spell_box.size = Vector2(796, 70)
@@ -112,11 +112,11 @@ func _build_ui() -> void:
 	var side := VBoxContainer.new()
 	side.position = Vector2(848, 22); side.size = Vector2(400, 760)
 	add_child(side)
-	var l1 := Label.new(); l1.text = "Ваша армія"; l1.add_theme_font_size_override("font_size", 24); l1.add_theme_font_override("font", Db.font(true)); side.add_child(l1)
+	var l1 := Label.new(); l1.text = "Ваша армія"; l1.add_theme_font_size_override("font_size", 24); l1.add_theme_color_override("font_color", Color("#e8c77a")); l1.add_theme_font_override("font", Db.font(true)); side.add_child(l1)
 	me_box = RichTextLabel.new(); me_box.bbcode_enabled = true; me_box.fit_content = true
 	me_box.custom_minimum_size = Vector2(400, 10); me_box.add_theme_font_size_override("normal_font_size", 15)
 	side.add_child(me_box)
-	var l2 := Label.new(); l2.text = "Суперник"; l2.add_theme_font_size_override("font_size", 24); l2.add_theme_font_override("font", Db.font(true)); side.add_child(l2)
+	var l2 := Label.new(); l2.text = "Суперник"; l2.add_theme_font_size_override("font_size", 24); l2.add_theme_color_override("font_color", Color("#e8c77a")); l2.add_theme_font_override("font", Db.font(true)); side.add_child(l2)
 	foe_box = RichTextLabel.new(); foe_box.bbcode_enabled = true; foe_box.fit_content = true
 	foe_box.custom_minimum_size = Vector2(400, 10); foe_box.add_theme_font_size_override("normal_font_size", 15)
 	side.add_child(foe_box)
@@ -712,7 +712,7 @@ func _end_battle(res: String) -> void:
 	for u in units:
 		if u.side == "me" and u.t != "captain" and u.count < u.n0:
 			lost.append("%s −%d" % [u.name(), u.n0 - u.count])
-	var head: String = {"win": "[color=#2a7a2a][b]Перемога![/b][/color]", "lose": "[color=#a02a2a][b]Поразка…[/b][/color]", "run": "[b]Ви відступили з бою.[/b]"}[res]
+	var head: String = {"win": "[color=#8fe08a][b]Перемога![/b][/color]", "lose": "[color=#ff8a7a][b]Поразка…[/b][/color]", "run": "[b]Ви відступили з бою.[/b]"}[res]
 	result_lbl.text = "%s\nРаундів: %d.\nВтрати: %s." % [head, round_n, ", ".join(lost) if lost.size() else "немає"]
 	result_panel.visible = true
 	refresh()
@@ -834,7 +834,7 @@ func _move_cursor(k: String) -> void:
 
 # ---------- відображення ----------
 func add_log(t: String, side: String) -> void:
-	var col := "#1f3f9a" if side == "me" else ("#8a1f17" if side == "foe" else "#333333")
+	var col := "#9cc8ff" if side == "me" else ("#ff9e8a" if side == "foe" else "#e8c77a")
 	log_box.append_text("[color=%s]%s[/color]\n" % [col, t])
 
 func float_txt(u: BUnit, txt: String, col: Color, dy := 0.0) -> void:
@@ -916,13 +916,13 @@ func refresh() -> void:
 		tr.texture = Db.fig_tex(u.t, u.side)
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tr.custom_minimum_size = Vector2(40, 40)
+		tr.custom_minimum_size = Vector2(34, 34)
 		var pc := PanelContainer.new()
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("#cdd9ff") if u.side == "me" else Color("#ffd2cc")
+		sb.bg_color = Color("#2c4a6e") if u.side == "me" else Color("#6e2c34")
 		sb.set_corner_radius_all(6)
 		if i == oi:
-			sb.border_color = Color("#ffb000"); sb.set_border_width_all(3)
+			sb.border_color = Color("#ffd54a"); sb.set_border_width_all(3)
 		pc.add_theme_stylebox_override("panel", sb)
 		pc.add_child(tr)
 		order_box.add_child(pc)
@@ -936,56 +936,95 @@ func _army_text(side: String) -> String:
 		if u.side != side:
 			continue
 		var f := float(u.total()) / float(u.n0 * u.hp_max())
-		var col := "#2a7a2a" if f > 0.66 else ("#a07a00" if f > 0.33 else "#b02a2a")
+		var col := "#8fe08a" if f > 0.66 else ("#f2c94c" if f > 0.33 else "#ff7a6a")
 		if u.count <= 0:
-			out += "[s][color=#888]%s — знищено[/color][/s]\n" % u.name()
+			out += "[s][color=#8a847a]%s — знищено[/color][/s]\n" % u.name()
 			continue
 		var mor := ""
 		if side == "me" and u.mor != 0:
 			mor = " · дух %s" % Db.MORN.get(str(u.mor), "")
 		out += "[b]%s[/b]  %d/%d  [color=%s]%d%%[/color]%s\n" % [u.name(), u.count, u.n0, col, roundi(f * 100), mor]
 		if side == "me" and (u.count < u.n0 or u.top < u.hp_max()):
-			out += "   [color=#b02a2a][font_size=13]⚕ полягло %d, поранений %d/%d HP[/font_size][/color]\n" % [u.n0 - u.count, u.top, u.hp_max()]
+			out += "   [color=#ff8a7a][font_size=13]⚕ полягло %d, поранений %d/%d HP[/font_size][/color]\n" % [u.n0 - u.count, u.top, u.hp_max()]
 	return out
+
+func _edge_key(a: Vector2, b: Vector2) -> String:
+	var p := a.round(); var q := b.round()
+	return ("%d,%d,%d,%d" % [p.x, p.y, q.x, q.y]) if (p.x < q.x or (p.x == q.x and p.y < q.y)) else ("%d,%d,%d,%d" % [q.x, q.y, p.x, p.y])
+
+func _region_outline(cells: Dictionary, col: Color, w: float) -> void:
+	# обвідка межі групи клітинок: ребра, що належать лише одній клітинці групи
+	var cnt := {}; var seg := {}
+	for v in cells.keys():
+		var pts := hex_pts(v.x, v.y)
+		for i in 6:
+			var a := pts[i]; var b := pts[(i + 1) % 6]
+			var k := _edge_key(a, b)
+			cnt[k] = cnt.get(k, 0) + 1; seg[k] = [a, b]
+	for k in cnt:
+		if cnt[k] == 1:
+			board.draw_line(seg[k][0], seg[k][1], Color(col, 0.35), w * 2.6, true)
+			board.draw_line(seg[k][0], seg[k][1], col, w, true)
+
+func _spark(p: Vector2, r: float, col: Color) -> void:
+	board.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r * 0.28, -r * 0.28), p + Vector2(r * 1.4, 0), p + Vector2(r * 0.28, r * 0.28), p + Vector2(0, r), p + Vector2(-r * 0.28, r * 0.28), p + Vector2(-r * 1.4, 0), p + Vector2(-r * 0.28, -r * 0.28)]), col)
 
 func _draw_board() -> void:
 	var s := cur()
 	var mine := over == "" and s != null and s.side == "me" and not busy and not auto_b and spell_mode == ""
 	var m := reach(s) if mine else {}
-	var grass := Db.tex("grass"); var dirt := Db.tex("dirt"); var rock := Db.tex("rock")
-	var uv := func(pts: PackedVector2Array) -> PackedVector2Array:
+	var ground := Db.tex("ground"); var dirt := Db.tex("dirt"); var rock := Db.tex("rock")
+	var o := ctr(0, 0) - Vector2(W, R); var sz := Vector2(W * (C + 1), (R + 1.5 * R * RW) * SQ + R)
+	var uvg := func(pts: PackedVector2Array) -> PackedVector2Array:
 		var a := PackedVector2Array()
 		for p in pts:
-			a.append(p / 260.0)
+			a.append((p - o) / sz)
 		return a
-	# бічні грані дошки (земля) — для об'єму
+	# урвище під полем
 	for r in RW:
 		for c in C:
-			var pts := hex_pts(c, r)
 			var sp := PackedVector2Array()
-			for p in pts:
-				sp.append(p + Vector2(0, 12))
-			board.draw_polygon(sp, PackedColorArray([Color(0.62, 0.55, 0.5)]), uv.call(sp), dirt)
+			for p in hex_pts(c, r):
+				sp.append(p + Vector2(0, 14))
+			var a := PackedVector2Array()
+			for p in sp:
+				a.append(p / 260.0)
+			board.draw_polygon(sp, PackedColorArray([Color(0.55, 0.5, 0.46)]), a, dirt)
+	# суцільна місцевість
 	for r in RW:
 		for c in C:
 			var pts := hex_pts(c, r)
-			var k := 0.9 + 0.12 * fposmod(sin(c * 12.9898 + r * 78.233) * 43758.5453, 1.0)
-			board.draw_polygon(pts, PackedColorArray([Color(k, k, k * 0.96)]), uv.call(pts), grass)
-			var v := Vector2i(c, r)
-			if m.has(v):
-				board.draw_colored_polygon(pts, Color(1.0, 0.92, 0.55, 0.3))
-			if v == hover and over == "":
-				board.draw_colored_polygon(pts, Color(1, 1, 1, 0.14))
+			board.draw_polygon(pts, PackedColorArray([Color.WHITE]), uvg.call(pts), ground)
+	# зона ходу
+	for v in m.keys():
+		board.draw_colored_polygon(hex_pts(v.x, v.y), Color(1.0, 0.9, 0.45, 0.16))
+	if hover.x >= 0 and over == "":
+		board.draw_colored_polygon(hex_pts(hover.x, hover.y), Color(1, 1, 1, 0.12))
+	if s and over == "" and s.side == "me":
+		board.draw_colored_polygon(hex_pts(s.c, s.r), Color(0.75, 1.0, 0.25, 0.28))
+	# тонкі межі клітинок і золоті іскри на кутах
+	var verts := {}
+	for r in RW:
+		for c in C:
+			var pts := hex_pts(c, r)
 			var ol := pts.duplicate(); ol.append(pts[0])
-			board.draw_polyline(ol, Color(0.12, 0.08, 0.03, 0.38), 1.6, true)
+			board.draw_polyline(ol, Color(0.06, 0.05, 0.02, 0.42), 1.3, true)
+			for p in pts:
+				verts[p.round()] = true
+	for p in verts.keys():
+		_spark(p, 4.2, Color(1.0, 0.86, 0.35, 0.85))
+	# камені
 	for r in RW:
 		for c in C:
 			if is_rock(c, r):
 				var p := ctr(c, r)
 				board.draw_texture_rect(rock, Rect2(p + Vector2(-44, -50), Vector2(88, 68)), false)
-	if s and over == "":
-		var ap := hex_pts(s.c, s.r, 0.92); ap.append(ap[0])
-		board.draw_polyline(ap, Color("#ffd54a"), 4, true)
+	# золота обвідка доступної зони і активного загону
+	if m.size() > 0:
+		var cells := m.duplicate(); cells[pos(s)] = 0
+		_region_outline(cells, Color("#ffd54a"), 3.0)
+	elif s and over == "":
+		_region_outline({pos(s): 0}, Color("#ffd54a"), 3.0)
 	if cursor_on and over == "":
-		var cp := hex_pts(cursor.x, cursor.y, 0.96); cp.append(cp[0])
-		board.draw_polyline(cp, Color("#7ab0ff"), 5, true)
+		var cp := hex_pts(cursor.x, cursor.y, 0.94); cp.append(cp[0])
+		board.draw_polyline(cp, Color("#9cd0ff"), 4, true)

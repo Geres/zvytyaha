@@ -19,44 +19,45 @@ func _ready() -> void:
 	battle.finished.connect(_on_finished)
 	add_child(battle)
 
+const GOLD := Color("#e8c77a")
+const INK := Color("#eadfc6")
+
 static func make_theme() -> Theme:
 	var th := Theme.new()
 	th.default_font = Db.font(false)
 	th.default_font_size = 19
-	var ink := Color("#3a2614")
-	th.set_color("font_color", "Label", ink)
-	th.set_color("default_color", "RichTextLabel", ink)
+	th.set_color("font_color", "Label", INK)
+	th.set_color("default_color", "RichTextLabel", INK)
 	th.set_font("bold_font", "RichTextLabel", Db.font(true))
 	var tx := func(n: String, m: int) -> StyleBoxTexture:
 		var sb := StyleBoxTexture.new(); sb.texture = Db.tex(n)
 		sb.texture_margin_left = m; sb.texture_margin_right = m; sb.texture_margin_top = m; sb.texture_margin_bottom = m
 		sb.content_margin_left = 16; sb.content_margin_right = 16; sb.content_margin_top = 7; sb.content_margin_bottom = 7
 		return sb
-	var focus := StyleBoxFlat.new(); focus.draw_center = false; focus.border_color = Color("#ffe27a"); focus.set_border_width_all(3); focus.set_corner_radius_all(8)
+	var focus := StyleBoxFlat.new(); focus.draw_center = false; focus.border_color = Color("#ffe27a"); focus.set_border_width_all(2)
 	for ty in ["Button", "OptionButton"]:
-		th.set_stylebox("normal", ty, tx.call("btn", 12))
-		th.set_stylebox("hover", ty, tx.call("btn_hover", 12))
-		th.set_stylebox("pressed", ty, tx.call("btn_pressed", 12))
-		th.set_stylebox("hover_pressed", ty, tx.call("btn_pressed", 12))
-		th.set_stylebox("disabled", ty, tx.call("btn_disabled", 12))
+		th.set_stylebox("normal", ty, tx.call("dbtn", 8))
+		th.set_stylebox("hover", ty, tx.call("dbtn_hover", 8))
+		th.set_stylebox("pressed", ty, tx.call("dbtn_pressed", 8))
+		th.set_stylebox("hover_pressed", ty, tx.call("dbtn_pressed", 8))
+		th.set_stylebox("disabled", ty, tx.call("dbtn_disabled", 8))
 		th.set_stylebox("focus", ty, focus)
-		th.set_font("font", ty, Db.font(true))
-		th.set_color("font_color", ty, Color("#f6e7c4"))
-		th.set_color("font_hover_color", ty, Color("#fff4d8"))
-		th.set_color("font_pressed_color", ty, Color("#ffffff"))
-		th.set_color("font_hover_pressed_color", ty, Color("#ffffff"))
-		th.set_color("font_disabled_color", ty, Color("#c9c2b4"))
-		th.set_color("font_outline_color", ty, Color(0, 0, 0, 0.6))
-		th.set_constant("outline_size", ty, 3)
-	th.set_stylebox("normal", "LineEdit", tx.call("btn", 12))
-	th.set_color("font_color", "LineEdit", Color("#f6e7c4"))
-	var pn: StyleBoxTexture = tx.call("panel", 34)
-	pn.content_margin_left = 24; pn.content_margin_right = 24; pn.content_margin_top = 18; pn.content_margin_bottom = 18
+		th.set_font("font", ty, Db.font(false))
+		th.set_color("font_color", ty, GOLD)
+		th.set_color("font_hover_color", ty, Color("#fff0c8"))
+		th.set_color("font_pressed_color", ty, Color.WHITE)
+		th.set_color("font_hover_pressed_color", ty, Color.WHITE)
+		th.set_color("font_disabled_color", ty, Color("#7d776c"))
+	th.set_stylebox("normal", "LineEdit", tx.call("dbtn", 8))
+	th.set_color("font_color", "LineEdit", GOLD)
+	var pn: StyleBoxTexture = tx.call("panel_dark", 12)
+	pn.content_margin_left = 22; pn.content_margin_right = 22; pn.content_margin_top = 16; pn.content_margin_bottom = 16
 	th.set_stylebox("panel", "PanelContainer", pn)
-	var pm := StyleBoxTexture.new(); pm.texture = Db.tex("parchment")
-	pm.content_margin_left = 10; pm.content_margin_right = 10; pm.content_margin_top = 8; pm.content_margin_bottom = 8
-	th.set_stylebox("panel", "PopupMenu", pm)
-	th.set_color("font_color", "PopupMenu", ink); th.set_color("font_hover_color", "PopupMenu", Color("#8a3a10"))
+	th.set_stylebox("panel", "PopupMenu", tx.call("tip", 6))
+	th.set_color("font_color", "PopupMenu", INK); th.set_color("font_hover_color", "PopupMenu", GOLD)
+	th.set_stylebox("hover", "PopupMenu", tx.call("dbtn_pressed", 8))
+	th.set_stylebox("panel", "TooltipPanel", tx.call("tip", 6))
+	th.set_color("font_color", "TooltipLabel", INK)
 	return th
 
 func _build_setup() -> void:
@@ -75,7 +76,7 @@ func _build_setup() -> void:
 	var t := Label.new(); t.text = "Звитяга"
 	t.add_theme_font_override("font", Db.font(true))
 	t.add_theme_font_size_override("font_size", 46)
-	t.add_theme_color_override("font_color", Color("#7a4a10"))
+	t.add_theme_color_override("font_color", GOLD)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	setup_box.add_child(t)
 	var st := Label.new(); st.text = "Етап 1: тестовий бій. Виберіть суперника й армію."

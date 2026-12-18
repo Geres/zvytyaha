@@ -39,28 +39,42 @@ func _draw() -> void:
 	draw_circle(Vector2(0, -2), 24, col)
 	draw_arc(Vector2(0, -2), 24, 0, TAU, 40, Color("#d8a440"), 3)
 	if active:
-		draw_arc(Vector2(0, -2), 31, 0, TAU, 40, Color("#ffd54a"), 5)
+		draw_arc(Vector2(0, -2), 31, 0, TAU, 40, Color(1.0, 0.85, 0.3, 0.9), 3)
 	if target:
 		draw_arc(Vector2(0, -2), 31, 0, TAU, 40, Color("#ff5a3a"), 4)
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-	# значок кількості і смужка здоров'я над головою
+	# штандарт над загоном: блакитний — свій, рожево-червоний — ворог
 	var h := float(Db.U[u.t].h) * 1.55
-	var y := -h - 30.0
+	var top := -h - 50.0
+	var bw := 28.0; var bh := 30.0
+	var flag := Color("#8ec5f0") if me else Color("#f0a0a8")
+	if u.t == "captain":
+		flag = Color("#c7a0f0")
 	var lost: bool = me and u.count < u.n0
-	var txt := ("%d/%d" % [u.count, u.n0]) if lost else str(u.count)
-	var font := ThemeDB.fallback_font
-	var fs := 17
+	draw_line(Vector2(0, top - 6), Vector2(0, top + bh + 14), Color("#5a4630"), 2.0, true)
+	draw_rect(Rect2(-bw / 2 - 3, top - 4, bw + 6, 4), Color("#c9a040"))
+	var poly := PackedVector2Array([Vector2(-bw / 2, top), Vector2(bw / 2, top), Vector2(bw / 2, top + bh), Vector2(0, top + bh + 9), Vector2(-bw / 2, top + bh)])
+	draw_colored_polygon(poly, flag.darkened(0.35) if lost else flag)
+	var ol := poly.duplicate(); ol.append(poly[0])
+	draw_polyline(ol, Color("#c9a040"), 1.5, true)
+	var font := Db.font(true)
+	var txt := str(u.count)
+	var fs := 18 if txt.length() < 4 else 14
 	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var w := maxf(40.0, tw + 14.0)
-	var bg := Color("#5a1414") if lost else (Color("#1f3f9a") if me else Color("#8a1f17"))
-	draw_rect(Rect2(-w / 2, y, w, 22), bg)
-	draw_rect(Rect2(-w / 2, y, w, 22), Color(1, 1, 1, 0.85), false, 1.5)
-	draw_string(font, Vector2(-tw / 2, y + 17), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+	draw_string(font, Vector2(-tw / 2, top + bh / 2 + 6), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("#1a2230") if not lost else Color("#fff0e0"))
+	# смужка здоров'я під штандартом
 	var f := clampf(float(u.total()) / float(u.n0 * u.hp_max()), 0.0, 1.0)
-	var hc := Color("#5fd35a") if f > 0.66 else (Color("#f2c94c") if f > 0.33 else Color("#ef5a4a"))
-	draw_rect(Rect2(-w / 2, y + 24, w, 6), Color(0, 0, 0, 0.6))
-	draw_rect(Rect2(-w / 2, y + 24, w * f, 6), hc)
+	var hc := Color("#e8c77a") if f > 0.5 else (Color("#e8902a") if f > 0.25 else Color("#e0402a"))
+	draw_rect(Rect2(-24, top + bh + 14, 48, 6), Color(0.1, 0.05, 0.05, 0.85))
+	draw_rect(Rect2(-24, top + bh + 14, 48 * f, 6), hc)
+	draw_rect(Rect2(-24, top + bh + 14, 48, 6), Color("#c9a040"), false, 1.0)
 	if u.rk > 0:
-		draw_circle(Vector2(-w / 2 - 12, y + 11), 11, Color("#e8b23a"))
-		var rs := str(u.rk)
-		draw_string(font, Vector2(-w / 2 - 12 - font.get_string_size(rs, 0, -1, 14).x / 2, y + 16), rs, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#2a1c00"))
+		_star(Vector2(bw / 2 + 2, top - 2), 7.0)
+
+func _star(p: Vector2, r: float) -> void:
+	var a := PackedVector2Array()
+	for i in 10:
+		var rr := r if i % 2 == 0 else r * 0.45
+		var ang := -PI / 2 + i * PI / 5
+		a.append(p + Vector2(cos(ang), sin(ang)) * rr)
+	draw_colored_polygon(a, Color("#ffd54a"))

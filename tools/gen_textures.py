@@ -71,11 +71,11 @@ def grass(size=512):
 # ---------- земля ----------
 def dirt(size=512):
     n = fbm(size, 5, 5, 21)
-    col = mix((70, 52, 34), (132, 104, 70), n)
+    col = mix((84, 50, 32), (150, 98, 62), n)
     img = np.clip(col[..., ::-1], 0, 255).astype(np.uint8).copy()
-    for _ in range(700):
-        x, y = rng.integers(0, size, 2); r = int(rng.integers(1, 4))
-        v = int(rng.integers(90, 170))
+    for _ in range(320):
+        x, y = rng.integers(0, size, 2); r = int(rng.integers(1, 3))
+        v = int(rng.integers(70, 120))
         cv2.ellipse(img, (int(x), int(y)), (r + 1, r), float(rng.random() * 180), 0, 360, (v - 30, v - 10, v), -1, cv2.LINE_AA)
     save('dirt.png', cv2.GaussianBlur(img, (0, 0), 0.7))
 
@@ -228,3 +228,76 @@ if __name__ == '__main__':
     grass(); dirt(); par = parchment(); panel(par); buttons(); rock()
     landscape(); landscape(name='bg_menu.png', dusk=True)
     print('ok', sorted(os.listdir(OUT)))
+
+
+# ---------- стиль 2: суцільна місцевість і темний інтерфейс ----------
+def ground(w=1024, h=640):
+    g = cv2.imread(os.path.join(OUT, 'grass.png')); d = cv2.imread(os.path.join(OUT, 'dirt.png'))
+    gt = np.tile(g, (h // 512 + 1, w // 512 + 1, 1))[:h, :w].astype(np.float32)
+    dt = np.tile(d, (h // 512 + 1, w // 512 + 1, 1))[:h, :w].astype(np.float32)
+    # стежка: звивиста смуга + плями
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    n = cv2.resize(fbm(512, 3, 4, 91), (w, h))
+    path = np.abs(yy - (h * 0.5 + 120 * np.sin(xx / w * 3.4 + 0.6) + 80 * (n - 0.5))) / (70 + 50 * n)
+    blobs = cv2.resize(fbm(512, 4, 4, 93), (w, h))
+    m = np.clip(1.4 - path, 0, 1) + np.clip((blobs - 0.66) * 5, 0, 1)
+    m = cv2.GaussianBlur(np.clip(m, 0, 1), (0, 0), 6)[..., None]
+    dark = cv2.resize(fbm(512, 3, 3, 95), (w, h))[..., None]
+    img = gt * (0.82 + 0.3 * dark) * (1 - m) + dt * 1.05 * m
+    # кущики трави вздовж краю стежки
+    edge = ((m[..., 0] > 0.15) & (m[..., 0] < 0.45))
+    ys, xs = np.nonzero(edge)
+    for i in rng.choice(len(ys), size=min(1500, len(ys)), replace=False):
+        x, y = int(xs[i]), int(ys[i]); c = mix((40, 70, 26), (130, 150, 60), np.array(rng.random()))
+        cv2.line(img, (x, y), (x + int(rng.integers(-3, 4)), y - int(rng.integers(5, 12))), bgr(c), 1, cv2.LINE_AA)
+    save('ground.png', np.clip(img, 0, 255).astype(np.uint8))
+
+
+def charcoal(w, h, seed):
+    n = cv2.resize(fbm(256, 4, 5, seed), (w, h))
+    col = mix((22, 21, 20), (46, 42, 36), n)
+    return np.clip(col[..., ::-1], 0, 255).astype(np.uint8).copy()
+
+
+def thin_gold(img, m):
+    h, w = img.shape[:2]
+    a = (255,) if img.shape[2] == 4 else ()
+    cv2.rectangle(img, (m, m), (w - 1 - m, h - 1 - m), (60, 130, 190) + a, 1, cv2.LINE_AA)
+    cv2.rectangle(img, (m + 1, m + 1), (w - 2 - m, h - 2 - m), (110, 190, 232) + a, 1, cv2.LINE_AA)
+    cv2.rectangle(img, (m + 4, m + 4), (w - 5 - m, h - 5 - m), (50, 100, 150) + a, 1, cv2.LINE_AA)
+
+
+def dark_ui():
+    s = 192; p = charcoal(s, s, 101)
+    yy = np.linspace(0, 1, s, dtype=np.float32)[:, None, None]
+    p = np.clip(p * (1.15 - 0.3 * yy), 0, 255).astype(np.uint8)
+    rgba = cv2.cvtColor(p, cv2.COLOR_BGR2BGRA); rgba[..., 3] = 236
+    thin_gold(rgba, 2)
+    for (cx, cy) in [(s // 2, 3), (s // 2, s - 4)]:
+        pts = np.array([[cx - 7, cy], [cx, cy - 4], [cx + 7, cy], [cx, cy + 4]], np.int32)
+        cv2.fillPoly(rgba, [pts], (110, 190, 232, 255), cv2.LINE_AA)
+    cv2.imwrite(os.path.join(OUT, 'panel_dark.png'), rgba)
+    # синя підказка
+    t = np.zeros((128, 128, 3), np.float32); yy = np.linspace(0, 1, 128, dtype=np.float32)[:, None, None]
+    t[:] = np.array((64, 40, 26), np.float32) * (1 - yy) + np.array((40, 26, 18), np.float32) * yy
+    t = cv2.cvtColor(t.astype(np.uint8), cv2.COLOR_BGR2BGRA); t[..., 3] = 240; thin_gold(t, 1)
+    cv2.imwrite(os.path.join(OUT, 'tip.png'), t)
+    # темні кнопки
+    w, h = 160, 52
+    def mk(name, top, bot, rim=True, k=1.0):
+        yy = np.linspace(0, 1, h, dtype=np.float32)[:, None, None]
+        im = (np.array(top, np.float32) * (1 - yy) + np.array(bot, np.float32) * yy) * k
+        im = im + (charcoal(w, h, 111).astype(np.float32) - 32) * 0.6
+        im = cv2.cvtColor(np.clip(im, 0, 255).astype(np.uint8), cv2.COLOR_BGR2BGRA)
+        if rim: thin_gold(im, 0)
+        else: cv2.rectangle(im, (0, 0), (w - 1, h - 1), (90, 90, 90, 255), 1, cv2.LINE_AA)
+        cv2.imwrite(os.path.join(OUT, name), im)
+    mk('dbtn.png', (52, 48, 44), (26, 24, 22))
+    mk('dbtn_hover.png', (72, 66, 56), (36, 32, 28))
+    mk('dbtn_pressed.png', (120, 70, 36), (70, 40, 20))
+    mk('dbtn_disabled.png', (40, 40, 40), (30, 30, 30), rim=False)
+
+
+if __name__ == '__main__':
+    ground(); dark_ui(); print('style2 ok')
+
