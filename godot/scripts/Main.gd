@@ -514,7 +514,7 @@ func _update_preview() -> void:
 	var fo := []
 	for st in f.st:
 		fo.append("%s ×%d" % [Db.U[st[0]].n, int(st[1])])
-	preview.text = "[b]Ви:[/b] %s, Архівампір\n[b]Суперник:[/b] %s" % [", ".join(me), ", ".join(fo)]
+	preview.text = "[b]Ви:[/b] %s, Герой\n[b]Суперник:[/b] %s" % [", ".join(me), ", ".join(fo)]
 
 func _start() -> void:
 	map_key = ""
