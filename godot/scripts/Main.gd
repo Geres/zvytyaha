@@ -79,6 +79,10 @@ func _hero_stats(lv: int) -> void:
 func _map_battle(key: String, st: Array, title: String) -> void:
 	map_key = key
 	_hero_stats(G.lvl)
+	var bb := G.bonus()
+	battle.hero_int += int(bb.int)
+	battle.mana_max = 20 + 4 * (G.lvl - 1) + 2 * battle.hero_int + int(bb.mana)
+	battle.hb = bb
 	map.visible = false; map.set_world(false)
 	battle.visible = true; battle.set_world(true)
 	battle.ranks = G.ranks()
@@ -306,6 +310,15 @@ func _mapshot() -> void:
 	sc.scroll_vertical = 2000
 	await get_tree().create_timer(0.4).timeout
 	get_viewport().get_texture().get_image().save_png("/tmp/zv_map7.png")
+	map.close_castle()
+	for id in ["excal", "aegis2", "general", "weapon.2.fire", "ring.3.kings", "boots.1.wind", "cloak.3.shade", "mount.2.drake", "tome"]: G.give_item(id)
+	map.open_hero()
+	await get_tree().create_timer(0.3).timeout
+	map.hero_pc._equip(0); map.hero_pc._equip(0); map.hero_pc._equip(0)
+	map.hero_pc.sel = "bag:0"; map.hero_pc.refresh()
+	print("EQ ", G.eq, " BONUS ", G.bonus(), " lead ", G.lead_total())
+	await get_tree().create_timer(1.0).timeout
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_hero.png")
 	get_tree().quit()
 
 func _shot() -> void:
@@ -404,6 +417,7 @@ func _update_preview() -> void:
 func _start() -> void:
 	map_key = ""
 	battle.ranks = {}
+	battle.hb = {}
 	_hero_stats(int(lvl_spin.value))
 	setup_box.get_parent().get_parent().visible = false
 	menu_bg.visible = false

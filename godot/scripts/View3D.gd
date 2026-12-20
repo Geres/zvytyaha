@@ -171,7 +171,7 @@ func _model(t: String) -> Dictionary:
 	var ab: Array = u.ab
 	var res := {"kind": "sprite"}
 	if t == "captain":
-		return {"kind": "model", "file": "Knight", "keep": ["1H_Sword", "Badge_Shield"], "idle": "Idle", "atk": "1H_Melee_Attack_Slice_Diagonal", "n": 1, "scale": 0.72, "tint": Color(0.75, 0.55, 0.85)}
+		return {"kind": "model", "file": "Knight", "keep": ["1H_Sword", "Badge_Shield"], "idle": "Idle", "atk": "1H_Melee_Attack_Slice_Diagonal", "n": 1, "scale": 0.72, "tint": Color(0.8, 0.88, 1.0)}
 	if MONSTERS.has(t):
 		var mo: Array = MONSTERS[t]
 		var fl: bool = mo.size() > 4 and mo[4]

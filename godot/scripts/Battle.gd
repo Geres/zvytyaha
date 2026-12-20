@@ -196,7 +196,7 @@ func U(u: BUnit) -> Dictionary:
 	return Db.U[u.t]
 
 func spd(u: BUnit) -> int:
-	return maxi(1, int(U(u).sp) + u.b_sp)
+	return maxi(1, int(U(u).sp) + u.b_sp + (int(hb.get("spd", 0)) if u.side == "me" else 0))
 
 func ini(u: BUnit) -> int:
 	return int(U(u).init)
@@ -209,10 +209,10 @@ func aura_b(u: BUnit) -> int:
 	return 0
 
 func atk_of(u: BUnit) -> int:
-	return int(U(u).a) + u.rk + aura_b(u)
+	return int(U(u).a) + u.rk + aura_b(u) + (int(hb.get("atk", 0)) if u.side == "me" else 0)
 
 func def_of(u: BUnit) -> int:
-	return int(U(u).d) + u.b_d + u.rk + (4 if u.def else 0) + aura_b(u)
+	return int(U(u).d) + u.b_d + u.rk + (4 if u.def else 0) + aura_b(u) + (int(hb.get("def", 0)) if u.side == "me" else 0)
 
 func reach(s: BUnit) -> Dictionary:
 	var sp := spd(s) - s.mv
@@ -291,6 +291,7 @@ func roll(a: BUnit, b: BUnit, mult: float, rg: bool) -> int:
 	if a.has("rage") and a.count < a.n0 / 2.0: mult *= 1.5
 	mult *= 1.0 + 0.1 * a.mor + 0.05 * a.rk
 	if a.has("holy") and Db.align_of(b.t) == "evil": mult *= 1.5
+	if rg and a.side == "me": mult *= 1.0 + float(hb.get("rng", 0))
 	return maxi(1, roundi(base * mod * mult))
 
 func strike(a: BUnit, b: BUnit, mult: float, verb: String, rg := false) -> void:
@@ -300,7 +301,8 @@ func strike(a: BUnit, b: BUnit, mult: float, verb: String, rg := false) -> void:
 		add_log("%s ухилилися від удару (%s)" % [b.name(), a.name().to_lower()], b.side)
 		return
 	var cr := ""
-	if a.has("crit") and randf() < 0.2:
+	var crc := (0.2 if a.has("crit") else 0.0) + (float(hb.get("crit", 0)) if a.side == "me" else 0.0)
+	if crc > 0.0 and randf() < crc:
 		mult *= 2; cr = " Критичний удар!"; float_txt(a, "Крит!", Color("#ffe27a"), -14)
 	var d := roll(a, b, mult, rg)
 	var before := b.count
@@ -317,7 +319,7 @@ func strike(a: BUnit, b: BUnit, mult: float, verb: String, rg := false) -> void:
 		add_log("%s оглушені й пропустять хід" % b.name(), a.side)
 	if (a.has("drain") or a.drain_b) and a.count > 0:
 		var was := a.count
-		var gain := mini(a.n0 * a.hp_max() - a.total(), roundi(real * 0.5))
+		var gain := mini(a.n0 * a.hp_max() - a.total(), roundi(real * (1.0 if a.side == "me" and int(hb.get("drain", 0)) > 0 else 0.5)))
 		if gain > 0:
 			a.set_total(a.total() + gain)
 			float_txt(a, "+%d" % gain, Color("#c9ffc0"), -14)
@@ -372,6 +374,7 @@ func start(my_army: Array, foe_st: Array, title: String) -> void:
 	units.append(BUnit.new("captain", "me", 1, 3, 1, 0))
 	for u in units:
 		if u.side == "me" and ranks.has(u.t): u.rk = int(ranks[u.t])
+		if u.side == "me" and u.shots > 0: u.shots += int(hb.get("shots", 0))
 	i = 0
 	for st in foe_st:
 		units.append(BUnit.new(st[0], "foe", Db.FSLOT[i][0], Db.FSLOT[i][1], int(st[1])))
@@ -504,7 +507,8 @@ func ai(s: BUnit) -> void:
 		add_log("%s чекають" % s.name(), s.side)
 	await _pause(0.3)
 
-var ranks := {}   # тип -> ранг загону (з пригоди)
+var ranks := {}
+var hb := {}     # бонуси спорядження героя: atk, def, spd, shots, rng, crit, drain, spell   # тип -> ранг загону (з пригоди)
 
 func survivors() -> Array:
 	var out := []
@@ -556,7 +560,7 @@ func _pause(t: float) -> void:
 
 # ---------- заклинання ----------
 func spv(sp: Dictionary) -> int:
-	return roundi(sp.v * (1.0 + 0.04 * hero_int))
+	return roundi(sp.v * (1.0 + 0.04 * hero_int) * (1.0 + float(hb.get("spell", 0))))
 
 func spc(sp: Dictionary) -> int:
 	return maxi(1, int(sp.cost) - hero_int / 10)

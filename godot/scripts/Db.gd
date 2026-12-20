@@ -11,6 +11,16 @@ var SLOT: Array = []
 var FSLOT: Array = []
 var ROCKS: Array = []
 var REGS: Array = []
+var ITEMS: Dictionary = {}
+var GEN := {1: [], 2: [], 3: []}
+var _icon_cache := {}
+
+func item_icon(id: String) -> Texture2D:
+	if not _icon_cache.has(id):
+		var im := Image.new()
+		im.load_svg_from_string(String(ITEMS.items[id].svg), 1.0)
+		_icon_cache[id] = ImageTexture.create_from_image(im)
+	return _icon_cache[id]
 var MORN: Dictionary = {}
 var START_ARMY: Dictionary = {}
 var FIG: Dictionary = {}      # межі фігурок у координатах SVG
@@ -23,6 +33,10 @@ func _ready() -> void:
 	U = j.units; ABL = j.abl; RACE = j.race; ALIGN = j.align; HATE = j.hate
 	SPELLS = j.spells; SLOT = j.slot; FSLOT = j.fslot; ROCKS = j.rocks
 	REGS = j.regs; MORN = j.morn; START_ARMY = j.army
+	ITEMS = JSON.parse_string(FileAccess.get_file_as_string("res://data/items.json"))
+	for id in ITEMS.items:
+		var tr := int(ITEMS.items[id].tier)
+		if tr < 4: GEN[tr].append(id)
 	FIG = JSON.parse_string(FileAccess.get_file_as_string("res://data/figs.json"))
 
 func fig_tex(t: String, side: String) -> Texture2D:

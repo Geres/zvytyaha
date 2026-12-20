@@ -287,6 +287,17 @@ func _generate() -> void:
 		if free.is_empty(): break
 		var v: Vector2i = free.pop_at(rng.randi() % free.size())
 		objs[v] = {"kind": "chest", "key": "%d:chest:%d,%d" % [G.land, v.x, v.y], "gold": 150 + 50 * (rng.randi() % 6)}
+		if rng.randf() < 0.45: objs[v].item = G.roll_item(int(R.get("t", 0)), rng)
+	# легендарні артефакти цієї землі — золоті кулі
+	var legs := []
+	for src in [Db.ITEMS.leg_at, Db.ITEMS.leg_at2]:
+		var lv = src.get(str(G.land))
+		if lv is String: legs.append(lv)
+		elif lv is Array: legs.append_array(lv)
+	for lid in legs:
+		if free.is_empty(): break
+		var v: Vector2i = free.pop_at(rng.randi() % free.size())
+		objs[v] = {"kind": "art", "key": "%d:art:%s" % [G.land, lid], "item": lid}
 	for i in 5:
 		if free.is_empty(): break
 		var v: Vector2i = free.pop_at(rng.randi() % free.size())
@@ -479,6 +490,14 @@ func _spawn_obj(v: Vector2i) -> void:
 			var c := _scene("props/crate_open.gltf").instantiate() as Node3D; bview._crisp(c); c.scale = Vector3.ONE * 2.2; root.add_child(c)
 			var s := _scene("props/sack.gltf").instantiate() as Node3D; bview._crisp(s); s.position = Vector3(0.6, 0, 0.3); s.scale = Vector3.ONE * 1.6; root.add_child(s)
 			_glow(root, Color("#ffd54a"))
+		"art":
+			var orb := MeshInstance3D.new(); var sph := SphereMesh.new(); sph.radius = 0.32; sph.height = 0.64; orb.mesh = sph
+			var om := StandardMaterial3D.new(); om.albedo_color = Color("#ffd24a"); om.emission_enabled = true; om.emission = Color("#ffb020"); om.emission_energy_multiplier = 1.6
+			orb.material_override = om; orb.position.y = 0.9; root.add_child(orb)
+			var ped := MeshInstance3D.new(); var pcm := CylinderMesh.new(); pcm.top_radius = 0.25; pcm.bottom_radius = 0.38; pcm.height = 0.5; ped.mesh = pcm
+			var pmm := StandardMaterial3D.new(); pmm.albedo_color = Color("#8a8070"); ped.material_override = pmm; ped.position.y = 0.25; root.add_child(ped)
+			var ot := root.create_tween().set_loops(); ot.tween_property(orb, "position:y", 1.1, 1.0).set_trans(Tween.TRANS_SINE); ot.tween_property(orb, "position:y", 0.9, 1.0).set_trans(Tween.TRANS_SINE)
+			_glow(root, Color("#ffd24a"))
 		"flag":
 			var f := _scene("props/flag_yellow.gltf").instantiate() as Node3D; bview._crisp(f); f.scale = Vector3.ONE * 1.5; root.add_child(f)
 			_glow(root, Color("#fff2a0"))
@@ -526,7 +545,7 @@ func _glow(root: Node3D, col: Color) -> void:
 func _spawn_hero() -> void:
 	hero = Node3D.new(); world.add_child(hero)
 	hero.position = hex_pos(hero_pos)
-	var spec := {"kind": "model", "file": "Knight", "keep": ["1H_Sword", "Badge_Shield"], "idle": "Idle", "atk": "", "n": 1, "scale": 0.72, "tint": Color(0.8, 0.88, 1.0)}
+	var spec: Dictionary = bview._model("captain")
 	var m: Node3D = bview._make_model(spec); hero.add_child(m); m.rotation.y = PI / 2
 	hero_models = [m]
 	bview.play(m, "Idle", true)
@@ -613,7 +632,7 @@ func _preview(v: Vector2i) -> void:
 	path_preview = find_path(hero_pos, v) if inside(v) and not busy else []
 
 func go_to(v: Vector2i) -> void:
-	if busy or panel.visible or castle_open():
+	if busy or panel.visible or castle_open() or hero_open():
 		return
 	var pth := find_path(hero_pos, v)
 	if pth.is_empty():
@@ -637,8 +656,15 @@ func go_to(v: Vector2i) -> void:
 		G.hero = hero_pos; G.pos[G.land] = [step.x, step.y]
 		if o != null and not G.done.has(o.get("key", "~")):
 			if o.kind == "chest":
-				G.gold += int(o.gold); G.done[o.key] = true; _remove_obj(step)
-				_hint("Скриня: +%d золота." % int(o.gold))
+				var cg := int(int(o.gold) * (1.0 + G.bonus().gold))
+				G.gold += cg; G.done[o.key] = true; _remove_obj(step)
+				var msg2 := "Скриня: +%d золота." % cg
+				if o.has("item"):
+					G.give_item(o.item); msg2 += " Знайдено: %s!" % G.item(o.item).n
+				_hint(msg2)
+			elif o.kind == "art":
+				G.give_item(o.item); G.done[o.key] = true; _remove_obj(step)
+				_hint("Легендарний артефакт: %s! Відкрийте вікно героя (I), щоб вдягнути." % G.item(o.item).n)
 			elif o.kind == "flag":
 				G.lead += int(o.lead); G.done[o.key] = true; _remove_obj(step)
 				_hint("Знак лідерства: +%d до лідерства." % int(o.lead))
@@ -690,6 +716,21 @@ func _interact(v: Vector2i) -> void:
 				"snow": "Північне селище", "swamp": "Поселення ящерів", "dead": "Мертве селище", "volcano": "Пекельне поселення"}
 			_show_panel("[b][color=#e8c77a]%s[/color][/b]\nМешканці вітають героя." % VN.get(biome, "Село"), [["Гаразд (A)", _hide_panel]])
 
+# ---------- вікно героя ----------
+var hero_pc: Control
+func open_hero() -> void:
+	if hero_pc == null:
+		hero_pc = preload("res://scripts/HeroPanel.gd").new(bview)
+		hero_pc.closed.connect(func(): hero_pc.visible = false; refresh())
+		hero_pc.changed.connect(refresh)
+		add_child(hero_pc)
+	else:
+		hero_pc.refresh()
+	hero_pc.visible = true
+
+func hero_open() -> bool:
+	return hero_pc != null and hero_pc.visible
+
 # ---------- замок: найм військ ----------
 const MAX_STACKS := 5
 var castle_pc: PanelContainer
@@ -716,7 +757,7 @@ func castle_open() -> bool:
 	return castle_pc != null and castle_pc.visible
 
 func max_of(t: String) -> int:
-	return int(G.lead / maxi(1, int(Db.U[t].get("lead", 1))))
+	return int(G.lead_total() / maxi(1, int(Db.U[t].get("lead", 1))))
 
 func have_of(t: String) -> int:
 	for a in G.army:
@@ -749,7 +790,7 @@ func dismiss(t: String) -> void:
 	_fill_castle(); refresh()
 
 func _fill_castle(focus_t := "") -> void:
-	castle_head.text = "[b][color=#e8c77a]%s · найм, гарнізон і казарма[/color][/b]\nЗолото: [b]%d[/b]   Лідерство: [b]%d[/b]   Загонів: [b]%d/%d[/b]\n[color=#bfb39a]Кількість кожного загону обмежена лідерством героя. Ціна вказана за одного воїна.[/color]" % [R.castle, G.gold, G.lead, G.army.size(), MAX_STACKS]
+	castle_head.text = "[b][color=#e8c77a]%s · найм, гарнізон і казарма[/color][/b]\nЗолото: [b]%d[/b]   Лідерство: [b]%d[/b]   Загонів: [b]%d/%d[/b]\n[color=#bfb39a]Кількість кожного загону обмежена лідерством героя. Ціна вказана за одного воїна.[/color]" % [R.castle, G.gold, G.lead_total(), G.army.size(), MAX_STACKS]
 	for c in castle_list.get_children(): c.queue_free()
 	var focus_btn: Button = null
 	var shop: Array = R.get("shop", [])
@@ -896,8 +937,14 @@ func battle_done(key: String, res: String, survivors: Array) -> void:
 	if res == "win":
 		G.army = survivors
 		var g: Dictionary = R.groups[objs[o_v].g]
-		G.done[key] = true; G.gold += int(g.gold)
-		msg = "Перемога! +%d золота, +%d досвіду.%s" % [int(g.gold), int(g.exp), G.add_exp(int(g.exp))]
+		var bb := G.bonus()
+		var wg := int(int(g.gold) * (1.0 + bb.gold)); var wx := int(int(g.exp) * (1.0 + bb.xp))
+		G.done[key] = true; G.gold += wg
+		msg = "Перемога! +%d золота, +%d досвіду.%s" % [wg, wx, G.add_exp(wx)]
+		var drng := RandomNumberGenerator.new(); drng.randomize()
+		if objs[o_v].get("guard", false) or drng.randf() < 0.35:
+			var did := G.roll_item(int(R.get("t", 0)) + (2 if objs[o_v].get("guard", false) else 0), drng)
+			G.give_item(did); msg += " Трофей: %s!" % G.item(did).n
 		var types := []
 		for a in survivors: types.append(a[0])
 		var ups := G.give_ux(types, maxi(20, int(g.exp) / 2))
@@ -928,6 +975,7 @@ func _build_ui() -> void:
 	top_lbl = RichTextLabel.new(); top_lbl.bbcode_enabled = true; top_lbl.position = Vector2(28, 16); top_lbl.size = Vector2(760, 34)
 	top_lbl.add_theme_font_size_override("normal_font_size", 19); top_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(top_lbl)
 	var menu := Button.new(); menu.text = "Меню (Start)"; menu.position = Vector2(1120, 10); menu.size = Vector2(140, 40); menu.pressed.connect(func(): to_menu.emit()); add_child(menu)
+	var hb := Button.new(); hb.text = "Герой (I)"; hb.position = Vector2(860, 10); hb.size = Vector2(120, 40); hb.pressed.connect(open_hero); add_child(hb)
 	var sv := Button.new(); sv.text = "Зберегти"; sv.position = Vector2(990, 10); sv.size = Vector2(120, 40); sv.pressed.connect(func(): G.save(); _hint("Гру збережено.")); add_child(sv)
 	var t := Label.new(); t.text = "Армія"; t.position = Vector2(1014, 74); t.add_theme_font_override("font", Db.font(true)); t.add_theme_font_size_override("font_size", 22)
 	t.add_theme_color_override("font_color", Color("#e8c77a")); add_child(t)
@@ -959,7 +1007,7 @@ func _hint(t: String) -> void:
 	hint_lbl.text = t
 
 func refresh() -> void:
-	top_lbl.text = "[b][color=#e8c77a]%s[/color][/b]   Золото: [b]%d[/b]   Лідерство: [b]%d[/b]   Рівень: [b]%d[/b] (%d/%d)" % [R.name, G.gold, G.lead, G.lvl, G.exp, G.exp_next()]
+	top_lbl.text = "[b][color=#e8c77a]%s[/color][/b]   Золото: [b]%d[/b]   Лідерство: [b]%d[/b]   Рівень: [b]%d[/b] (%d/%d)" % [R.name, G.gold, G.lead_total(), G.lvl, G.exp, G.exp_next()]
 	var s := ""
 	for a in G.army:
 		var rk := G.rank_of(a[0])
@@ -1002,7 +1050,7 @@ func pick(screen: Vector2) -> Vector2i:
 	return best if bd < HR else Vector2i(-1, -1)
 
 func _gui_input(e: InputEvent) -> void:
-	if not visible or castle_open(): return
+	if not visible or castle_open() or hero_open(): return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		accept_event(); cursor_on = false
 		var v := pick(e.position)
@@ -1019,7 +1067,11 @@ func _gui_input(e: InputEvent) -> void:
 			hover = v; _preview(v); refresh()
 
 func _input(e: InputEvent) -> void:
-	if not visible: return
+	if not visible or hero_open(): return
+	if e is InputEventKey and e.pressed and e.keycode == KEY_I and not castle_open() and not panel.visible:
+		open_hero(); get_viewport().set_input_as_handled(); return
+	if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_Y and not castle_open() and not panel.visible:
+		open_hero(); get_viewport().set_input_as_handled(); return
 	if castle_open():
 		if (e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE) or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_B):
 			close_castle(); get_viewport().set_input_as_handled()

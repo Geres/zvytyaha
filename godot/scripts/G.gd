@@ -51,7 +51,7 @@ func new_game() -> void:
 	army = []
 	for t in Db.START_ARMY:
 		army.append([t, int(Db.START_ARMY[t])])
-	hero = Vector2i(-1, -1); done = {}; started = true; pos = {}; visited = {0: true}; from_land = -1; ux = {}; gar = {}
+	hero = Vector2i(-1, -1); done = {}; started = true; pos = {}; visited = {0: true}; from_land = -1; ux = {}; gar = {}; bag = []; eq = {}; alv = {}; found = {}
 	save()
 
 func exp_next() -> int:
@@ -73,7 +73,7 @@ func save() -> void:
 	if f == null:
 		return
 	f.store_string(JSON.stringify({"land": land, "gold": gold, "lvl": lvl, "exp": exp, "lead": lead, "army": army,
-		"hero": [hero.x, hero.y], "done": done.keys(), "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "v": 2}))
+		"hero": [hero.x, hero.y], "done": done.keys(), "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "v": 2}))
 
 func load_game() -> bool:
 	if not has_save():
@@ -107,8 +107,87 @@ func load_game() -> bool:
 		var arr := []
 		for a in gd[k]: arr.append([str(a[0]), int(a[1])])
 		gar[int(k)] = arr
+	bag = []
+	for x in j.get("bag", []):
+		if Db.ITEMS.items.has(str(x)): bag.append(str(x))
+	eq = {}
+	var ed: Dictionary = j.get("eq", {})
+	for k in ed:
+		if Db.ITEMS.items.has(str(ed[k])): eq[str(k)] = str(ed[k])
+	alv = {}
+	var ad: Dictionary = j.get("alv", {})
+	for k in ad: alv[str(k)] = int(ad[k])
+	found = {}
+	for x in j.get("found", []): found[str(x)] = true
 	started = true
 	return true
 
 func reg() -> Dictionary:
 	return Db.REGS[land]
+
+# ---------- спорядження героя ----------
+var bag: Array = []           # id предметів у сумці
+var eq := {}                  # слот -> id
+var alv := {}                 # id -> рівень покращення 1..5
+var found := {}               # id -> true, уже знайдені
+const AMAX := 5
+
+func item(id: String) -> Dictionary:
+	return Db.ITEMS.items[id]
+
+func lv_of(id: String) -> int:
+	return clampi(int(alv.get(id, 1)), 1, AMAX)
+
+func fx_of(id: String) -> Dictionary:
+	var m := 1.0 + 0.25 * (lv_of(id) - 1)
+	var out := {}
+	var fx: Dictionary = item(id).fx
+	for k in fx:
+		var v: float = float(fx[k])
+		if k == "drain" or v < 0: out[k] = v
+		elif absf(v) >= 1.0: out[k] = roundf(v * m)
+		else: out[k] = roundf(v * m * 100.0) / 100.0
+	return out
+
+const FXN := {"int": "інтелект +%s", "atk": "атака %s", "def": "захист %s", "lead": "лідерство +%s", "mana": "мана +%s", "spell": "сила заклинань +%s%%",
+	"gold": "золото +%s%%", "shots": "стрільцям +%s пострілів", "rng": "шкода стрільців +%s%%", "spd": "швидкість військ +%s", "drain": "вампіризм лікує на всю шкоду",
+	"xp": "досвід героя +%s%%", "crit": "шанс критичного удару +%s%%"}
+
+func ds_of(id: String) -> String:
+	var parts := []
+	var fx := fx_of(id)
+	for k in fx:
+		var v: float = fx[k]
+		var t: String = FXN.get(k, k + " %s")
+		if k == "drain": parts.append(t)
+		elif k in ["spell", "gold", "rng", "xp", "crit"]: parts.append(t % str(roundi(v * 100)))
+		elif k in ["atk", "def"]: parts.append(t % (("+" if v > 0 else "") + str(int(v))))
+		else: parts.append(t % str(int(v)))
+	return ", ".join(parts)
+
+func bonus() -> Dictionary:
+	var b := {"int": 0.0, "atk": 0.0, "def": 0.0, "lead": 0.0, "mana": 0.0, "spell": 0.0, "drain": 0.0, "spd": 0.0, "shots": 0.0, "rng": 0.0, "gold": 0.0, "xp": 0.0, "crit": 0.0}
+	for sl in eq:
+		var id: String = eq[sl]
+		if id == "": continue
+		var fx := fx_of(id)
+		for k in fx: b[k] = float(b.get(k, 0.0)) + float(fx[k])
+	return b
+
+func lead_total() -> int:
+	return lead + int(bonus().lead)
+
+func price_of(id: String) -> int:
+	return int(Db.ITEMS.rar[int(item(id).tier)].p) * lv_of(id)
+
+func give_item(id: String) -> void:
+	bag.append(id); found[id] = true
+
+# випадковий предмет для землі рівня t (0..10): чим далі, тим рідкісніший
+func roll_item(t: int, rng: RandomNumberGenerator) -> String:
+	var r := rng.randf()
+	var p3 := minf(0.6, 0.05 + 0.1 * t); var p1 := maxf(0.0, 0.8 - 0.15 * t)
+	var tier := 3 if r < p3 else (1 if r < p3 + p1 else 2)
+	var pool: Array = Db.GEN[tier].filter(func(x): return not found.has(x))
+	if pool.is_empty(): pool = Db.GEN[tier]
+	return pool[rng.randi() % pool.size()]
