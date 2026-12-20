@@ -1099,9 +1099,9 @@ func battle_done(key: String, res: String, survivors: Array) -> void:
 			if sk_n > 0:
 				var placed := false
 				for a in G.army:
-					if a[0] == "skeleton": a[1] = mini(int(a[1]) + sk_n, max_of("skeleton")); placed = true
-				if not placed and G.army.size() < G.max_stacks(): G.army.append(["skeleton", mini(sk_n, max_of("skeleton"))]); placed = true
-				if placed: msg += " Некромантія підняла %d скелетів." % sk_n
+					if a[0] == "boneshot": a[1] = mini(int(a[1]) + sk_n, max_of("boneshot")); placed = true
+				if not placed and G.army.size() < G.max_stacks(): G.army.append(["boneshot", mini(sk_n, max_of("boneshot"))]); placed = true
+				if placed: msg += " Некромантія підняла %d кістяних снайперів." % sk_n
 		if objs[o_v].get("guard", false) or drng.randf() < 0.35 + 0.1 * G.skr("loot"):
 			var did := G.roll_item(int(R.get("t", 0)) + (2 if objs[o_v].get("guard", false) else 0), drng)
 			G.give_item(did); msg += " Трофей: %s!" % G.item(did).n

@@ -232,14 +232,15 @@ func _lineup() -> void:
 	setup_box.get_parent().get_parent().visible = false; menu_bg.visible = false
 	battle.visible = true; battle.set_world(true)
 	battle.start([["archer", 1]], [["archer", 1]], "lineup")
+	for u in battle.units: battle.view.squads[u].root.visible = false
 	var v = battle.view
-	var ts := ["goblin", "orc", "warlord", "orcshaman", "troll", "demon", "imp", "succubus", "lizard", "lizmage", "naga", "yeti", "frostgiant", "dragonkin", "archer"]
+	var ts := ["archer", "sword", "knight", "paladin", "templar", "pike", "elf", "dwarf", "mage", "priest", "jarl", "inquis", "halberd", "boneshot", "wolfrider"]
 	for i in ts.size():
 		var spec: Dictionary = v._model(ts[i])
 		var m: Node3D = v._make_model(spec)
-		m.position = v.hex_pos(2 + (i % 5) * 2, 2 + (i / 5) * 3); v.add_child(m); m.rotation.y = PI * 0.3
+		m.position = v.hex_pos(2, 2) + Vector3((i % 5) * 1.6, 0, (i / 5) * 1.9); v.add_child(m); m.rotation.y = PI * 0.12
 		v.play(m, spec.idle, true)
-	v.dist = 20.0; v.update_camera()
+	v.dist = 9.0; v.pitch = 28.0; v.target = v.hex_pos(2, 2) + Vector3(3.2, 0.6, 2.2); v.cam.h_offset = 0.0; v.cam.v_offset = 0.0; v.update_camera()
 	await get_tree().create_timer(1.5).timeout
 	get_viewport().get_texture().get_image().save_png("/tmp/zv_lineup.png")
 	get_tree().quit()

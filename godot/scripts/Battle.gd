@@ -274,6 +274,7 @@ func can_act(s: BUnit) -> bool:
 	return false
 
 func morale(t: String, types: Array) -> int:
+	if Db.has_ab(t, "nomorale"): return 0
 	var r: String = Db.U[t].race
 	var a := Db.align_of(t)
 	if types.size() > 1 and types.all(func(x): return Db.U[x].race == r):
@@ -366,7 +367,7 @@ func melee(a: BUnit, b: BUnit, moved := 0) -> void:
 
 func shoot(a: BUnit, b: BUnit) -> void:
 	a.shots -= 1
-	var m := 0.5 if dist(pos(a), pos(b)) > 6 and not me_b(a, "nodist", false) else 1.0
+	var m := 0.5 if dist(pos(a), pos(b)) > 6 and not me_b(a, "nodist", false) and not a.has("sniper") else 1.0
 	strike(a, b, m, "обстрілюють", true)
 	if a.has("double") and b.count > 0:
 		strike(a, b, m, "вдруге стріляють у", true)
@@ -379,7 +380,7 @@ func start(my_army: Array, foe_st: Array, title: String) -> void:
 	view.clear_units()
 	var types := []
 	for st in my_army:
-		if not types.has(st[0]):
+		if not types.has(st[0]) and not Db.has_ab(st[0], "nomorale"):
 			types.append(st[0])
 	var i := 0
 	for st in my_army:

@@ -186,6 +186,17 @@ func _model(t: String) -> Dictionary:
 	if GHOSTS.has(t):
 		var g: Array = GHOSTS[t]
 		return {"kind": "model", "file": g[0], "weapon": g[1], "keep": [], "idle": "Idle", "atk": g[2], "n": 2, "scale": 0.5, "tint": Color.WHITE, "ghost": Color(g[3])}
+	if t == "boneshot":
+		return {"kind": "model", "file": "Skeleton_Rogue", "keep": [], "attach": [["Bow_Evil", "l"]], "idle": "1H_Ranged_Aiming", "atk": "1H_Ranged_Shoot",
+			"n": 3, "scale": 0.5, "tint": Color("#b8ffb0")}
+	if Db.LOOKS.has(t):
+		var lk: Dictionary = Db.LOOKS[t]
+		var o2: Dictionary = u.get("opt", {})
+		var sp := {"kind": "model", "file": lk.base, "keep": lk.keep, "show": lk.show, "attach": lk.attach, "utex": lk.tex, "idle": lk.idle, "atk": lk.atk,
+			"scale": lk.scale, "tint": Color.WHITE, "n": 1 if o2.get("huge", false) else (2 if o2.get("big", false) or arch == "rider" else 3)}
+		if lk.has("mount"):
+			sp.mount = lk.mount; sp.scale = 0.42; sp.atk = "Attack"
+		return sp
 	if t in ["ballista", "flamecannon"]:
 		return {"kind": "model", "siege": t, "idle": "", "atk": "", "n": 1, "scale": 0.6, "tint": Color.WHITE}
 	if BEASTS.has(t):
@@ -285,6 +296,7 @@ const GHOSTS := {"ghost": ["Skeleton_Minion", "Skeleton_Blade", "1H_Melee_Attack
 	"banshee": ["Skeleton_Mage", "Skeleton_Staff", "Spellcast_Shoot", "#b8ffd0"], "wraith": ["Skeleton_Warrior", "Skeleton_Axe", "1H_Melee_Attack_Chop", "#a088d8"]}
 
 var _gray_cache := {}
+var _utex_mats := {}
 func _gray_tex(t: Texture2D) -> Texture2D:
 	if not _gray_cache.has(t):
 		var im := t.get_image()
@@ -398,6 +410,26 @@ func _beast(spec: Dictionary) -> Node3D:
 				mi.set_surface_override_material(si, m2)
 	return holder
 
+# частини спорядження, які показуємо лише тим загонам, кому вони пасують
+const ACCESSORIES := ["Knight_Helmet", "Knight_Cape", "Barbarian_Hat", "Barbarian_Cape", "Mage_Hat", "Mage_Cape", "Rogue_Cape"]
+
+# скакун із вершником: тварина Quaternius, на ній сидить людина KayKit
+func _rider(spec: Dictionary) -> Node3D:
+	var holder := Node3D.new()
+	var mt: Array = spec.mount
+	var beast := _beast({"path": "res://assets/quaternius/%s.glb" % mt[0], "tint": Color(mt[1]) if mt[1] != "" else Color.WHITE, "len": 1.7, "fly": false})
+	holder.add_child(beast)
+	var sp2 := spec.duplicate(); sp2.erase("mount")
+	var man := _make_model(sp2)
+	var box: Vector3 = beast.get_meta("box", Vector3(1.2, 1.0, 1.7))
+	man.position = Vector3(0, maxf(0.45, box.y * 0.62), -0.05)
+	holder.add_child(man)
+	var ap := _anim(man)
+	if ap and ap.has_animation("Sit_Chair_Idle"):
+		ap.get_animation("Sit_Chair_Idle").loop_mode = Animation.LOOP_LINEAR
+		ap.play("Sit_Chair_Idle")
+	return holder
+
 const WEAPON_MESHES := ["1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield", "1H_Sword", "2H_Sword",
 	"1H_Axe_Offhand", "Barbarian_Round_Shield", "1H_Axe", "2H_Axe", "Mug", "Spellbook", "Spellbook_open", "1H_Wand", "2H_Staff",
 	"Knife_Offhand", "1H_Crossbow", "2H_Crossbow", "Knife", "Throwable"]
@@ -413,12 +445,26 @@ func _make_model(spec: Dictionary) -> Node3D:
 		return _beast(spec)
 	if spec.has("siege"):
 		var sg := _siege(spec.siege); sg.scale = Vector3.ONE * 1.25; return sg
+	if spec.has("mount"):
+		return _rider(spec)
 	var inst := _scene("chars/%s.glb" % spec.file).instantiate() as Node3D
 	_crisp(inst)
 	var meshes := []; _find_all(inst, "MeshInstance3D", meshes)
+	var utex: Texture2D = Db.tex("units/" + spec.utex) if spec.has("utex") else null
 	for mi in meshes:
 		if mi.name in WEAPON_MESHES and not (mi.name in spec.keep):
 			mi.visible = false
+		if spec.has("show") and mi.name in ACCESSORIES and not (mi.name in spec.show):
+			mi.visible = false
+		if utex and not (mi.name in WEAPON_MESHES):
+			for s2 in mi.mesh.get_surface_count():
+				var mat0 = mi.get_active_material(s2)
+				if mat0 is StandardMaterial3D:
+					var key := "%s|%s" % [spec.utex, mat0.get_instance_id()]
+					if not _utex_mats.has(key):
+						var m3: StandardMaterial3D = mat0.duplicate(); m3.albedo_texture = utex; m3.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+						_utex_mats[key] = m3
+					mi.set_surface_override_material(s2, _utex_mats[key])
 		if spec.tint != Color.WHITE:
 			for s in mi.mesh.get_surface_count():
 				var mat = mi.get_active_material(s)
@@ -426,6 +472,15 @@ func _make_model(spec: Dictionary) -> Node3D:
 					var m2: StandardMaterial3D = mat.duplicate()
 					m2.albedo_color = spec.tint
 					mi.set_surface_override_material(s, m2)
+	if spec.has("attach") and spec.attach.size() > 0:
+		var sk2 := []; _find_all(inst, "Skeleton3D", sk2)
+		if sk2.size() > 0:
+			for at in spec.attach:
+				var ba2 := BoneAttachment3D.new(); ba2.bone_name = "handslot.%s" % at[1]
+				sk2[0].add_child(ba2)
+				var wp := (load("res://assets/quaternius/weapons/%s.glb" % at[0]) as PackedScene).instantiate() as Node3D
+				wp.scale = Vector3.ONE * 0.33   # зброя Quaternius утричі більша за KayKit, вісь та сама (+Y)
+				ba2.add_child(wp)
 	if spec.has("weapon"):
 		var sk := []; _find_all(inst, "Skeleton3D", sk)
 		if sk.size() > 0:

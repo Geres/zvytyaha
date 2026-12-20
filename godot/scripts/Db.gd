@@ -2,6 +2,7 @@ extends Node
 ## Дані гри, перенесені з браузерної версії: юніти, здібності, раси, загони ворогів, фігурки.
 
 var U: Dictionary = {}        # юніти
+var LOOKS: Dictionary = {}
 var ABL: Dictionary = {}      # здібності: ключ -> [назва, опис]
 var RACE: Dictionary = {}
 var ALIGN: Dictionary = {}
@@ -30,6 +31,7 @@ const FIG_SCALE := 2.0        # з якою роздільністю расте�
 
 func _ready() -> void:
 	var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/game.json"))
+	LOOKS = JSON.parse_string(FileAccess.get_file_as_string("res://data/looks.json"))
 	U = j.units; ABL = j.abl; RACE = j.race; ALIGN = j.align; HATE = j.hate
 	SPELLS = j.spells; SLOT = j.slot; FSLOT = j.fslot; ROCKS = j.rocks
 	REGS = j.regs; MORN = j.morn; START_ARMY = j.army
