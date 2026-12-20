@@ -188,10 +188,33 @@ func _build_setup() -> void:
 		_autotest.call_deferred()
 	if "--shot" in OS.get_cmdline_user_args():
 		_shot.call_deferred()
+	if "--beastshot" in OS.get_cmdline_user_args():
+		_beastshot.call_deferred()
 	if "--landshot" in OS.get_cmdline_user_args():
 		_landshot.call_deferred()
 	if "--mapshot" in OS.get_cmdline_user_args():
 		_mapshot.call_deferred()
+
+func _beastshot() -> void:
+	await get_tree().create_timer(0.5).timeout
+	_hero_stats(5)
+	setup_box.get_parent().get_parent().visible = false; menu_bg.visible = false
+	battle.visible = true; battle.set_world(true)
+	var sets := [[[["wolf", 10], ["bear", 5], ["unicorn", 4], ["raptor", 8], ["spider", 9]], [["reddragon", 1], ["hydra", 1], ["rhino", 3], ["giantbee", 12], ["scorp", 6]]],
+		[[["panther", 6], ["mammoth", 2], ["nightmare", 3], ["rat", 20], ["drake", 3]], [["golddragon", 1], ["basilisk", 3], ["snapper", 3], ["hound", 6], ["cerberus", 2]]]]
+	for i in sets.size():
+		battle.start(sets[i][0], sets[i][1], "звірі")
+		await get_tree().create_timer(2.0).timeout
+		get_viewport().get_texture().get_image().save_png("/tmp/zv_beast%d.png" % i)
+		battle.view.orbit(0, -14, -9)
+		await get_tree().create_timer(1.0).timeout
+		get_viewport().get_texture().get_image().save_png("/tmp/zv_beast%dz.png" % i)
+		battle.view.orbit(0, 14, 9)
+	battle._set_auto(true)
+	for k in 6:
+		await get_tree().create_timer(5.0).timeout
+		get_viewport().get_texture().get_image().save_png("/tmp/zv_bfight%d.png" % k)
+	get_tree().quit()
 
 func _landshot() -> void:
 	await get_tree().create_timer(0.5).timeout

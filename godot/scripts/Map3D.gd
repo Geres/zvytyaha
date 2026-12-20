@@ -378,6 +378,20 @@ func _build_world() -> void:
 			var p := hex_pos(v) + Vector3(0, -0.15, 0)
 			_inst("hex/hex_grass.gltf", p)
 			_inst("nature/%s.gltf" % ["mountain_A_grass_trees", "mountain_B_grass", "trees_A_large", "trees_B_large"][rng.randi() % 4], p, rng.randf() * TAU)
+	# дикі тварини для краси: пасуться на вільних луках
+	var WILD := {"meadow": ["Cow", "Horse", "Deer", "Donkey"], "forest": ["Deer", "Stag", "Fox"], "hills": ["Alpaca", "Stag", "Donkey"],
+		"steppe": ["Horse", "Bull", "Fox"], "desert": ["Alpaca", "Donkey"], "snow": ["Husky", "Stag", "Wolf"], "swamp": ["Frog", "Snake"]}
+	var wild: Array = WILD.get(biome, [])
+	var wrng := RandomNumberGenerator.new(); wrng.seed = 515 + G.land
+	var cells := ter.keys().filter(func(v): return ter[v] == "g" and not road.has(v) and not objs.has(v) and cube_dist(v, castle) > 3)
+	for i in mini(9, cells.size()) if wild.size() > 0 else 0:
+		var v: Vector2i = cells[wrng.randi() % cells.size()]
+		var f: String = wild[wrng.randi() % wild.size()]
+		var an: Node3D = bview._beast({"path": "res://assets/quaternius/%s.glb" % f, "tint": Color.WHITE, "len": 0.75 if f in ["Fox", "Frog", "Snake"] else 1.2, "fly": false})
+		an.position = hex_pos(v) + Vector3(wrng.randf_range(-0.4, 0.4), 0, wrng.randf_range(-0.4, 0.4)); an.rotation.y = wrng.randf() * TAU
+		world.add_child(an)
+		bview.play(an, "Eating" if wrng.randf() < 0.5 else "Idle", true, wrng.randf_range(0.8, 1.1))
+
 	# будівлі, мости, об'єкти
 	_inst("bld/building_castle_blue.gltf", hex_pos(castle), -PI / 2)
 	for v in cross.keys():

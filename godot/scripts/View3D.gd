@@ -172,6 +172,12 @@ func _model(t: String) -> Dictionary:
 	var res := {"kind": "sprite"}
 	if t == "captain":
 		return {"kind": "model", "file": "Knight", "keep": ["1H_Sword", "Badge_Shield"], "idle": "Idle", "atk": "1H_Melee_Attack_Slice_Diagonal", "n": 1, "scale": 0.72, "tint": Color(0.75, 0.55, 0.85)}
+	if BEASTS.has(t):
+		var b: Array = BEASTS[t]
+		var cls: String = b[2] if b.size() > 2 else "m"
+		return {"kind": "model", "beast": true, "path": "res://assets/quaternius/%s.glb" % b[0], "tint": Color(b[1]) if b[1] != "" else Color.WHITE,
+			"len": {"s": 0.85, "m": 1.45, "b": 1.85, "h": 2.7, "x": 3.3}[cls], "n": {"s": 3, "m": 2, "b": 2, "h": 1, "x": 1}[cls],
+			"fly": b.size() > 3 and b[3] == "fly", "idle": "Idle", "atk": "Attack", "scale": {"s": 0.35, "m": 0.45, "b": 0.6, "h": 0.8, "x": 0.95}[cls]}
 	if arch != "man" and arch != "rider":
 		return res
 	var tint := Color.WHITE.lerp(Color(u.get("col", "#888888")), 0.38)
@@ -214,6 +220,69 @@ func _model(t: String) -> Dictionary:
 	res.kind = "model"; res.n = n; res.scale = sc; res.tint = tint
 	return res
 
+# звірі й чудовиська (Quaternius, CC0): модель, відтінок, розмір (s/m/b/h/x), «fly» — у повітрі
+const BEASTS := {
+	"wolf": ["Wolf", ""], "icewolf": ["Wolf", "#c8dcff"], "hound": ["Wolf", "#ff8a6a"], "cerberus": ["Wolf", "#c04a30", "b"],
+	"panther": ["Fox", "#3a3440"], "bear": ["Husky", "#8a5a34", "b"], "boar": ["Bull", "#c09070", "m"],
+	"unicorn": ["Horse_White", "", "b"], "pegasus": ["Horse_White", "#e8f0ff", "b"], "nightmare": ["Horse", "#4a2a30", "b"],
+	"mammoth": ["Bull", "#e0b080", "h"], "rhino": ["Triceratops", "#9a9a9a", "b"], "raptor": ["Velociraptor", "", "m"],
+	"snapper": ["Stegosaurus", "#7a9a5a", "b"], "hydra": ["Apatosaurus", "#4a8a5a", "h"],
+	"basilisk": ["Snake_angry", "#8a9a4a", "b"], "seaserp": ["Snake", "#4a7ab0", "h"], "emeraldwyrm": ["Snake", "#3aa86a", "h"],
+	"spider": ["Spider", "", "m"], "scorp": ["Spider", "#c8803a", "m"], "giantbee": ["Wasp", "", "s", "fly"], "rat": ["Rat", "", "s"],
+	"drake": ["Trex", "#d0603a", "b"], "wyvern": ["Trex", "#6a9a4a", "b"], "greendragon": ["Trex", "#4aa04a", "x"],
+	"reddragon": ["Trex", "#d04030", "x"], "golddragon": ["Trex", "#e0b040", "x"], "dragon": ["Trex", "#3a3a48", "x"],
+	"frostdragon": ["Trex", "#a8d0ff", "x"], "bonedragon": ["Trex", "#e8e0c8", "x"],
+}
+# які кліпи шукати у звірів замість кліпів KayKit
+const ANIM_ALT := {"Idle": ["Idle", "Flying"], "Running_A": ["Gallop", "Run", "Walk", "Flying"], "Walking_A": ["Walk", "Run", "Flying"],
+	"Attack": ["Attack", "Attack_Headbutt", "Attack_Kick"], "Death_A": ["Death"], "Hit_A": ["Idle_HitReact_Left", "HitReact", "Jump"],
+	"Cheer": ["Jump_ToIdle", "Jump_toIdle", "Jump", "Attack"], "Eating": ["Eating", "Idle"]}
+
+func _beast(spec: Dictionary) -> Node3D:
+	var holder := Node3D.new()
+	var inst := (load(spec.path) as PackedScene).instantiate() as Node3D
+	holder.add_child(inst)
+	var meshes := []; _find_all(inst, "MeshInstance3D", meshes)
+	# розмір: беремо розмах кісток скелета (надійніше за межі сітки зі скіном)
+	var box := AABB(); var first := true
+	var sks := []; _find_all(inst, "Skeleton3D", sks)
+	for sk in sks:
+		var xf := Transform3D()
+		var n: Node = sk
+		while n != null and n != holder:
+			if n is Node3D: xf = (n as Node3D).transform * xf
+			n = n.get_parent()
+		for bi in sk.get_bone_count():
+			var bn: String = sk.get_bone_name(bi)
+			if bn.find("Pole") >= 0 or bn.begins_with("IK") or bn.begins_with("FF") or bn.begins_with("Tail") or bn == "root" or bn.find("Wing") >= 0:
+				continue
+			var pt: Vector3 = xf * sk.get_bone_global_rest(bi).origin
+			if first: box = AABB(pt, Vector3.ZERO); first = false
+			else: box = box.expand(pt)
+	if first:
+		for mi in meshes:
+			var xf2 := Transform3D()
+			var n2: Node = mi
+			while n2 != null and n2 != holder:
+				if n2 is Node3D: xf2 = (n2 as Node3D).transform * xf2
+				n2 = n2.get_parent()
+			box = (xf2 * mi.get_aabb()) if first else box.merge(xf2 * mi.get_aabb()); first = false
+	var longest := maxf(box.size.x, maxf(box.size.z, box.size.y * 0.8))
+	var k: float = spec.len * 0.8 / maxf(0.001, longest)   # кістки трохи коротші за саме тіло
+	inst.scale = inst.scale * k
+	inst.position.y = (0.9 if spec.fly else 0.0)
+	holder.set_meta("box", box.size * k)
+	for mi in meshes:
+		for si in mi.mesh.get_surface_count():
+			var mat = mi.get_active_material(si)
+			if mat is StandardMaterial3D and spec.tint != Color.WHITE:
+				var nm: String = String(mat.resource_name).to_lower()
+				if nm.find("eye") >= 0 or nm.find("nose") >= 0 or nm.find("hoove") >= 0 or nm.find("black") >= 0: continue
+				var m2: StandardMaterial3D = mat.duplicate()
+				m2.albedo_color = (m2.albedo_color * spec.tint * 1.15).lerp(spec.tint, 0.55)
+				mi.set_surface_override_material(si, m2)
+	return holder
+
 const WEAPON_MESHES := ["1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield", "1H_Sword", "2H_Sword",
 	"1H_Axe_Offhand", "Barbarian_Round_Shield", "1H_Axe", "2H_Axe", "Mug", "Spellbook", "Spellbook_open", "1H_Wand", "2H_Staff",
 	"Knife_Offhand", "1H_Crossbow", "2H_Crossbow", "Knife", "Throwable"]
@@ -225,6 +294,8 @@ func _find_all(n: Node, cls: String, out: Array) -> void:
 		_find_all(ch, cls, out)
 
 func _make_model(spec: Dictionary) -> Node3D:
+	if spec.get("beast", false):
+		return _beast(spec)
 	var inst := _scene("chars/%s.glb" % spec.file).instantiate() as Node3D
 	_crisp(inst)
 	var meshes := []; _find_all(inst, "MeshInstance3D", meshes)
@@ -253,8 +324,23 @@ func _anim(m: Node3D) -> AnimationPlayer:
 
 func play(m: Node3D, name: String, loop := false, speed := 1.0) -> void:
 	var ap := _anim(m)
-	if ap == null or not ap.has_animation(name):
+	if ap == null:
 		return
+	if not ap.has_animation(name):
+		var found := ""
+		var alts: Array = ANIM_ALT.get(name, [])
+		if alts.is_empty():
+			if name.find("Attack") >= 0 or name.find("Shoot") >= 0 or name.find("Spellcast") >= 0: alts = ANIM_ALT.Attack
+			elif name.find("Idle") >= 0 or name.find("Aiming") >= 0: alts = ANIM_ALT.Idle
+		for a in alts:
+			for an in ap.get_animation_list():
+				var cand := String(an).get_slice("|", String(an).get_slice_count("|") - 1)
+				if cand == a or cand.ends_with("_" + a):
+					found = an; break
+			if found != "": break
+		if found == "":
+			return
+		name = found
 	var an := ap.get_animation(name)
 	an.loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
 	ap.play(name, 0.15, speed)

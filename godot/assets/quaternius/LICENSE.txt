@@ -1,0 +1,4 @@
+Моделі тварин і створінь — Quaternius (https://quaternius.com), ліцензія CC0 1.0 Universal (суспільне надбання).
+Пакети: Ultimate Animated Animals, Easy Enemy Pack, Animated Dinosaur Pack.
+https://creativecommons.org/publicdomain/zero/1.0/
+Файли .glb узято з https://github.com/trebeljahr/quaternius-showcase (public/glb), де зазначено ліцензію CC0-1.0 для цих пакетів.
