@@ -10,7 +10,7 @@ const KK := "res://assets/kaykit/"
 var cam: Camera3D
 var yaw := 0.0
 var pitch := 54.0
-var dist := 21.0
+var dist := 25.0
 var target := Vector3.ZERO
 var hl: MeshInstance3D       # виділення клітинок
 var hl_mesh: ImmediateMesh
@@ -25,7 +25,7 @@ func setup(rock_cells: Dictionary) -> void:
 	_env()
 	_board()
 	_scenery()
-	cam = Camera3D.new(); cam.fov = 40; cam.h_offset = 2.6; cam.v_offset = -0.6; add_child(cam); cam.current = true
+	cam = Camera3D.new(); cam.fov = 40; cam.h_offset = 1.9; cam.v_offset = -0.3; add_child(cam); cam.current = true
 	hl_mesh = ImmediateMesh.new()
 	hl = MeshInstance3D.new(); hl.mesh = hl_mesh
 	var m := StandardMaterial3D.new()
