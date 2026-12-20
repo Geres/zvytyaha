@@ -26,6 +26,9 @@ func _ready() -> void:
 	add_child(battle)
 	battle.set_world(false)
 	_show_menu()
+	var lc := preload("res://scripts/Launcher.gd").new()
+	add_child(lc)
+	lc.done.connect(func(): lc.queue_free(); _show_menu())
 
 func _build_menu(cc: Control) -> void:
 	menu_pc = PanelContainer.new(); cc.add_child(menu_pc)

@@ -27,12 +27,19 @@ jobs:
           timeout 600 ./godot-bin --headless --path godot -- --autotest | tee test.log
           grep -c "^TEST" test.log
           ! grep -q "SCRIPT ERROR" test.log
+      - name: Записати номер версії
+        run: |
+          NOTES=$(git log -1 --pretty=%s | head -c 300)
+          python3 -c "import json,sys; json.dump({'build': int(sys.argv[1]), 'sha': sys.argv[2][:7], 'notes': sys.argv[3]}, open('godot/data/version.json','w'), ensure_ascii=False)" "${{ github.run_number }}" "${{ github.sha }}" "$NOTES"
+          cat godot/data/version.json
       - name: Експортувати гру
         run: |
           mkdir -p godot/build
           ./godot-bin --headless --path godot --export-release "Linux" build/Zvytyaha-Godot.x86_64
           ./godot-bin --headless --path godot --export-release "Windows" build/Zvytyaha.exe
           ls -la godot/build
+          python3 -c "import json,os; v=json.load(open('godot/data/version.json')); v['size']={f: os.path.getsize('godot/build/'+f) for f in ['Zvytyaha.exe','Zvytyaha-Godot.x86_64']}; json.dump(v, open('godot/build/version.json','w'), ensure_ascii=False)"
+          cat godot/build/version.json
       - name: Опублікувати реліз
         uses: softprops/action-gh-release@v2
         with:
@@ -44,6 +51,8 @@ jobs:
             Тестова версія «Звитяги» на рушії Godot 4.
             **Zvytyaha.exe** — для ПК з Windows: завантажте й запустіть.
             **Zvytyaha-Godot.x86_64** — для Steam Deck і Linux: зробіть файл виконуваним і додайте в Steam як сторонню гру.
+            Гра сама перевіряє оновлення при запуску і пропонує завантажити нову версію (тримайте файл у теці, куди можна записувати).
           files: |
             godot/build/Zvytyaha.exe
             godot/build/Zvytyaha-Godot.x86_64
+            godot/build/version.json
