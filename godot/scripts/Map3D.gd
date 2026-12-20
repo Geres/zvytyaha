@@ -879,7 +879,9 @@ func _process(delta: float) -> void:
 				_preview(hover); _draw_hl()
 		_top_text()
 		_daynight()
-		if minimap: minimap.queue_redraw()
+		if minimap:
+			minimap.visible = bool(Snd.cfg.minimap) and not (hero_open() or panels_open() or castle_open() or overview_open() or shop_open())
+			minimap.queue_redraw()
 		_mk_tick += 1
 		if _mk_tick % 10 == 0: _refresh_markers()
 	_ai_t += delta

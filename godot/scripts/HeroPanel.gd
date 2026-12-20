@@ -133,7 +133,11 @@ func refresh() -> void:
 	# характеристики
 	var hs := G.hero_unit_stats()
 	stats_lbl.text = "[color=#bfb39a]Особисто:[/color] здоров’я [b]%d[/b], атака [b]%d[/b], захист [b]%d[/b], шкода [b]%d–%d[/b], швидкість [b]%d[/b]\n[color=#bfb39a]Усім військам:[/color] атака [b]+%d[/b], захист [b]+%d[/b], швидкість [b]+%d[/b], крит [b]+%d%%[/b]\n[color=#bfb39a]Лідерство[/color] [b]%d[/b]   [color=#bfb39a]Інтелект[/color] [b]%d[/b]   [color=#bfb39a]Мана[/color] [b]%d[/b]   [color=#bfb39a]Заклинання[/color] [b]+%d%%[/b]" % [
-		hs.hp, hs.a, hs.d, hs.dmg[0], hs.dmg[1], hs.sp, int(b.atk), int(b.def), int(b.spd), roundi(b.crit * 100), G.lead_total(), 2 + G.lvl + int(b.int), 20 + 4 * (G.lvl - 1) + 2 * (2 + G.lvl + int(b.int)) + int(b.mana), roundi(b.spell * 100)]
+		hs.hp, hs.a, hs.d, hs.dmg[0], hs.dmg[1], hs.sp, int(b.atk), int(b.def), int(b.spd), roundi(b.crit * 100), G.lead_total(), G.hero_int(), G.mana_max(), roundi(b.spell * 100)]
+	var sc := G.set_counts(); var sl2 := []
+	for su in sc:
+		if int(sc[su]) >= 2: sl2.append("[color=%s]«%s» %d/5[/color]" % ["#8fe08a" if int(sc[su]) >= 3 else "#9c917c", G.SETS[su][0], int(sc[su])])
+	stats_lbl.text += "\n[color=#bfb39a]Клас:[/color] [b]%s[/b]%s" % [G.CLASSES.get(G.hclass, G.CLASSES.warrior).n, ("   [color=#bfb39a]Набори:[/color] " + ", ".join(sl2)) if sl2.size() > 0 else ""]
 	# вкладки
 	for c in tabs_box.get_children(): c.queue_free()
 	var cnt := {}
@@ -202,6 +206,9 @@ func _card() -> void:
 	if sel.begins_with("bag:") and cur != "":
 		cmp = "\n[color=#9c917c]Зараз у слоті: %s — %s[/color]" % [G.item(cur).n, G.ds_of(cur)]
 	card_txt.text = "[b][font_size=20]%s[/font_size][/b]  [color=%s]%s[/color]\n[color=#bfb39a]%s · рівень %d %s[/color]\n%s%s" % [it.n, r.c, r.n, _slot_name(it.slot), G.lv_of(id), stars, G.ds_of(id), cmp]
+	var parts := id.split(".")
+	if parts.size() == 3 and G.SETS.has(parts[2]):
+		card_txt.text += "\n[color=#8fe08a]%s (вдягнуто %d)[/color]" % [G.set_ds(parts[2]), int(G.set_counts().get(parts[2], 0))]
 	if sel.begins_with("bag:"):
 		var i := int(sel.substr(4))
 		_btn("Вдягнути", func(): _equip(i), false)
