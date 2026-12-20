@@ -11,13 +11,16 @@ var army: Array = []          # [[тип, кількість], ...]
 var hero := Vector2i(-1, -1)
 var done := {}                # ключі знищених ворогів і підібраних предметів
 var started := false
+var pos := {}                 # земля -> [x, y] останнє місце героя
+var visited := {0: true}
+var from_land := -1
 
 func new_game() -> void:
 	land = 0; gold = 400; lvl = 1; exp = 0; lead = 150
 	army = []
 	for t in Db.START_ARMY:
 		army.append([t, int(Db.START_ARMY[t])])
-	hero = Vector2i(-1, -1); done = {}; started = true
+	hero = Vector2i(-1, -1); done = {}; started = true; pos = {}; visited = {0: true}; from_land = -1
 	save()
 
 func exp_next() -> int:
@@ -39,7 +42,7 @@ func save() -> void:
 	if f == null:
 		return
 	f.store_string(JSON.stringify({"land": land, "gold": gold, "lvl": lvl, "exp": exp, "lead": lead, "army": army,
-		"hero": [hero.x, hero.y], "done": done.keys()}))
+		"hero": [hero.x, hero.y], "done": done.keys(), "pos": pos, "visited": visited.keys(), "v": 2}))
 
 func load_game() -> bool:
 	if not has_save():
@@ -56,5 +59,16 @@ func load_game() -> bool:
 	done = {}
 	for k in j.get("done", []):
 		done[str(k)] = true
+	if int(j.get("v", 1)) < 2:
+		done = {}; hero = Vector2i(-1, -1)   # старий формат ключів
+	pos = {}
+	var pd: Dictionary = j.get("pos", {})
+	for k in pd: pos[int(k)] = [int(pd[k][0]), int(pd[k][1])]
+	visited = {0: true}
+	for k in j.get("visited", []): visited[int(k)] = true
+	from_land = -1
 	started = true
 	return true
+
+func reg() -> Dictionary:
+	return Db.REGS[land]

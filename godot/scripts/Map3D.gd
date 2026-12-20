@@ -4,6 +4,7 @@ extends Control
 
 signal start_battle(foe_key: String, st: Array, title: String)
 signal to_menu
+signal travel(to_land: int)
 
 const MW := 24
 const MH := 18
@@ -23,6 +24,8 @@ var cross := {}        # броди: Vector2i -> напрям дороги (0..2
 var objs := {}         # Vector2i -> {kind, key, ...}
 var castle := Vector2i(3, 9)
 var portals: Array = []
+var portal_to := {}      # клітинка порталу -> номер землі
+var biome := "meadow"
 var R: Dictionary
 var world: Node3D
 var cam: Camera3D
@@ -53,13 +56,26 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	world = Node3D.new(); add_child(world)
 	R = Db.REGS[G.land]
+	biome = R.get("bn", "meadow")
 	bview = preload("res://scripts/View3D.gd").new()   # лише як «довідник» моделей, у сцену не додаємо
 	_generate()
 	_build_world()
 	_build_ui()
-	if G.hero.x < 0 or not passable(G.hero):
-		G.hero = castle + Vector2i(1, 0)
+	var start := castle + Vector2i(1, 0)
+	if G.from_land >= 0:
+		for p in portal_to:
+			if portal_to[p] == G.from_land:
+				for i in ([3, 2, 4, 1, 5, 0] if p.x > 4 else [0, 1, 5, 2, 4, 3]):
+					var n := nbr(p, i)
+					if passable(n) and not objs.has(n): start = n; break
+		G.from_land = -1
+	elif G.pos.has(G.land):
+		var pp: Array = G.pos[G.land]
+		if passable(Vector2i(pp[0], pp[1])): start = Vector2i(pp[0], pp[1])
+	G.hero = start
 	hero_pos = G.hero
+	G.pos[G.land] = [hero_pos.x, hero_pos.y]
+	G.visited[G.land] = true
 	cursor = hero_pos
 	_spawn_hero()
 	_update_camera(true)
@@ -79,6 +95,7 @@ func _scene(path: String) -> PackedScene:
 func _inst(path: String, p: Vector3, rot := 0.0, sc := 1.0) -> Node3D:
 	var n := _scene(path).instantiate() as Node3D
 	bview._crisp(n)
+	if biome != "meadow": Db.apply_biome(n, biome)
 	n.position = p; n.rotation.y = rot; n.scale = Vector3.ONE * sc
 	world.add_child(n)
 	return n
@@ -114,6 +131,10 @@ func cube_dist(a: Vector2i, b: Vector2i) -> int:
 
 # ---------- генерація землі ----------
 func _generate() -> void:
+	var TH := {"meadow": [0.42, -0.45, 0.28, -0.45], "forest": [0.45, -0.5, 0.02, -0.5], "hills": [0.28, -0.5, 0.35, -0.2],
+		"steppe": [0.45, -0.55, 0.5, -0.3], "desert": [0.35, -0.65, 0.62, -0.15], "snow": [0.33, -0.45, 0.3, -0.35],
+		"swamp": [0.5, -0.22, 0.18, -0.6], "dead": [0.38, -0.5, 0.33, -0.4], "volcano": [0.25, -0.38, 0.5, -0.3]}
+	var th: Array = TH.get(biome, TH.meadow)
 	var rng := RandomNumberGenerator.new(); rng.seed = 7700 + G.land
 	var nz := FastNoiseLite.new(); nz.seed = 31 + G.land; nz.frequency = 0.09
 	var nf := FastNoiseLite.new(); nf.seed = 77 + G.land; nf.frequency = 0.13
@@ -125,13 +146,13 @@ func _generate() -> void:
 			var t := "g"
 			if e == 0 or (e == 1 and rng.randf() < 0.5):
 				t = "m" if rng.randf() < 0.55 else "f"
-			elif h > 0.42:
+			elif h > th[0]:
 				t = "m"
-			elif h < -0.45:
+			elif h < th[1]:
 				t = "w"
-			elif nf.get_noise_2d(x, y) > 0.28:
+			elif nf.get_noise_2d(x, y) > th[2]:
 				t = "f"
-			elif nf.get_noise_2d(x * 2, y * 2) < -0.45:
+			elif nf.get_noise_2d(x * 2, y * 2) < th[3]:
 				t = "h"
 			ter[v] = t
 	# околиці замку — вільні
@@ -141,7 +162,12 @@ func _generate() -> void:
 			if inside(Vector2i(x, y)):
 				ter[Vector2i(x, y)] = "g"
 	ter[castle] = "b"
-	portals = [Vector2i(MW - 3, 4), Vector2i(MW - 3, MH - 5)]
+	portals = []
+	var rr := int(R.get("r", 0)); var cc := int(R.get("c", 0))
+	for d in [[0, 1, Vector2i(MW - 3, MH / 2 - 3)], [1, 0, Vector2i(MW - 7, MH - 3)], [-1, 0, Vector2i(MW - 7, 2)], [0, -1, Vector2i(2, 3)]]:
+		var nr: int = rr + d[0]; var nc: int = cc + d[1]
+		if nr < 0 or nc < 0 or nr > 5 or nc > 5: continue
+		portals.append(d[2]); portal_to[d[2]] = nr * 6 + nc
 	for p in portals:
 		for i in 6:
 			if inside(nbr(p, i)): ter[nbr(p, i)] = "g"
@@ -159,6 +185,8 @@ func _generate() -> void:
 	for v in river:
 		ter[v] = "r"
 	# дороги від замку до порталів і до півночі/півдня
+	for p in portals:
+		ter[nbr(p, 3) if p.x > 4 else nbr(p, 0)] = "g"
 	var gate := nbr(castle, 0)
 	road[gate] = true
 	for p in portals:
@@ -190,22 +218,23 @@ func _generate() -> void:
 		if free.is_empty(): break
 		var v: Vector2i = free.pop_at(rng.randi() % free.size())
 		var g: String = plain[i % plain.size()]
-		objs[v] = {"kind": "foe", "key": "foe:%d,%d" % [v.x, v.y], "g": g}
+		objs[v] = {"kind": "foe", "key": "%d:foe:%d,%d" % [G.land, v.x, v.y], "g": g}
 	# сторожа порталів — найсильніший загін
 	var strong: String = gkeys[gkeys.size() - 1]
 	for p in portals:
-		var gv := nbr(p, 3)
-		objs[gv] = {"kind": "foe", "key": "foe:%d,%d" % [gv.x, gv.y], "g": strong, "guard": true}
+		if int(Db.REGS[portal_to[p]].t) <= int(R.get("t", 0)): continue   # дорога назад не охороняється
+		var gv := nbr(p, 3) if p.x > 4 else nbr(p, 0)
+		objs[gv] = {"kind": "foe", "key": "%d:foe:%d,%d" % [G.land, gv.x, gv.y], "g": strong, "guard": true, "portal": p}
 	for i in 8:
 		if free.is_empty(): break
 		var v: Vector2i = free.pop_at(rng.randi() % free.size())
-		objs[v] = {"kind": "chest", "key": "chest:%d,%d" % [v.x, v.y], "gold": 150 + 50 * (rng.randi() % 6)}
+		objs[v] = {"kind": "chest", "key": "%d:chest:%d,%d" % [G.land, v.x, v.y], "gold": 150 + 50 * (rng.randi() % 6)}
 	for i in 5:
 		if free.is_empty(): break
 		var v: Vector2i = free.pop_at(rng.randi() % free.size())
-		objs[v] = {"kind": "flag", "key": "flag:%d,%d" % [v.x, v.y], "lead": 10 + 5 * (rng.randi() % 3)}
+		objs[v] = {"kind": "flag", "key": "%d:flag:%d,%d" % [G.land, v.x, v.y], "lead": 10 + 5 * (rng.randi() % 3)}
 	for p in portals:
-		objs[p] = {"kind": "portal"}
+		objs[p] = {"kind": "portal", "to": portal_to[p]}
 	objs[castle] = {"kind": "castle"}
 
 func _road_path(a: Vector2i, b: Vector2i) -> Array:
@@ -289,11 +318,15 @@ func _pick_tile(lib: Dictionary, want: Array) -> Array:
 # ---------- побудова 3D ----------
 func _build_world() -> void:
 	var we := WorldEnvironment.new(); var env := Environment.new(); var sky := Sky.new(); var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color("#5d8ac4"); sm.sky_horizon_color = Color("#f1dcb4"); sm.ground_bottom_color = Color("#3c4a2e"); sm.ground_horizon_color = Color("#d8c8a0")
+	var SKY := {"meadow": ["#5d8ac4", "#f1dcb4", "#b8c8d8"], "forest": ["#4f7aa8", "#d9e3c4", "#a9bfa8"], "hills": ["#5d84b4", "#ead8b8", "#bcc4cc"],
+		"steppe": ["#6a8fc0", "#f4ddb0", "#d8ccb0"], "desert": ["#6f9ad0", "#fbe3b4", "#efdcb8"], "snow": ["#7d9cc4", "#eef2f8", "#e4ecf4"],
+		"swamp": ["#55707a", "#b8c4a0", "#8a9a80"], "dead": ["#4a4458", "#9a8f9e", "#7a7480"], "volcano": ["#3a2a2e", "#c0684a", "#6a4a40"]}
+	var sk: Array = SKY.get(biome, SKY.meadow)
+	sm.sky_top_color = Color(sk[0]); sm.sky_horizon_color = Color(sk[1]); sm.ground_bottom_color = Color("#3c4a2e"); sm.ground_horizon_color = Color(sk[1])
 	sky.sky_material = sm; env.background_mode = Environment.BG_SKY; env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.36, 0.39, 0.46)
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	env.fog_enabled = true; env.fog_light_color = Color("#b8c8d8"); env.fog_density = 0.006; env.fog_sky_affect = 0.0
+	env.fog_enabled = true; env.fog_light_color = Color(sk[2]); env.fog_density = 0.006 if biome in ["meadow", "desert", "steppe", "hills"] else 0.012; env.fog_sky_affect = 0.0
 	we.environment = env; world.add_child(we)
 	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-52, -30, 0); sun.light_energy = 1.0
 	sun.light_color = Color("#fff1d6"); sun.shadow_enabled = true; sun.directional_shadow_max_distance = 45.0
@@ -333,8 +366,10 @@ func _build_world() -> void:
 			"h":
 				_inst("nature/%s.gltf" % ["hill_single_A", "hill_single_B", "hills_C"][rng.randi() % 3], p, rng.randf() * TAU, 0.8)
 			"g":
+				var deco := ["tree_single_A", "tree_single_B", "rock_single_A", "rock_single_C"]
+				if biome in ["desert", "volcano", "dead"]: deco = ["rock_single_A", "rock_single_B", "rock_single_C", "rock_single_D", "tree_single_B"]
 				if not road.has(v) and not objs.has(v) and rng.randf() < 0.12:
-					_inst("nature/%s.gltf" % ["tree_single_A", "tree_single_B", "rock_single_A", "rock_single_C"][rng.randi() % 4], p + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)), rng.randf() * TAU)
+					_inst("nature/%s.gltf" % deco[rng.randi() % deco.size()], p + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)), rng.randf() * TAU)
 	# околиця за межами карти
 	for y in range(-3, MH + 3):
 		for x in range(-3, MW + 3):
@@ -381,6 +416,9 @@ func _spawn_obj(v: Vector2i) -> void:
 			disc.material_override = dm; disc.rotation_degrees = Vector3(90, 0, 0); disc.position.y = 1.0; root.add_child(disc)
 			var l := OmniLight3D.new(); l.light_color = Color("#8ad0ff"); l.light_energy = 2.0; l.position.y = 1.0; root.add_child(l)
 			var tw := root.create_tween().set_loops(); tw.tween_property(ring, "rotation_degrees:y", 360.0, 6.0).from(0.0)
+			var pl := Label3D.new(); pl.text = "→ " + str(Db.REGS[o.to].name); pl.font = Db.font(true); pl.font_size = 52; pl.pixel_size = 0.008
+			pl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; pl.modulate = Color("#cfeaff"); pl.outline_size = 12; pl.outline_modulate = Color(0, 0, 0, 0.85)
+			pl.position = Vector3(0, 2.4, 0); pl.no_depth_test = true; root.add_child(pl)
 		"foe":
 			var st: Array = R.groups[o.g].st
 			var lead_t: String = st[0][0]
@@ -521,7 +559,7 @@ func go_to(v: Vector2i) -> void:
 		tw.tween_property(hero, "position", hex_pos(step), 0.26 if road.has(step) else 0.36)
 		await tw.finished
 		hero_pos = step
-		G.hero = hero_pos
+		G.hero = hero_pos; G.pos[G.land] = [step.x, step.y]
 		if o != null and not G.done.has(o.get("key", "~")):
 			if o.kind == "chest":
 				G.gold += int(o.gold); G.done[o.key] = true; _remove_obj(step)
@@ -561,7 +599,17 @@ func _interact(v: Vector2i) -> void:
 		"castle":
 			open_castle()
 		"portal":
-			_show_panel("[b][color=#e8c77a]Портал[/color][/b]\nВеде до інших земель. Подорожі між землями з'являться на наступних етапах.", [["Гаразд (A)", _hide_panel]])
+			var to: int = o.to
+			var T: Dictionary = Db.REGS[to]
+			var guard_alive := false
+			for gv in objs:
+				if objs[gv].get("portal", Vector2i(-99, -99)) == v and not G.done.has(objs[gv].key): guard_alive = true
+			var info := "[b][color=#e8c77a]Портал: %s[/color][/b]\n%s · %s\nСила ворогів: ×%.1f%s" % [T.name, BIOME_N.get(T.get("bn", ""), ""), T.castle, float(T.lvl),
+				"\n[color=#8fe08a]Ви вже бували там.[/color]" if G.visited.has(to) else ""]
+			if guard_alive:
+				_show_panel(info + "\n[color=#ff8a7a]Портал охороняє загін — спершу переможіть його.[/color]", [["Гаразд (A)", _hide_panel]])
+			else:
+				_show_panel(info, [["Перейти (A)", func(): _hide_panel(); G.from_land = G.land; G.land = to; G.save(); travel.emit(to)], ["Залишитись (B)", _hide_panel]])
 		"bld":
 			_show_panel("[b][color=#e8c77a]Село[/color][/b]\nМешканці вітають героя.", [["Гаразд (A)", _hide_panel]])
 
@@ -664,6 +712,8 @@ func _fill_castle(focus_t := "") -> void:
 			if b is Button and not b.disabled: b.grab_focus(); return
 		castle_pc.get_child(0).get_child(2).grab_focus()
 
+const BIOME_N := {"meadow": "Луки", "forest": "Ліси", "hills": "Пагорби", "steppe": "Степ", "desert": "Пустеля", "snow": "Сніги", "swamp": "Болота", "dead": "Мертві землі", "volcano": "Вулкани"}
+
 func _power(st: Array) -> float:
 	var hp := 0.0; var dm := 0.0
 	for s in st:
@@ -687,7 +737,7 @@ func battle_done(key: String, res: String, survivors: Array) -> void:
 		for t in Db.START_ARMY:
 			G.army.append([t, int(Db.START_ARMY[t]) / 2 + 1])
 		G.gold = int(G.gold * 0.7)
-		hero_pos = castle + Vector2i(1, 0); G.hero = hero_pos; hero.position = hex_pos(hero_pos)
+		hero_pos = castle + Vector2i(1, 0); G.hero = hero_pos; G.pos[G.land] = [hero_pos.x, hero_pos.y]; hero.position = hex_pos(hero_pos)
 		msg = "Поразка… Герой повернувся до замку з невеликим загоном і втратив частину золота."
 	else:
 		G.army = survivors

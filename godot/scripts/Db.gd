@@ -66,3 +66,31 @@ func abl_list(t: String) -> Array:
 func race_name(r: String) -> String:
 	var v = RACE.get(r, r)
 	return v if v is String else str(v)
+
+# ---------- біоми: перефарбована палітра KayKit ----------
+var _biome_mats := {}
+
+func apply_biome(n: Node, b: String) -> void:
+	var ms: Array = n.find_children("*", "MeshInstance3D", true, false)
+	if n is MeshInstance3D: ms.append(n)
+	for mi in ms:
+		if mi.mesh == null: continue
+		for i in mi.mesh.get_surface_count():
+			var base = mi.mesh.surface_get_material(i)
+			if not (base is BaseMaterial3D) or base.albedo_texture == null: continue
+			if b == "" or b == "meadow":
+				mi.set_surface_override_material(i, null); continue
+			var key := "%d:%s" % [base.get_instance_id(), b]
+			if not _biome_mats.has(key):
+				var src_path: String = base.albedo_texture.resource_path
+				if src_path.get_file() != "hexagons_medieval.png" and base.albedo_texture.resource_name.find("hexagons") < 0:
+					_biome_mats[key] = null
+				else:
+					var m: BaseMaterial3D = base.duplicate()
+					m.albedo_texture = tex("pal_" + b)
+					m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+					if b == "volcano" and base.resource_name.to_lower().find("water") >= 0:
+						m.emission_enabled = true; m.emission_texture = m.albedo_texture; m.emission_energy_multiplier = 0.8
+					_biome_mats[key] = m
+			if _biome_mats[key] != null:
+				mi.set_surface_override_material(i, _biome_mats[key])

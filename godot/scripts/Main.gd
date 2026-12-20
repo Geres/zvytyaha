@@ -56,10 +56,15 @@ func _show_setup() -> void:
 func _play(fresh: bool) -> void:
 	if fresh or not G.load_game():
 		G.new_game()
-	if map: map.queue_free()
+	_make_map()
+
+func _make_map() -> void:
+	if map:
+		map.set_world(false); map.queue_free()
 	map = preload("res://scripts/Map3D.gd").new()
 	map.start_battle.connect(_map_battle)
 	map.to_menu.connect(func(): G.save(); _show_menu())
+	map.travel.connect(func(_l): _make_map.call_deferred())
 	add_child(map)
 	move_child(map, battle.get_index())
 	setup_box.get_parent().get_parent().visible = false; menu_bg.visible = false
@@ -77,6 +82,7 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 	map.visible = false; map.set_world(false)
 	battle.visible = true; battle.set_world(true)
 	battle.start(G.army, st, title)
+	Db.apply_biome(battle.view, map.biome)
 
 const GOLD := Color("#e8c77a")
 const INK := Color("#eadfc6")
@@ -182,8 +188,34 @@ func _build_setup() -> void:
 		_autotest.call_deferred()
 	if "--shot" in OS.get_cmdline_user_args():
 		_shot.call_deferred()
+	if "--landshot" in OS.get_cmdline_user_args():
+		_landshot.call_deferred()
 	if "--mapshot" in OS.get_cmdline_user_args():
 		_mapshot.call_deferred()
+
+func _landshot() -> void:
+	await get_tree().create_timer(0.5).timeout
+	G.new_game()
+	for l in [0, 2, 4, 5, 11, 17, 23, 29, 34]:
+		G.land = l; G.from_land = -1
+		_make_map()
+		map.dist = 26.0; map.pitch = 60.0
+		await get_tree().create_timer(2.5).timeout
+		get_viewport().get_texture().get_image().save_png("/tmp/zv_land%d.png" % l)
+		print("LAND ", l, " ", map.R.name, " portals ", map.portal_to, " hero ", map.hero_pos)
+	# перехід через портал
+	G.land = 0; G.from_land = -1; _make_map()
+	await get_tree().process_frame
+	for v in map.objs:
+		if map.objs[v].get("guard", false): G.done[map.objs[v].key] = true
+	var pv: Vector2i = map.portal_to.keys()[0]
+	map._interact(pv)
+	await get_tree().create_timer(0.3).timeout
+	map.panel_btns.get_child(0).pressed.emit()
+	await get_tree().create_timer(2.5).timeout
+	print("TRAVEL land ", G.land, " ", map.R.name, " hero ", map.hero_pos, " portals ", map.portal_to)
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_travel.png")
+	get_tree().quit()
 
 func _mapshot() -> void:
 	await get_tree().create_timer(0.5).timeout
@@ -322,6 +354,7 @@ func _start() -> void:
 	setup_box.get_parent().get_parent().visible = false
 	menu_bg.visible = false
 	battle.visible = true; battle.set_world(true)
+	Db.apply_biome(battle.view, "meadow")
 	var R: Dictionary = Db.REGS[land_opt.selected]
 	battle.start(_army(), _foe().st, "%s — %s" % [R.name, _foe().n])
 
