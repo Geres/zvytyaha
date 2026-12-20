@@ -37,6 +37,10 @@ func _build_menu(cc: Control) -> void:
 	_mbtn(vb, "Нова гра", func(): _play(true))
 	_mbtn(vb, "Тестовий бій", func(): _show_setup())
 	_mbtn(vb, "Вийти", func(): get_tree().quit())
+	var cr := Label.new(); cr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; cr.add_theme_font_size_override("font_size", 13)
+	cr.modulate = Color(1, 1, 1, 0.6); cr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cr.text = "Іконки предметів: game-icons.net — Lorc, Delapouite, Skoll, Willdabeast, Caro Asercion, Lucas, Sbed (CC BY 3.0).\nМоделі: KayKit, Quaternius та інші автори CC0."
+	vb.add_child(cr)
 
 func _mbtn(vb: Control, txt: String, cb: Callable) -> Button:
 	var b := Button.new(); b.text = txt; b.custom_minimum_size = Vector2(0, 58); b.add_theme_font_size_override("font_size", 24)
