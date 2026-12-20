@@ -500,7 +500,7 @@ func _preview(v: Vector2i) -> void:
 	path_preview = find_path(hero_pos, v) if inside(v) and not busy else []
 
 func go_to(v: Vector2i) -> void:
-	if busy or panel.visible:
+	if busy or panel.visible or castle_open():
 		return
 	var pth := find_path(hero_pos, v)
 	if pth.is_empty():
@@ -559,11 +559,110 @@ func _interact(v: Vector2i) -> void:
 			_show_panel("[b][color=#e8c77a]%s[/color][/b]%s\n%s\nСуперник для вас: %s.\nНагорода: %d золота, %d досвіду." % [G_.n, " — сторожа порталу" if o.get("guard", false) else "", ", ".join(lst), est, int(G_.gold), int(G_.exp)],
 				[["Атакувати (A)", func(): _hide_panel(); start_battle.emit(o.key, G_.st, "%s — %s" % [R.name, G_.n])], ["Відійти (B)", _hide_panel]])
 		"castle":
-			_show_panel("[b][color=#e8c77a]%s[/color][/b]\nТут ваша столиця. Найм військ і гарнізон з'являться на наступному етапі." % R.castle, [["Гаразд (A)", _hide_panel]])
+			open_castle()
 		"portal":
 			_show_panel("[b][color=#e8c77a]Портал[/color][/b]\nВеде до інших земель. Подорожі між землями з'являться на наступних етапах.", [["Гаразд (A)", _hide_panel]])
 		"bld":
 			_show_panel("[b][color=#e8c77a]Село[/color][/b]\nМешканці вітають героя.", [["Гаразд (A)", _hide_panel]])
+
+# ---------- замок: найм військ ----------
+const MAX_STACKS := 5
+var castle_pc: PanelContainer
+var castle_list: VBoxContainer
+var castle_head: RichTextLabel
+
+func open_castle() -> void:
+	if castle_pc == null:
+		castle_pc = PanelContainer.new(); castle_pc.position = Vector2(150, 64); castle_pc.size = Vector2(840, 680); add_child(castle_pc)
+		var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 8); castle_pc.add_child(vb)
+		castle_head = RichTextLabel.new(); castle_head.bbcode_enabled = true; castle_head.fit_content = true
+		castle_head.add_theme_font_size_override("normal_font_size", 18); vb.add_child(castle_head)
+		var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; vb.add_child(sc)
+		castle_list = VBoxContainer.new(); castle_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL; castle_list.add_theme_constant_override("separation", 6); sc.add_child(castle_list)
+		var close := Button.new(); close.text = "Вийти із замку (B)"; close.custom_minimum_size = Vector2(0, 48); close.pressed.connect(close_castle); vb.add_child(close)
+	castle_pc.visible = true
+	_fill_castle()
+
+func close_castle() -> void:
+	if castle_pc: castle_pc.visible = false
+	G.save(); refresh()
+
+func castle_open() -> bool:
+	return castle_pc != null and castle_pc.visible
+
+func max_of(t: String) -> int:
+	return int(G.lead / maxi(1, int(Db.U[t].get("lead", 1))))
+
+func have_of(t: String) -> int:
+	for a in G.army:
+		if a[0] == t: return int(a[1])
+	return 0
+
+func can_hire(t: String) -> int:
+	var have := have_of(t)
+	if have == 0 and G.army.size() >= MAX_STACKS:
+		return 0
+	return maxi(0, mini(max_of(t) - have, int(G.gold / maxi(1, int(Db.U[t].price)))))
+
+func hire(t: String, n: int) -> void:
+	n = mini(n, can_hire(t))
+	if n <= 0: return
+	G.gold -= n * int(Db.U[t].price)
+	var found := false
+	for a in G.army:
+		if a[0] == t: a[1] = int(a[1]) + n; found = true
+	if not found: G.army.append([t, n])
+	_hint("Найнято: %s ×%d." % [Db.U[t].n, n])
+	_fill_castle(t); refresh()
+
+func dismiss(t: String) -> void:
+	if G.army.size() <= 1: return
+	for i in G.army.size():
+		if G.army[i][0] == t:
+			G.army.remove_at(i); break
+	_hint("Загін «%s» розпущено." % Db.U[t].n)
+	_fill_castle(); refresh()
+
+func _fill_castle(focus_t := "") -> void:
+	castle_head.text = "[b][color=#e8c77a]%s · найм військ[/color][/b]\nЗолото: [b]%d[/b]   Лідерство: [b]%d[/b]   Загонів: [b]%d/%d[/b]\n[color=#bfb39a]Кількість кожного загону обмежена лідерством героя. Ціна вказана за одного воїна.[/color]" % [R.castle, G.gold, G.lead, G.army.size(), MAX_STACKS]
+	for c in castle_list.get_children(): c.queue_free()
+	var focus_btn: Button = null
+	var shop: Array = R.get("shop", [])
+	for t in shop:
+		var u: Dictionary = Db.U[t]
+		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); castle_list.add_child(row)
+		var ic := TextureRect.new(); ic.texture = Db.fig_tex(t, "me"); ic.custom_minimum_size = Vector2(56, 56)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; row.add_child(ic)
+		var info := RichTextLabel.new(); info.bbcode_enabled = true; info.fit_content = true; info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_font_size_override("normal_font_size", 15); info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var abl := []
+		for a in Db.abl_list(t): abl.append(str(a[0]) if a is Array else str(a))
+		var have := have_of(t); var mx := max_of(t)
+		var full := have == 0 and G.army.size() >= MAX_STACKS
+		info.text = "[b]%s[/b]  %d/%d\n[color=#bfb39a]%s · здоров’я %d, атака %d, захист %d · шкода %d–%d · %d зол.%s[/color]\n[color=#9c917c]%s[/color]" % [u.n, have, mx, Db.race_name(u.race), int(u.hp), int(u.a), int(u.d), int(u.dmg[0]), int(u.dmg[1]), int(u.price),
+			" · немає вільного загону" if full else "", ", ".join(abl) if abl.size() else "без здібностей"]
+		row.add_child(info)
+		var can := can_hire(t)
+		for opt in [["+1", 1], ["+5", 5], ["Макс", 999999]]:
+			var b := Button.new(); b.text = opt[0]; b.custom_minimum_size = Vector2(74, 46); b.disabled = can < 1
+			var nn: int = opt[1]
+			b.pressed.connect(func(): hire(t, nn)); row.add_child(b)
+			if t == focus_t and focus_btn == null and not b.disabled: focus_btn = b
+		var d := Button.new(); d.text = "Розпустити"; d.custom_minimum_size = Vector2(120, 46); d.disabled = have == 0 or G.army.size() <= 1
+		d.pressed.connect(func(): dismiss(t)); row.add_child(d)
+	# загони, яких немає в цьому замку, теж можна розпустити
+	for a in G.army.duplicate():
+		if a[0] in shop: continue
+		var row := HBoxContainer.new(); castle_list.add_child(row)
+		var l := Label.new(); l.text = "%s ×%d (найнято деінде)" % [Db.U[a[0]].n, int(a[1])]; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(l)
+		var d := Button.new(); d.text = "Розпустити"; d.custom_minimum_size = Vector2(120, 46); d.disabled = G.army.size() <= 1
+		var tt: String = a[0]; d.pressed.connect(func(): dismiss(tt)); row.add_child(d)
+	await get_tree().process_frame
+	if focus_btn: focus_btn.grab_focus()
+	elif castle_list.get_child_count() > 0:
+		for b in castle_list.get_child(0).get_children():
+			if b is Button and not b.disabled: b.grab_focus(); return
+		castle_pc.get_child(0).get_child(2).grab_focus()
 
 func _power(st: Array) -> float:
 	var hp := 0.0; var dm := 0.0
@@ -680,7 +779,7 @@ func pick(screen: Vector2) -> Vector2i:
 	return best if bd < HR else Vector2i(-1, -1)
 
 func _gui_input(e: InputEvent) -> void:
-	if not visible: return
+	if not visible or castle_open(): return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		accept_event(); cursor_on = false
 		var v := pick(e.position)
@@ -698,6 +797,10 @@ func _gui_input(e: InputEvent) -> void:
 
 func _input(e: InputEvent) -> void:
 	if not visible: return
+	if castle_open():
+		if (e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE) or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_B):
+			close_castle(); get_viewport().set_input_as_handled()
+		return
 	if e is InputEventKey and e.pressed:
 		match e.keycode:
 			KEY_Q: yaw -= 15

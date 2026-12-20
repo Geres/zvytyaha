@@ -215,6 +215,12 @@ func _mapshot() -> void:
 	print("BATTLE ", res, " army ", G.army, " done ", G.done.has(o.key), " gold ", G.gold, " exp ", G.exp)
 	await get_tree().create_timer(1.5).timeout
 	get_viewport().get_texture().get_image().save_png("/tmp/zv_map5.png")
+	map.open_castle()
+	map.hire("knight", 999999)
+	map.hire("cav", 3)
+	await get_tree().create_timer(0.5).timeout
+	print("ARMY ", G.army, " gold ", G.gold)
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_map6.png")
 	get_tree().quit()
 
 func _shot() -> void:
