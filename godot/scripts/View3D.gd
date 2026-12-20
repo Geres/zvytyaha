@@ -172,11 +172,16 @@ func _model(t: String) -> Dictionary:
 	var res := {"kind": "sprite"}
 	if t == "captain":
 		return {"kind": "model", "file": "Knight", "keep": ["1H_Sword", "Badge_Shield"], "idle": "Idle", "atk": "1H_Melee_Attack_Slice_Diagonal", "n": 1, "scale": 0.72, "tint": Color(0.75, 0.55, 0.85)}
+	if MONSTERS.has(t):
+		var mo: Array = MONSTERS[t]
+		var fl: bool = mo.size() > 4 and mo[4]
+		return {"kind": "model", "beast": true, "path": MON + mo[0] + ".gltf", "tint": Color(mo[1]) if mo[1] != "" else Color.WHITE, "mats": {},
+			"len": mo[2], "n": mo[3], "fly": fl, "idle": "Idle", "atk": "Attack", "scale": clampf(mo[2] * 0.4, 0.35, 1.0), "upright": true}
 	if EXTRA.has(t):
 		var e: Dictionary = EXTRA[t]
 		var c2: String = e.cls
 		return {"kind": "model", "beast": true, "path": e.path, "tint": Color(e.tint) if e.has("tint") else Color.WHITE, "mats": e.get("mats", {}),
-			"gray": e.get("gray", false), "len": {"s": 0.85, "m": 1.45, "b": 1.85, "h": 2.7, "x": 3.3}[c2], "n": {"s": 3, "m": 2, "b": 2, "h": 1, "x": 1}[c2],
+			"gray": e.get("gray", false), "len": e.get("len", {"s": 0.85, "m": 1.45, "b": 1.85, "h": 2.7, "x": 3.3}[c2]), "n": e.get("n", {"s": 3, "m": 2, "b": 2, "h": 1, "x": 1}[c2]),
 			"fly": e.get("fly", false), "idle": "Flying" if e.get("fly", false) else "Idle", "atk": "Attack", "scale": {"s": 0.35, "m": 0.45, "b": 0.6, "h": 0.8, "x": 0.95}[c2]}
 	if GHOSTS.has(t):
 		var g: Array = GHOSTS[t]
@@ -261,6 +266,20 @@ const EXTRA := {
 	"frostdragon": {"path": "res://assets/cc0/lowpoly_dragon.glb", "cls": "x", "fly": true, "gray": true, "tint": "#b0d8ff"},
 	"bonedragon": {"path": "res://assets/cc0/lowpoly_dragon.glb", "cls": "x", "fly": true, "gray": true, "tint": "#ece4cc"},
 }
+# орки, демони, ящери, велетні — Quaternius Ultimate Monsters (CC0); len — зріст фігури
+const MON := "res://assets/monsters/"
+const MONSTERS := {
+	"goblin": ["Orc", "#c8ff9a", 0.8, 3], "goblinarch": ["Orc", "#d8ffb0", 0.8, 3], "grunt": ["Orc", "", 1.0, 3], "orcbow": ["Orc", "#e0f0c0", 1.0, 3],
+	"orc": ["Orc", "", 1.2, 2], "orcchamp": ["Orc_Skull", "", 1.3, 2], "warlord": ["Orc_Skull", "#ffd0a0", 1.45, 2], "orcshaman": ["Tribal", "", 1.1, 2],
+	"troll": ["Yeti", "#8ab070", 2.0, 1], "ogre": ["Orc_Skull", "#e0b890", 1.9, 1], "cyclops": ["Yeti", "#d8b080", 2.1, 1],
+	"demon": ["Demon", "", 1.9, 1], "pitlord": ["Demon", "#a04040", 2.4, 1], "archdevil": ["BlueDemon", "#d05050", 2.5, 1], "lemure": ["Demon", "#ffb090", 0.8, 3],
+	"fiend": ["Demon", "", 1.3, 2], "shadowdemon": ["BlueDemon", "#a070c0", 1.3, 2], "succubus": ["BlueDemon", "#ffb0d0", 1.2, 2], "hellcaster": ["Demon", "#ffa070", 1.25, 2],
+	"lizard": ["Dino", "", 1.2, 2], "lizthrow": ["Dino", "#d0f0c0", 1.15, 2], "hatchling": ["Dino", "#d0ffd0", 0.8, 3], "naga": ["Dino", "#80d0d0", 1.5, 2],
+	"lizmage": ["Frog", "", 1.15, 2], "swampwitch": ["Frog", "#c0e080", 1.15, 2],
+	"yeti": ["Yeti", "", 1.8, 1], "giant": ["Yeti", "#b0d8ff", 2.3, 1], "frostgiant": ["Yeti", "#90c0ff", 2.6, 1],
+	"imp": ["Fly_Demon", "", 0.9, 3, true], "dragonkin": ["Fly_Dragon_Evolved", "", 1.3, 2, true],
+}
+
 # привиди: скелети KayKit, напівпрозорі й світні
 const GHOSTS := {"ghost": ["Skeleton_Minion", "Skeleton_Blade", "1H_Melee_Attack_Slice_Diagonal", "#9ad8ff"],
 	"banshee": ["Skeleton_Mage", "Skeleton_Staff", "Spellcast_Shoot", "#b8ffd0"], "wraith": ["Skeleton_Warrior", "Skeleton_Axe", "1H_Melee_Attack_Chop", "#a088d8"]}
@@ -315,9 +334,9 @@ func _siege(kind: String) -> Node3D:
 	return root
 
 # які кліпи шукати у звірів замість кліпів KayKit
-const ANIM_ALT := {"Idle": ["Idle", "Flying"], "Running_A": ["Gallop", "Run", "Walk", "Flying"], "Walking_A": ["Walk", "Run", "Flying"],
-	"Attack": ["Attack", "Attack_Headbutt", "Attack_Kick", "Bite_Front"], "Death_A": ["Death", "Dying", "Die"], "Hit_A": ["Idle_HitReact_Left", "HitReact", "HitRecieve", "Jump"],
-	"Cheer": ["Jump_ToIdle", "Jump_toIdle", "Jump", "Attack"], "Eating": ["Eating", "Idle"], "Flying": ["Flying", "fly", "Idle"]}
+const ANIM_ALT := {"Idle": ["Idle", "Flying_Idle", "Flying"], "Running_A": ["Gallop", "Run", "Fast_Flying", "Walk", "Flying"], "Walking_A": ["Walk", "Run", "Flying"],
+	"Attack": ["Attack", "Attack_Headbutt", "Attack_Kick", "Bite_Front", "Weapon", "Punch", "Headbutt"], "Death_A": ["Death", "Dying", "Die"], "Hit_A": ["Idle_HitReact_Left", "HitReact", "HitReact", "HitRecieve", "Jump"],
+	"Cheer": ["Jump_ToIdle", "Jump_toIdle", "Yes", "Wave", "Jump", "Attack"], "Eating": ["Eating", "Idle"], "Flying": ["Flying", "fly", "Flying_Idle", "Idle"]}
 
 func _beast(spec: Dictionary) -> Node3D:
 	var holder := Node3D.new()
@@ -349,6 +368,7 @@ func _beast(spec: Dictionary) -> Node3D:
 				n2 = n2.get_parent()
 			box = (xf2 * mi.get_aabb()) if first else box.merge(xf2 * mi.get_aabb()); first = false
 	var longest := maxf(box.size.x, maxf(box.size.z, box.size.y * 0.8))
+	if spec.get("upright", false): longest = box.size.y
 	var k: float = spec.len * 0.8 / maxf(0.001, longest)   # кістки трохи коротші за саме тіло
 	inst.scale = inst.scale * k
 	inst.position.y = (0.9 if spec.fly else 0.0)

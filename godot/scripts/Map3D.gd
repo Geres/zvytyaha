@@ -749,7 +749,7 @@ func dismiss(t: String) -> void:
 	_fill_castle(); refresh()
 
 func _fill_castle(focus_t := "") -> void:
-	castle_head.text = "[b][color=#e8c77a]%s · найм військ[/color][/b]\nЗолото: [b]%d[/b]   Лідерство: [b]%d[/b]   Загонів: [b]%d/%d[/b]\n[color=#bfb39a]Кількість кожного загону обмежена лідерством героя. Ціна вказана за одного воїна.[/color]" % [R.castle, G.gold, G.lead, G.army.size(), MAX_STACKS]
+	castle_head.text = "[b][color=#e8c77a]%s · найм, гарнізон і казарма[/color][/b]\nЗолото: [b]%d[/b]   Лідерство: [b]%d[/b]   Загонів: [b]%d/%d[/b]\n[color=#bfb39a]Кількість кожного загону обмежена лідерством героя. Ціна вказана за одного воїна.[/color]" % [R.castle, G.gold, G.lead, G.army.size(), MAX_STACKS]
 	for c in castle_list.get_children(): c.queue_free()
 	var focus_btn: Button = null
 	var shop: Array = R.get("shop", [])
@@ -782,6 +782,8 @@ func _fill_castle(focus_t := "") -> void:
 		var l := Label.new(); l.text = "%s ×%d (найнято деінде)" % [Db.U[a[0]].n, int(a[1])]; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(l)
 		var d := Button.new(); d.text = "Розпустити"; d.custom_minimum_size = Vector2(120, 46); d.disabled = G.army.size() <= 1
 		var tt: String = a[0]; d.pressed.connect(func(): dismiss(tt)); row.add_child(d)
+	_fill_garrison()
+	_fill_training()
 	await get_tree().process_frame
 	if focus_btn: focus_btn.grab_focus()
 	elif castle_list.get_child_count() > 0:
@@ -790,6 +792,94 @@ func _fill_castle(focus_t := "") -> void:
 		castle_pc.get_child(0).get_child(2).grab_focus()
 
 const BIOME_N := {"meadow": "Луки", "forest": "Ліси", "hills": "Пагорби", "steppe": "Степ", "desert": "Пустеля", "snow": "Сніги", "swamp": "Болота", "dead": "Мертві землі", "volcano": "Вулкани"}
+
+# ---------- гарнізон і казарма ----------
+func _section(title: String, note: String) -> void:
+	var h := RichTextLabel.new(); h.bbcode_enabled = true; h.fit_content = true; h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_theme_font_size_override("normal_font_size", 16)
+	h.text = "\n[b][color=#e8c77a]%s[/color][/b]\n[color=#bfb39a]%s[/color]" % [title, note]
+	castle_list.add_child(h)
+
+func _row_lbl(txt: String, btns: Array) -> void:
+	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); castle_list.add_child(row)
+	var l := RichTextLabel.new(); l.bbcode_enabled = true; l.fit_content = true; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.add_theme_font_size_override("normal_font_size", 15); l.mouse_filter = Control.MOUSE_FILTER_IGNORE; l.text = txt; row.add_child(l)
+	for b in btns:
+		var bt := Button.new(); bt.text = b[0]; bt.custom_minimum_size = Vector2(b[3] if b.size() > 3 else 170, 44); bt.disabled = b[2]; bt.pressed.connect(b[1]); row.add_child(bt)
+
+func garrison() -> Array:
+	if not G.gar.has(G.land): G.gar[G.land] = []
+	return G.gar[G.land]
+
+func to_garrison(t: String) -> void:
+	var gr := garrison()
+	var idx := -1
+	for i in G.army.size(): if G.army[i][0] == t: idx = i
+	if idx < 0 or G.army.size() <= 1: return
+	var n: int = G.army[idx][1]
+	var merged := false
+	for a in gr:
+		if a[0] == t: a[1] = int(a[1]) + n; merged = true
+	if not merged:
+		if gr.size() >= MAX_STACKS: return
+		gr.append([t, n])
+	G.army.remove_at(idx)
+	_hint("%s ×%d залишились у гарнізоні." % [Db.U[t].n, n])
+	_fill_castle(); refresh()
+
+func from_garrison(t: String) -> void:
+	var gr := garrison()
+	var gi := -1
+	for i in gr.size(): if gr[i][0] == t: gi = i
+	if gi < 0: return
+	var have := have_of(t)
+	if have == 0 and G.army.size() >= MAX_STACKS: return
+	var take := mini(int(gr[gi][1]), max_of(t) - have)
+	if take <= 0: return
+	if have > 0:
+		for a in G.army: if a[0] == t: a[1] = int(a[1]) + take
+	else:
+		G.army.append([t, take])
+	gr[gi][1] = int(gr[gi][1]) - take
+	if gr[gi][1] <= 0: gr.remove_at(gi)
+	_hint("До армії приєднались %s ×%d." % [Db.U[t].n, take])
+	_fill_castle(); refresh()
+
+func train(t: String) -> void:
+	var n := have_of(t)
+	var c := G.train_cost(t, n)
+	if G.gold < c or G.rank_of(t) >= G.RANKS.size() - 1: return
+	G.gold -= c
+	var ups := G.give_ux([t], 100)
+	_hint("%s тренувались: +100 досвіду.%s" % [Db.U[t].n, (" Новий ранг: " + ups[0].get_slice(" — ", 1) + "!") if ups.size() > 0 else ""])
+	_fill_castle(t); refresh()
+
+func _fill_garrison() -> void:
+	var gr := garrison()
+	_section("Гарнізон замку · %d/%d" % [gr.size(), MAX_STACKS], "Війська в гарнізоні не займають лідерства й чекають тут, поки ви їх не заберете. Забрати можна стільки, скільки дозволяє лідерство.")
+	for a in G.army.duplicate():
+		var t: String = a[0]
+		var can := G.army.size() > 1 and (gr.size() < MAX_STACKS or gr.any(func(g): return g[0] == t))
+		_row_lbl("[b]%s[/b] ×%d  [color=#9c917c]в армії[/color]" % [Db.U[t].n, int(a[1])], [["Залишити в гарнізоні", func(): to_garrison(t), not can, 220]])
+	if gr.is_empty():
+		_row_lbl("[color=#9c917c]Гарнізон порожній.[/color]", [])
+	for g in gr.duplicate():
+		var t2: String = g[0]
+		var have := have_of(t2)
+		var can2 := (have > 0 or G.army.size() < MAX_STACKS) and have < max_of(t2)
+		_row_lbl("[b]%s[/b] ×%d  [color=#8fb0e0]у гарнізоні[/color]" % [Db.U[t2].n, int(g[1])], [["Забрати до армії", func(): from_garrison(t2), not can2, 220]])
+
+func _fill_training() -> void:
+	_section("Казарма · тренування", "Тренування дає загону +100 досвіду. Досвід дають і перемоги. Ранг зберігається назавжди, навіть якщо загін загинув чи розпущений.")
+	for a in G.army.duplicate():
+		var t: String = a[0]
+		var r := G.rank_of(t)
+		var top := r >= G.RANKS.size() - 1
+		var nx: Array = [] if top else G.RANKS[r + 1]
+		var c := G.train_cost(t, int(a[1]))
+		var txt := "[b]%s[/b]  [color=#e8c77a]%s «%s»[/color]\n[color=#bfb39a]%s · %s[/color]" % [Db.U[t].n, G.ROM[r], G.RANKS[r][0],
+			("досвід %d / %d" % [int(G.ux.get(t, 0)), int(nx[1])]) if not top else "найвищий ранг", G.rank_bonus(r)]
+		_row_lbl(txt, [["Тренувати · %d" % c, func(): train(t), top or G.gold < c, 220]])
 
 func _power(st: Array) -> float:
 	var hp := 0.0; var dm := 0.0
@@ -808,6 +898,11 @@ func battle_done(key: String, res: String, survivors: Array) -> void:
 		var g: Dictionary = R.groups[objs[o_v].g]
 		G.done[key] = true; G.gold += int(g.gold)
 		msg = "Перемога! +%d золота, +%d досвіду.%s" % [int(g.gold), int(g.exp), G.add_exp(int(g.exp))]
+		var types := []
+		for a in survivors: types.append(a[0])
+		var ups := G.give_ux(types, maxi(20, int(g.exp) / 2))
+		msg += " Загони отримали по %d досвіду." % maxi(20, int(g.exp) / 2)
+		if ups.size() > 0: msg += " Нові ранги: " + ", ".join(ups) + "."
 		_remove_obj(o_v)
 	elif res == "lose":
 		G.army = []
@@ -867,7 +962,8 @@ func refresh() -> void:
 	top_lbl.text = "[b][color=#e8c77a]%s[/color][/b]   Золото: [b]%d[/b]   Лідерство: [b]%d[/b]   Рівень: [b]%d[/b] (%d/%d)" % [R.name, G.gold, G.lead, G.lvl, G.exp, G.exp_next()]
 	var s := ""
 	for a in G.army:
-		s += "[b]%s[/b]  ×%d\n" % [Db.U[a[0]].n, a[1]]
+		var rk := G.rank_of(a[0])
+		s += "[b]%s[/b]  ×%d%s\n" % [Db.U[a[0]].n, a[1], ("  [color=#e8c77a]%s[/color]" % G.ROM[rk]) if rk > 0 else ""]
 	s += "[color=#c7a0f0]Архівампір[/color]\n"
 	army_box.text = s
 	if hl_mesh:

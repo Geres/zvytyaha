@@ -14,13 +14,44 @@ var started := false
 var pos := {}                 # земля -> [x, y] останнє місце героя
 var visited := {0: true}
 var from_land := -1
+var ux := {}                  # тип -> досвід загону (ранг зберігається назавжди)
+var gar := {}                 # земля -> [[тип, кількість], ...] гарнізон замку, до 5 загонів
+const RANKS := [["Новобранці", 0], ["Бійці", 150], ["Ветерани", 400], ["Еліта", 900], ["Чемпіони", 1800], ["Герої", 3200],
+	["Майстри", 5200], ["Лорди війни", 8000], ["Безсмертні", 12000], ["Легенди", 18000]]
+const ROM := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
+
+func rank_of(t: String) -> int:
+	var x: int = ux.get(t, 0); var r := 0
+	for i in RANKS.size():
+		if x >= RANKS[i][1]: r = i
+	return r
+
+func rank_bonus(r: int) -> String:
+	return "без бонусів" if r == 0 else "атака +%d, захист +%d, шкода +%d%%" % [r, r, 5 * r]
+
+func train_cost(t: String, n: int) -> int:
+	return maxi(60, int(round(n * int(Db.U[t].price) * 0.25)))
+
+func ranks() -> Dictionary:
+	var d := {}
+	for t in ux: d[t] = rank_of(t)
+	return d
+
+# досвід загонам за перемогу; повертає назви тих, хто отримав новий ранг
+func give_ux(types: Array, v: int) -> Array:
+	var up := []
+	for t in types:
+		var r0 := rank_of(t)
+		ux[t] = int(ux.get(t, 0)) + v
+		if rank_of(t) > r0: up.append("%s — ранг %s «%s»" % [Db.U[t].n, ROM[rank_of(t)], RANKS[rank_of(t)][0]])
+	return up
 
 func new_game() -> void:
 	land = 0; gold = 400; lvl = 1; exp = 0; lead = 150
 	army = []
 	for t in Db.START_ARMY:
 		army.append([t, int(Db.START_ARMY[t])])
-	hero = Vector2i(-1, -1); done = {}; started = true; pos = {}; visited = {0: true}; from_land = -1
+	hero = Vector2i(-1, -1); done = {}; started = true; pos = {}; visited = {0: true}; from_land = -1; ux = {}; gar = {}
 	save()
 
 func exp_next() -> int:
@@ -42,7 +73,7 @@ func save() -> void:
 	if f == null:
 		return
 	f.store_string(JSON.stringify({"land": land, "gold": gold, "lvl": lvl, "exp": exp, "lead": lead, "army": army,
-		"hero": [hero.x, hero.y], "done": done.keys(), "pos": pos, "visited": visited.keys(), "v": 2}))
+		"hero": [hero.x, hero.y], "done": done.keys(), "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "v": 2}))
 
 func load_game() -> bool:
 	if not has_save():
@@ -67,6 +98,15 @@ func load_game() -> bool:
 	visited = {0: true}
 	for k in j.get("visited", []): visited[int(k)] = true
 	from_land = -1
+	ux = {}
+	var ud: Dictionary = j.get("ux", {})
+	for k in ud: ux[str(k)] = int(ud[k])
+	gar = {}
+	var gd: Dictionary = j.get("gar", {})
+	for k in gd:
+		var arr := []
+		for a in gd[k]: arr.append([str(a[0]), int(a[1])])
+		gar[int(k)] = arr
 	started = true
 	return true
 

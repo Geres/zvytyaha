@@ -81,6 +81,7 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 	_hero_stats(G.lvl)
 	map.visible = false; map.set_world(false)
 	battle.visible = true; battle.set_world(true)
+	battle.ranks = G.ranks()
 	battle.start(G.army, st, title)
 	Db.apply_biome(battle.view, map.biome)
 
@@ -203,13 +204,13 @@ func _lineup() -> void:
 	battle.visible = true; battle.set_world(true)
 	battle.start([["archer", 1]], [["archer", 1]], "lineup")
 	var v = battle.view
-	var ts := ["eagle", "roc", "griffin", "bat", "ent", "ballista", "flamecannon", "ghost", "banshee", "reddragon"]
+	var ts := ["goblin", "orc", "warlord", "orcshaman", "troll", "demon", "imp", "succubus", "lizard", "lizmage", "naga", "yeti", "frostgiant", "dragonkin", "archer"]
 	for i in ts.size():
 		var spec: Dictionary = v._model(ts[i])
 		var m: Node3D = v._make_model(spec)
-		m.position = v.hex_pos(3 + (i % 5) * 2, 3 + (i / 5) * 3); v.add_child(m); m.rotation.y = PI * 0.3
+		m.position = v.hex_pos(2 + (i % 5) * 2, 2 + (i / 5) * 3); v.add_child(m); m.rotation.y = PI * 0.3
 		v.play(m, spec.idle, true)
-	v.dist = 16.0; v.update_camera()
+	v.dist = 20.0; v.update_camera()
 	await get_tree().create_timer(1.5).timeout
 	get_viewport().get_texture().get_image().save_png("/tmp/zv_lineup.png")
 	get_tree().quit()
@@ -295,6 +296,16 @@ func _mapshot() -> void:
 	await get_tree().create_timer(0.5).timeout
 	print("ARMY ", G.army, " gold ", G.gold)
 	get_viewport().get_texture().get_image().save_png("/tmp/zv_map6.png")
+	G.gold = 2000
+	map.to_garrison("cav"); map.to_garrison("archer")
+	map.from_garrison("archer")
+	map.train("knight"); map.train("knight")
+	print("GAR ", G.gar, " ARMY ", G.army, " UX ", G.ux, " ranks ", G.ranks(), " gold ", G.gold)
+	await get_tree().create_timer(0.3).timeout
+	var sc: ScrollContainer = map.castle_list.get_parent()
+	sc.scroll_vertical = 2000
+	await get_tree().create_timer(0.4).timeout
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_map7.png")
 	get_tree().quit()
 
 func _shot() -> void:
@@ -392,6 +403,7 @@ func _update_preview() -> void:
 
 func _start() -> void:
 	map_key = ""
+	battle.ranks = {}
 	_hero_stats(int(lvl_spin.value))
 	setup_box.get_parent().get_parent().visible = false
 	menu_bg.visible = false

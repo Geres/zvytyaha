@@ -370,6 +370,8 @@ func start(my_army: Array, foe_st: Array, title: String) -> void:
 		units.append(BUnit.new(st[0], "me", Db.SLOT[i][0], Db.SLOT[i][1], st[1], morale(st[0], types)))
 		i += 1
 	units.append(BUnit.new("captain", "me", 1, 3, 1, 0))
+	for u in units:
+		if u.side == "me" and ranks.has(u.t): u.rk = int(ranks[u.t])
 	i = 0
 	for st in foe_st:
 		units.append(BUnit.new(st[0], "foe", Db.FSLOT[i][0], Db.FSLOT[i][1], int(st[1])))
@@ -501,6 +503,8 @@ func ai(s: BUnit) -> void:
 	else:
 		add_log("%s чекають" % s.name(), s.side)
 	await _pause(0.3)
+
+var ranks := {}   # тип -> ранг загону (з пригоди)
 
 func survivors() -> Array:
 	var out := []
