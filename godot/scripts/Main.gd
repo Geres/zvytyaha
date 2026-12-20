@@ -10,6 +10,11 @@ var preview: RichTextLabel
 var battle: Control
 var races: Array = []
 var menu_bg: TextureRect
+var menu_pc: PanelContainer
+var setup_pc: PanelContainer
+var map: Control
+var map_key := ""
+var cont_btn: Button
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -19,6 +24,59 @@ func _ready() -> void:
 	battle.visible = false
 	battle.finished.connect(_on_finished)
 	add_child(battle)
+	battle.set_world(false)
+	_show_menu()
+
+func _build_menu(cc: Control) -> void:
+	menu_pc = PanelContainer.new(); cc.add_child(menu_pc)
+	var vb := VBoxContainer.new(); vb.custom_minimum_size = Vector2(460, 0); vb.add_theme_constant_override("separation", 14); menu_pc.add_child(vb)
+	var t := Label.new(); t.text = "Звитяга"; t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.add_theme_font_override("font", Db.font(true)); t.add_theme_font_size_override("font_size", 56); t.add_theme_color_override("font_color", GOLD); vb.add_child(t)
+	var st := Label.new(); st.text = "Покрокова тактична гра"; st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; vb.add_child(st)
+	cont_btn = _mbtn(vb, "Продовжити", func(): _play(false))
+	_mbtn(vb, "Нова гра", func(): _play(true))
+	_mbtn(vb, "Тестовий бій", func(): _show_setup())
+	_mbtn(vb, "Вийти", func(): get_tree().quit())
+
+func _mbtn(vb: Control, txt: String, cb: Callable) -> Button:
+	var b := Button.new(); b.text = txt; b.custom_minimum_size = Vector2(0, 58); b.add_theme_font_size_override("font_size", 24)
+	b.pressed.connect(cb); vb.add_child(b); return b
+
+func _show_menu() -> void:
+	menu_bg.visible = true; setup_box.get_parent().get_parent().visible = true
+	setup_pc.visible = false; menu_pc.visible = true
+	battle.visible = false; battle.set_world(false)
+	if map: map.visible = false; map.set_world(false)
+	cont_btn.disabled = not G.has_save()
+	(cont_btn if G.has_save() else menu_pc.get_child(0).get_child(3)).grab_focus()
+
+func _show_setup() -> void:
+	menu_pc.visible = false; setup_pc.visible = true
+
+func _play(fresh: bool) -> void:
+	if fresh or not G.load_game():
+		G.new_game()
+	if map: map.queue_free()
+	map = preload("res://scripts/Map3D.gd").new()
+	map.start_battle.connect(_map_battle)
+	map.to_menu.connect(func(): G.save(); _show_menu())
+	add_child(map)
+	move_child(map, battle.get_index())
+	setup_box.get_parent().get_parent().visible = false; menu_bg.visible = false
+	map.visible = true; map.set_world(true)
+
+func _hero_stats(lv: int) -> void:
+	var c: Dictionary = Db.U.captain
+	c.hp = 150 + 40 * lv; c.a = 8 + lv; c.d = 8 + lv; c.dmg = [12 + 3 * lv, 18 + 4 * lv]
+	battle.hero_int = 2 + lv
+	battle.mana_max = 20 + 4 * (lv - 1) + 2 * battle.hero_int
+
+func _map_battle(key: String, st: Array, title: String) -> void:
+	map_key = key
+	_hero_stats(G.lvl)
+	map.visible = false; map.set_world(false)
+	battle.visible = true; battle.set_world(true)
+	battle.start(G.army, st, title)
 
 const GOLD := Color("#e8c77a")
 const INK := Color("#eadfc6")
@@ -69,7 +127,8 @@ func _build_setup() -> void:
 	var cc := CenterContainer.new()
 	add_child(cc)
 	cc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var pc := PanelContainer.new(); cc.add_child(pc)
+	_build_menu(cc)
+	var pc := PanelContainer.new(); cc.add_child(pc); setup_pc = pc
 	setup_box = VBoxContainer.new()
 	setup_box.custom_minimum_size = Vector2(760, 0)
 	setup_box.add_theme_constant_override("separation", 10)
@@ -111,6 +170,7 @@ func _build_setup() -> void:
 	go.add_theme_font_size_override("font_size", 24)
 	go.pressed.connect(_start)
 	setup_box.add_child(go)
+	var back := Button.new(); back.text = "Назад"; back.custom_minimum_size = Vector2(0, 44); back.pressed.connect(_show_menu); setup_box.add_child(back)
 	var help := Label.new()
 	help.text = "Камера: Q/E або середня кнопка миші — обертати, коліщатко — наближати, правий стік на геймпаді. Миша: ліва кнопка — хід, атака, вибір; права — скасувати заклинання; наведення показує характеристики. Клавіатура: стрілки — курсор, Enter/пробіл — дія, D — захист, W — чекати, A — автобій, 1–8 — заклинання, Esc — скасувати, F11 або Alt+Enter — повний екран. Геймпад: хрестовина — курсор, A — дія, B — скасувати, X — захист, Y — чекати, LB/RB — заклинання, LT/RT — автобій. F11 — повний екран."
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -122,8 +182,43 @@ func _build_setup() -> void:
 		_autotest.call_deferred()
 	if "--shot" in OS.get_cmdline_user_args():
 		_shot.call_deferred()
+	if "--mapshot" in OS.get_cmdline_user_args():
+		_mapshot.call_deferred()
+
+func _mapshot() -> void:
+	await get_tree().create_timer(0.5).timeout
+	_play(true)
+	await get_tree().create_timer(3.0).timeout
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_map1.png")
+	map.dist = 30.0; map.pitch = 62.0
+	await get_tree().create_timer(2.0).timeout
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_map2.png")
+	map.dist = 17.0; map.pitch = 56.0
+	var tgt: Vector2i = map.hero_pos + Vector2i(5, 1)
+	print("PATH ", map.find_path(map.hero_pos, tgt))
+	map.go_to(tgt)
+	await get_tree().create_timer(4.0).timeout
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_map3.png")
+	print("HERO ", map.hero_pos, " gold ", G.gold)
+	var fv := Vector2i(-1, -1)
+	for v in map.objs:
+		if map.objs[v].kind == "foe" and not map.objs[v].get("guard", false): fv = v; break
+	map._interact(fv)
+	await get_tree().create_timer(0.8).timeout
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_map4.png")
+	map._hide_panel()
+	var o: Dictionary = map.objs[fv]
+	map.start_battle.emit(o.key, map.R.groups[o.g].st, "test")
+	battle._set_auto(true)
+	var res = await battle.finished
+	await get_tree().create_timer(0.2).timeout
+	print("BATTLE ", res, " army ", G.army, " done ", G.done.has(o.key), " gold ", G.gold, " exp ", G.exp)
+	await get_tree().create_timer(1.5).timeout
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_map5.png")
+	get_tree().quit()
 
 func _shot() -> void:
+	_show_setup()
 	await get_tree().create_timer(1.0).timeout
 	get_viewport().get_texture().get_image().save_png("/tmp/zv_setup.png")
 	land_opt.select(3); _fill_groups(); grp_opt.select(2); army_opt.select(1)
@@ -148,6 +243,7 @@ func _shot() -> void:
 
 var _tests := 0
 func _autotest() -> void:
+	_show_setup()
 	land_opt.select(_tests % Db.REGS.size()); _fill_groups()
 	grp_opt.select(_tests % grp_opt.item_count)
 	army_opt.select(_tests % army_opt.item_count)
@@ -215,14 +311,11 @@ func _update_preview() -> void:
 	preview.text = "[b]Ви:[/b] %s, Архівампір\n[b]Суперник:[/b] %s" % [", ".join(me), ", ".join(fo)]
 
 func _start() -> void:
-	var lv := int(lvl_spin.value)
-	var c: Dictionary = Db.U.captain
-	c.hp = 150 + 40 * lv; c.a = 8 + lv; c.d = 8 + lv; c.dmg = [12 + 3 * lv, 18 + 4 * lv]
-	battle.hero_int = 2 + lv
-	battle.mana_max = 20 + 4 * (lv - 1) + 2 * battle.hero_int
+	map_key = ""
+	_hero_stats(int(lvl_spin.value))
 	setup_box.get_parent().get_parent().visible = false
 	menu_bg.visible = false
-	battle.visible = true
+	battle.visible = true; battle.set_world(true)
 	var R: Dictionary = Db.REGS[land_opt.selected]
 	battle.start(_army(), _foe().st, "%s — %s" % [R.name, _foe().n])
 
@@ -233,7 +326,14 @@ func _on_finished(_res: String) -> void:
 		if _tests >= 6:
 			get_tree().quit(); return
 		_autotest(); return
-	battle.visible = false
+	if map_key != "" and map:
+		var surv: Array = battle.survivors()
+		battle.visible = false; battle.set_world(false)
+		map.visible = true; map.set_world(true)
+		map.battle_done(map_key, _res, surv)
+		map_key = ""
+		return
+	battle.visible = false; battle.set_world(false)
 	menu_bg.visible = true
 	setup_box.get_parent().get_parent().visible = true
 
@@ -241,5 +341,5 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and (e.keycode == KEY_F11 or (e.keycode == KEY_ENTER and e.alt_pressed)):
 		var w := get_window()
 		w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN or w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN else Window.MODE_FULLSCREEN
-	if setup_box.get_parent().get_parent().visible and e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START:
+	if setup_box.get_parent().get_parent().visible and setup_pc.visible and e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START:
 		_start()

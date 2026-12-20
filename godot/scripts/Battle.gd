@@ -502,6 +502,24 @@ func ai(s: BUnit) -> void:
 		add_log("%s чекають" % s.name(), s.side)
 	await _pause(0.3)
 
+func survivors() -> Array:
+	var out := []
+	for u in units:
+		if u.side == "me" and u.t != "captain" and u.count > 0:
+			var found := false
+			for a in out:
+				if a[0] == u.t:
+					a[1] += u.count; found = true
+			if not found:
+				out.append([u.t, u.count])
+	return out
+
+func set_world(on: bool) -> void:
+	if on and view.get_parent() == null:
+		add_child(view); move_child(view, 0); view.cam.current = true
+	elif not on and view.get_parent() != null:
+		remove_child(view)
+
 func _shoot_cmp(a: BUnit, b: BUnit) -> bool:
 	var sa := 1 if int(Db.U[a.t].shots) > 0 else 0
 	var sb := 1 if int(Db.U[b.t].shots) > 0 else 0
@@ -699,7 +717,7 @@ func _end_battle(res: String) -> void:
 		view.victory("me")
 	elif res == "lose":
 		view.victory("foe")
-	if "--autotest" in OS.get_cmdline_user_args():
+	if "--autotest" in OS.get_cmdline_user_args() or "--mapshot" in OS.get_cmdline_user_args():
 		await _pause(0.2)
 		finished.emit(over)
 

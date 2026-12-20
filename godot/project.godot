@@ -10,6 +10,7 @@ config/icon="res://icon.png"
 
 [autoload]
 Db="*res://scripts/Db.gd"
+G="*res://scripts/G.gd"
 
 [display]
 window/size/viewport_width=1280

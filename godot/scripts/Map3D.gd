@@ -1,0 +1,721 @@
+extends Control
+## Глобальна 3D-карта першої землі: місцевість із шестикутних клітинок KayKit (CC0), дороги, річка з бродами,
+## ліси, гори, замок і село, вороги, скрині, прапорці лідерства, портали. Герой ходить по клітинках.
+
+signal start_battle(foe_key: String, st: Array, title: String)
+signal to_menu
+
+const MW := 24
+const MH := 18
+const HR := 1.1547
+const KK := "res://assets/kaykit/"
+# форми доріг і річок: виходи на 6 боків (кут 0°, 60°, …, 300°)
+const ROADS := {"hex_road_A": [1,0,0,1,0,0], "hex_road_B": [0,0,0,1,0,1], "hex_road_C": [0,0,0,1,1,0], "hex_road_D": [0,1,0,1,0,1],
+	"hex_road_E": [1,0,0,1,0,1], "hex_road_F": [1,1,0,1,0,0], "hex_road_G": [0,0,1,1,1,0], "hex_road_H": [1,0,1,1,1,0],
+	"hex_road_I": [0,1,1,0,1,1], "hex_road_J": [1,1,1,1,0,0], "hex_road_K": [0,1,1,1,1,1], "hex_road_L": [1,1,1,1,1,1], "hex_road_M": [0,0,0,1,0,0]}
+const RIVERS := {"hex_river_A": [1,0,0,1,0,0], "hex_river_B": [0,0,0,1,0,1], "hex_river_C": [0,0,0,1,1,0], "hex_river_D": [0,1,0,1,0,1],
+	"hex_river_E": [1,0,0,1,0,1], "hex_river_F": [1,1,0,1,0,0], "hex_river_G": [0,0,1,1,1,0], "hex_river_H": [1,0,1,1,1,0],
+	"hex_river_I": [0,1,1,0,1,1], "hex_river_J": [1,1,1,1,0,0], "hex_river_K": [0,1,1,1,1,1], "hex_river_L": [1,1,1,1,1,1]}
+
+var ter := {}          # Vector2i -> "g" трава, "f" ліс, "m" гори, "w" вода, "h" пагорби, "r" річка, "b" будівля
+var road := {}         # Vector2i -> true
+var cross := {}        # броди: Vector2i -> напрям дороги (0..2)
+var objs := {}         # Vector2i -> {kind, key, ...}
+var castle := Vector2i(3, 9)
+var portals: Array = []
+var R: Dictionary
+var world: Node3D
+var cam: Camera3D
+var yaw := 20.0
+var pitch := 56.0
+var dist := 17.0
+var hero: Node3D
+var hero_models: Array = []
+var hero_pos := Vector2i.ZERO
+var busy := false
+var cursor := Vector2i.ZERO
+var cursor_on := false
+var hover := Vector2i(-1, -1)
+var hl_mesh: ImmediateMesh
+var path_preview: Array = []
+var _scenes := {}
+var obj_nodes := {}
+# інтерфейс
+var top_lbl: RichTextLabel
+var army_box: RichTextLabel
+var hint_lbl: Label
+var panel: PanelContainer
+var panel_txt: RichTextLabel
+var panel_btns: HBoxContainer
+var bview                 # View3D для моделей загонів (спільна логіка вибору моделі)
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	world = Node3D.new(); add_child(world)
+	R = Db.REGS[G.land]
+	bview = preload("res://scripts/View3D.gd").new()   # лише як «довідник» моделей, у сцену не додаємо
+	_generate()
+	_build_world()
+	_build_ui()
+	if G.hero.x < 0 or not passable(G.hero):
+		G.hero = castle + Vector2i(1, 0)
+	hero_pos = G.hero
+	cursor = hero_pos
+	_spawn_hero()
+	_update_camera(true)
+	refresh()
+
+func set_world(on: bool) -> void:
+	if on and world.get_parent() == null:
+		add_child(world); move_child(world, 0); cam.current = true
+	elif not on and world.get_parent() != null:
+		remove_child(world)
+
+func _scene(path: String) -> PackedScene:
+	if not _scenes.has(path):
+		_scenes[path] = load(KK + path)
+	return _scenes[path]
+
+func _inst(path: String, p: Vector3, rot := 0.0, sc := 1.0) -> Node3D:
+	var n := _scene(path).instantiate() as Node3D
+	bview._crisp(n)
+	n.position = p; n.rotation.y = rot; n.scale = Vector3.ONE * sc
+	world.add_child(n)
+	return n
+
+# ---------- геометрія ----------
+func hex_pos(v: Vector2i) -> Vector3:
+	return Vector3((v.x + 0.5 * (v.y & 1)) * 2.0, 0.0, v.y * 1.5 * HR)
+
+func nbr(v: Vector2i, i: int) -> Vector2i:
+	var odd := v.y & 1
+	match i:
+		0: return Vector2i(v.x + 1, v.y)
+		1: return Vector2i(v.x + odd, v.y + 1)
+		2: return Vector2i(v.x - 1 + odd, v.y + 1)
+		3: return Vector2i(v.x - 1, v.y)
+		4: return Vector2i(v.x - 1 + odd, v.y - 1)
+		_: return Vector2i(v.x + odd, v.y - 1)
+
+func inside(v: Vector2i) -> bool:
+	return v.x >= 0 and v.y >= 0 and v.x < MW and v.y < MH
+
+func passable(v: Vector2i) -> bool:
+	if not inside(v):
+		return false
+	var t: String = ter.get(v, "m")
+	if t == "r":
+		return cross.has(v)
+	return t in ["g", "h"]
+
+func cube_dist(a: Vector2i, b: Vector2i) -> int:
+	var qa := a.x - (a.y - (a.y & 1)) / 2; var qb := b.x - (b.y - (b.y & 1)) / 2
+	return maxi(maxi(absi(qa - qb), absi(a.y - b.y)), absi((-qa - a.y) - (-qb - b.y)))
+
+# ---------- генерація землі ----------
+func _generate() -> void:
+	var rng := RandomNumberGenerator.new(); rng.seed = 7700 + G.land
+	var nz := FastNoiseLite.new(); nz.seed = 31 + G.land; nz.frequency = 0.09
+	var nf := FastNoiseLite.new(); nf.seed = 77 + G.land; nf.frequency = 0.13
+	for y in MH:
+		for x in MW:
+			var v := Vector2i(x, y)
+			var e := mini(mini(x, MW - 1 - x), mini(y, MH - 1 - y))
+			var h := nz.get_noise_2d(x, y)
+			var t := "g"
+			if e == 0 or (e == 1 and rng.randf() < 0.5):
+				t = "m" if rng.randf() < 0.55 else "f"
+			elif h > 0.42:
+				t = "m"
+			elif h < -0.45:
+				t = "w"
+			elif nf.get_noise_2d(x, y) > 0.28:
+				t = "f"
+			elif nf.get_noise_2d(x * 2, y * 2) < -0.45:
+				t = "h"
+			ter[v] = t
+	# околиці замку — вільні
+	castle = Vector2i(3, MH / 2)
+	for y in range(castle.y - 3, castle.y + 4):
+		for x in range(1, 8):
+			if inside(Vector2i(x, y)):
+				ter[Vector2i(x, y)] = "g"
+	ter[castle] = "b"
+	portals = [Vector2i(MW - 3, 4), Vector2i(MW - 3, MH - 5)]
+	for p in portals:
+		for i in 6:
+			if inside(nbr(p, i)): ter[nbr(p, i)] = "g"
+		ter[p] = "g"
+	# річка зверху донизу
+	var rv := Vector2i(int(MW * 0.55), 0)
+	var river := []
+	while rv.y < MH:
+		river.append(rv)
+		var opts := [1, 2]
+		var nxt := nbr(rv, opts[rng.randi() % 2])
+		if nxt.x < 9 or nxt.x > MW - 6:
+			nxt = nbr(rv, 1 if nxt.x < 9 else 2)
+		rv = nxt
+	for v in river:
+		ter[v] = "r"
+	# дороги від замку до порталів і до півночі/півдня
+	var gate := nbr(castle, 0)
+	road[gate] = true
+	for p in portals:
+		var pth := _road_path(gate, p)
+		for v in pth:
+			if ter.get(v, "") == "r":
+				continue
+			road[v] = true
+	# броди, які проклали дороги: напрям уже записаний у _road_path
+	# село біля замку
+	var village := ["bld/building_home_A_blue.gltf", "bld/building_home_B_blue.gltf", "bld/building_tavern_blue.gltf", "bld/building_windmill_blue.gltf",
+		"bld/building_church_blue.gltf", "bld/building_market_blue.gltf", "bld/building_well_blue.gltf", "bld/building_blacksmith_blue.gltf", "bld/building_home_A_blue.gltf"]
+	var vi := 0
+	for d in [Vector2i(-1, -2), Vector2i(1, -2), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(2, 2), Vector2i(-1, 2), Vector2i(2, -2), Vector2i(-2, 1), Vector2i(-2, -1)]:
+		var v: Vector2i = castle + d
+		if inside(v) and ter.get(v) == "g" and not road.has(v) and vi < village.size():
+			ter[v] = "b"; objs[v] = {"kind": "bld", "file": village[vi]}; vi += 1
+	# вороги, скрині, прапорці
+	var free := []
+	for v in ter.keys():
+		if passable(v) and not road.has(v) and cube_dist(v, castle) > 4 and not objs.has(v) and not (v in portals):
+			free.append(v)
+	free.sort()
+	var gkeys: Array = R.groups.keys()
+	var plain := gkeys.filter(func(g): return g.length() == 1 and g == g.to_lower())
+	if plain.is_empty(): plain = gkeys
+	rng.seed = 991 + G.land
+	for i in 12:
+		if free.is_empty(): break
+		var v: Vector2i = free.pop_at(rng.randi() % free.size())
+		var g: String = plain[i % plain.size()]
+		objs[v] = {"kind": "foe", "key": "foe:%d,%d" % [v.x, v.y], "g": g}
+	# сторожа порталів — найсильніший загін
+	var strong: String = gkeys[gkeys.size() - 1]
+	for p in portals:
+		var gv := nbr(p, 3)
+		objs[gv] = {"kind": "foe", "key": "foe:%d,%d" % [gv.x, gv.y], "g": strong, "guard": true}
+	for i in 8:
+		if free.is_empty(): break
+		var v: Vector2i = free.pop_at(rng.randi() % free.size())
+		objs[v] = {"kind": "chest", "key": "chest:%d,%d" % [v.x, v.y], "gold": 150 + 50 * (rng.randi() % 6)}
+	for i in 5:
+		if free.is_empty(): break
+		var v: Vector2i = free.pop_at(rng.randi() % free.size())
+		objs[v] = {"kind": "flag", "key": "flag:%d,%d" % [v.x, v.y], "lead": 10 + 5 * (rng.randi() % 3)}
+	for p in portals:
+		objs[p] = {"kind": "portal"}
+	objs[castle] = {"kind": "castle"}
+
+func _road_path(a: Vector2i, b: Vector2i) -> Array:
+	# A* по траві; річку можна перетнути лише прямо через пряму ділянку річки (брід)
+	var open := {a: 0}; var came := {}; var gsc := {a: 0}
+	while open.size() > 0:
+		var cur: Vector2i = open.keys()[0]
+		for k in open.keys():
+			if open[k] < open[cur]: cur = k
+		if cur == b:
+			break
+		open.erase(cur)
+		for i in 6:
+			var n := nbr(cur, i); var cost := 1
+			if not inside(n):
+				continue
+			var t: String = ter.get(n, "m")
+			if t == "r":
+				var n2 := nbr(n, i)
+				var rm := _river_mask(n)
+				var dir := i % 3
+				if not (inside(n2) and ter.get(n2, "m") in ["g", "h"] and rm[dir] == 0 and rm[(dir + 3) % 6] == 0 and _straight(rm)):
+					continue
+				if gsc.get(n2, 1e9) > gsc[cur] + 3:
+					gsc[n2] = gsc[cur] + 3; came[n2] = [cur, n, dir]; open[n2] = gsc[n2] + cube_dist(n2, b)
+				continue
+			if not (t in ["g", "h"]) or (objs.has(n) and n != b):
+				continue
+			if road.has(n): cost = 0
+			if gsc.get(n, 1e9) > gsc[cur] + cost + 1:
+				gsc[n] = gsc[cur] + cost + 1; came[n] = [cur, null, -1]; open[n] = gsc[n] + cube_dist(n, b)
+	var out := []
+	var c := b
+	if not came.has(b):
+		return out
+	while c != a:
+		out.append(c)
+		var info: Array = came[c]
+		if info[1] != null:
+			out.append(info[1]); cross[info[1]] = info[2]
+		c = info[0]
+	return out
+
+func _river_mask(v: Vector2i) -> Array:
+	var m := []
+	for i in 6:
+		m.append(1 if ter.get(nbr(v, i), "") == "r" else 0)
+	# витік і гирло: річка виходить за край карти
+	if v.y == 0:
+		if m[1]: m[4] = 1
+		elif m[2]: m[5] = 1
+	if v.y == MH - 1:
+		if m[4]: m[1] = 1
+		elif m[5]: m[2] = 1
+	return m
+
+func _straight(m: Array) -> bool:
+	return m.count(1) == 2 and ((m[0] and m[3]) or (m[1] and m[4]) or (m[2] and m[5]))
+
+func _road_mask(v: Vector2i) -> Array:
+	var m := []
+	for i in 6:
+		var n := nbr(v, i)
+		var on: bool = road.has(n) or (cross.has(n) and cross[n] == i % 3) or n == castle or (n in portals)
+		m.append(1 if on else 0)
+	return m
+
+func _pick_tile(lib: Dictionary, want: Array) -> Array:
+	# повертає [ім'я, поворот у кроках по 60°]; поворот на k зсуває вихід i у i-k
+	for n in lib:
+		var m: Array = lib[n]
+		for k in 6:
+			var ok := true
+			for i in 6:
+				if want[(i - k + 6) % 6] != m[i]:
+					ok = false; break
+			if ok:
+				return [n, k]
+	return []
+
+# ---------- побудова 3D ----------
+func _build_world() -> void:
+	var we := WorldEnvironment.new(); var env := Environment.new(); var sky := Sky.new(); var sm := ProceduralSkyMaterial.new()
+	sm.sky_top_color = Color("#5d8ac4"); sm.sky_horizon_color = Color("#f1dcb4"); sm.ground_bottom_color = Color("#3c4a2e"); sm.ground_horizon_color = Color("#d8c8a0")
+	sky.sky_material = sm; env.background_mode = Environment.BG_SKY; env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.36, 0.39, 0.46)
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.fog_enabled = true; env.fog_light_color = Color("#b8c8d8"); env.fog_density = 0.006; env.fog_sky_affect = 0.0
+	we.environment = env; world.add_child(we)
+	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-52, -30, 0); sun.light_energy = 1.0
+	sun.light_color = Color("#fff1d6"); sun.shadow_enabled = true; sun.directional_shadow_max_distance = 45.0
+	world.add_child(sun)
+	cam = Camera3D.new(); cam.fov = 45; world.add_child(cam); cam.current = true
+	var rng := RandomNumberGenerator.new(); rng.seed = 4242
+	for v in ter.keys():
+		var p := hex_pos(v); var t: String = ter[v]
+		if t == "w":
+			_inst("hex/hex_water.gltf", p)
+		elif t == "r":
+			var rm := _river_mask(v)
+			if cross.has(v):
+				var d: int = cross[v]
+				var rd := [0, 0, 0, 0, 0, 0]; rd[d] = 1; rd[d + 3] = 1
+				var ri := rm.find(1)
+				var name := "hex_river_crossing_A" if (d - ri + 6) % 3 == 1 else "hex_river_crossing_B"
+				var base_m: Array = [1, 0, 0, 1, 0, 0]
+				var k := (0 - ri + 6) % 6 if rm[ri] == 1 else 0
+				k = (6 - ri) % 6
+				_inst("rivers/%s.gltf" % name, p, deg_to_rad(60 * k))
+			else:
+				var pk := _pick_tile(RIVERS, rm)
+				if pk.is_empty(): pk = ["hex_river_A", 0]
+				_inst("rivers/%s.gltf" % pk[0], p, deg_to_rad(60 * pk[1]))
+		elif road.has(v):
+			var pk := _pick_tile(ROADS, _road_mask(v))
+			if pk.is_empty(): pk = ["hex_road_M", 0]
+			_inst("roads/%s.gltf" % pk[0], p, deg_to_rad(60 * pk[1]))
+		else:
+			_inst("hex/hex_grass.gltf", p)
+		match t:
+			"f":
+				_inst("nature/%s.gltf" % ["trees_A_large", "trees_B_large", "trees_A_medium", "trees_B_medium"][rng.randi() % 4], p, rng.randf() * TAU)
+			"m":
+				_inst("nature/%s.gltf" % ["mountain_A_grass_trees", "mountain_B_grass", "mountain_C_grass_trees"][rng.randi() % 3], p, rng.randf() * TAU)
+			"h":
+				_inst("nature/%s.gltf" % ["hill_single_A", "hill_single_B", "hills_C"][rng.randi() % 3], p, rng.randf() * TAU, 0.8)
+			"g":
+				if not road.has(v) and not objs.has(v) and rng.randf() < 0.12:
+					_inst("nature/%s.gltf" % ["tree_single_A", "tree_single_B", "rock_single_A", "rock_single_C"][rng.randi() % 4], p + Vector3(rng.randf_range(-0.4, 0.4), 0, rng.randf_range(-0.4, 0.4)), rng.randf() * TAU)
+	# околиця за межами карти
+	for y in range(-3, MH + 3):
+		for x in range(-3, MW + 3):
+			var v := Vector2i(x, y)
+			if inside(v): continue
+			var p := hex_pos(v) + Vector3(0, -0.15, 0)
+			_inst("hex/hex_grass.gltf", p)
+			_inst("nature/%s.gltf" % ["mountain_A_grass_trees", "mountain_B_grass", "trees_A_large", "trees_B_large"][rng.randi() % 4], p, rng.randf() * TAU)
+	# будівлі, мости, об'єкти
+	_inst("bld/building_castle_blue.gltf", hex_pos(castle), -PI / 2)
+	for v in cross.keys():
+		_inst("bld/building_bridge_A.gltf", hex_pos(v), deg_to_rad(-60 * cross[v]) - PI / 2)
+	for v in objs.keys():
+		_spawn_obj(v)
+	hl_mesh = ImmediateMesh.new()
+	var hl := MeshInstance3D.new(); hl.mesh = hl_mesh
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.no_depth_test = false
+	hl.material_override = m; hl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(hl)
+
+func _spawn_obj(v: Vector2i) -> void:
+	var o: Dictionary = objs[v]
+	if o.has("key") and G.done.has(o.key):
+		return
+	var p := hex_pos(v)
+	var root := Node3D.new(); root.position = p; world.add_child(root)
+	match o.kind:
+		"bld":
+			var b := _scene(o.file).instantiate() as Node3D; bview._crisp(b); b.rotation.y = randf() * TAU; root.add_child(b)
+		"chest":
+			var c := _scene("props/crate_open.gltf").instantiate() as Node3D; bview._crisp(c); c.scale = Vector3.ONE * 2.2; root.add_child(c)
+			var s := _scene("props/sack.gltf").instantiate() as Node3D; bview._crisp(s); s.position = Vector3(0.6, 0, 0.3); s.scale = Vector3.ONE * 1.6; root.add_child(s)
+			_glow(root, Color("#ffd54a"))
+		"flag":
+			var f := _scene("props/flag_yellow.gltf").instantiate() as Node3D; bview._crisp(f); f.scale = Vector3.ONE * 1.5; root.add_child(f)
+			_glow(root, Color("#fff2a0"))
+		"portal":
+			var ring := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.7; tm.outer_radius = 0.9; ring.mesh = tm
+			var mm := StandardMaterial3D.new(); mm.albedo_color = Color("#8ad0ff"); mm.emission_enabled = true; mm.emission = Color("#4aa8ff"); mm.emission_energy_multiplier = 2.0
+			ring.material_override = mm; ring.rotation_degrees = Vector3(90, 0, 0); ring.position.y = 1.0; root.add_child(ring)
+			var disc := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.7; cm.bottom_radius = 0.7; cm.height = 0.02; disc.mesh = cm
+			var dm := StandardMaterial3D.new(); dm.albedo_color = Color(0.5, 0.8, 1.0, 0.45); dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			disc.material_override = dm; disc.rotation_degrees = Vector3(90, 0, 0); disc.position.y = 1.0; root.add_child(disc)
+			var l := OmniLight3D.new(); l.light_color = Color("#8ad0ff"); l.light_energy = 2.0; l.position.y = 1.0; root.add_child(l)
+			var tw := root.create_tween().set_loops(); tw.tween_property(ring, "rotation_degrees:y", 360.0, 6.0).from(0.0)
+		"foe":
+			var st: Array = R.groups[o.g].st
+			var lead_t: String = st[0][0]
+			var best := 0
+			for s in st:
+				if int(Db.U[s[0]].hp) * int(s[1]) > best:
+					best = int(Db.U[s[0]].hp) * int(s[1]); lead_t = s[0]
+			var spec: Dictionary = bview._model(lead_t)
+			if spec.kind == "model":
+				for i in mini(spec.n, 2):
+					var m: Node3D = bview._make_model(spec)
+					m.position = [Vector3(0.3, 0, -0.25), Vector3(-0.3, 0, 0.25)][i] if spec.n > 1 else Vector3.ZERO
+					m.rotation.y = -PI / 2 + randf_range(-0.4, 0.4); root.add_child(m)
+					bview.play(m, spec.idle, true, randf_range(0.9, 1.1))
+			else:
+				var sp := Sprite3D.new(); sp.texture = Db.fig_tex(lead_t, "foe"); sp.pixel_size = 0.02
+				var og := Db.fig_origin(lead_t, "foe") * Db.FIG_SCALE
+				sp.centered = false; sp.offset = Vector2(og.x, -og.y - sp.texture.get_height())
+				sp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y; sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD; sp.shaded = false
+				root.add_child(sp)
+			var fl := _scene("props/flag_red.gltf").instantiate() as Node3D; bview._crisp(fl); fl.position = Vector3(-0.6, 0, -0.5); root.add_child(fl)
+			var lbl := Label3D.new(); lbl.text = R.groups[o.g].n; lbl.font = Db.font(true); lbl.font_size = 48; lbl.pixel_size = 0.008
+			lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; lbl.modulate = Color("#ffd8d0"); lbl.outline_size = 10; lbl.outline_modulate = Color(0, 0, 0, 0.8)
+			lbl.position = Vector3(0, 2.3 if not o.get("guard", false) else 2.6, 0); lbl.no_depth_test = true; root.add_child(lbl)
+	obj_nodes[v] = root
+
+func _glow(root: Node3D, col: Color) -> void:
+	var l := OmniLight3D.new(); l.light_color = col; l.light_energy = 1.2; l.omni_range = 2.2; l.position.y = 0.8; root.add_child(l)
+
+func _spawn_hero() -> void:
+	hero = Node3D.new(); world.add_child(hero)
+	hero.position = hex_pos(hero_pos)
+	var spec := {"kind": "model", "file": "Knight", "keep": ["1H_Sword", "Badge_Shield"], "idle": "Idle", "atk": "", "n": 1, "scale": 0.72, "tint": Color(0.8, 0.88, 1.0)}
+	var m: Node3D = bview._make_model(spec); hero.add_child(m); m.rotation.y = PI / 2
+	hero_models = [m]
+	bview.play(m, "Idle", true)
+	var fl := _scene("props/flag_blue.gltf").instantiate() as Node3D; bview._crisp(fl); fl.position = Vector3(-0.5, 0, 0.4); fl.scale = Vector3.ONE * 0.8; hero.add_child(fl)
+
+# ---------- камера ----------
+func _update_camera(snap := false) -> void:
+	var target := hero.position + Vector3(0, 0.5, 0)
+	var p := deg_to_rad(pitch); var y := deg_to_rad(yaw)
+	var want := target + Vector3(sin(y) * cos(p), sin(p), cos(y) * cos(p)) * dist
+	cam.position = want if snap else cam.position.lerp(want, 0.15)
+	cam.look_at(cam.position + (target - want).normalized() if not snap else target, Vector3.UP)
+	if snap: cam.look_at(target, Vector3.UP)
+
+func _process(delta: float) -> void:
+	if not visible or hero == null:
+		return
+	var target := hero.position + Vector3(0, 0.5, 0)
+	var p := deg_to_rad(pitch); var y := deg_to_rad(yaw)
+	var want := target + Vector3(sin(y) * cos(p), sin(p), cos(y) * cos(p)) * dist
+	cam.position = cam.position.lerp(want, minf(1.0, delta * 6.0))
+	cam.look_at(cam.position - Vector3(sin(y) * cos(p), sin(p), cos(y) * cos(p)), Vector3.UP)
+	# геймпад: правий стік — камера, хрестовина/лівий стік — курсор
+	var rx := Input.get_joy_axis(0, JOY_AXIS_RIGHT_X); var ry := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
+	if absf(rx) > 0.25 or absf(ry) > 0.25:
+		yaw -= rx * 110.0 * delta; dist = clampf(dist + ry * 12.0 * delta, 9.0, 30.0)
+	var dirs := {"l": [JOY_BUTTON_DPAD_LEFT, JOY_AXIS_LEFT_X, -1], "r": [JOY_BUTTON_DPAD_RIGHT, JOY_AXIS_LEFT_X, 1], "u": [JOY_BUTTON_DPAD_UP, JOY_AXIS_LEFT_Y, -1], "d": [JOY_BUTTON_DPAD_DOWN, JOY_AXIS_LEFT_Y, 1]}
+	for k in dirs:
+		var dd: Array = dirs[k]
+		var on: bool = Input.is_joy_button_pressed(0, dd[0]) or Input.get_joy_axis(0, dd[1]) * dd[2] > 0.5
+		if not on:
+			_rep.erase(k); continue
+		var t := Time.get_ticks_msec()
+		if not _rep.has(k) or t >= _rep[k]:
+			_rep[k] = t + (260 if not _rep.has(k) else 120)
+			_move_cursor(k)
+var _rep := {}
+
+func _move_cursor(k: String) -> void:
+	cursor_on = true
+	var c := cursor.x; var r := cursor.y
+	match k:
+		"l": c -= 1
+		"r": c += 1
+		"u": r -= 1
+		"d": r += 1
+	cursor = Vector2i(clampi(c, 0, MW - 1), clampi(r, 0, MH - 1))
+	_preview(cursor)
+	refresh()
+
+# ---------- пошук шляху героя ----------
+func find_path(a: Vector2i, b: Vector2i) -> Array:
+	if a == b:
+		return []
+	var goal_obj: bool = objs.has(b) and not G.done.has(objs[b].get("key", "~")) and objs[b].kind in ["foe", "castle", "portal", "bld"]
+	var open := {a: 0}; var came := {}; var gs := {a: 0}
+	var found := false
+	while open.size() > 0:
+		var cur: Vector2i = open.keys()[0]
+		for k in open.keys():
+			if open[k] < open[cur]: cur = k
+		if cur == b:
+			found = true; break
+		open.erase(cur)
+		for i in 6:
+			var n := nbr(cur, i)
+			if n != b and not passable(n):
+				continue
+			if n == b and not passable(n) and not goal_obj:
+				continue
+			if n != b and objs.has(n) and objs[n].kind == "foe" and not G.done.has(objs[n].key):
+				continue
+			var cost: int = gs[cur] + (1 if road.has(n) else 2)
+			if cost < gs.get(n, 1e9):
+				gs[n] = cost; came[n] = cur; open[n] = cost + cube_dist(n, b) * 1.0
+	if not found:
+		return []
+	var out := []; var c := b
+	while c != a:
+		out.push_front(c); c = came[c]
+	return out
+
+func _preview(v: Vector2i) -> void:
+	path_preview = find_path(hero_pos, v) if inside(v) and not busy else []
+
+func go_to(v: Vector2i) -> void:
+	if busy or panel.visible:
+		return
+	var pth := find_path(hero_pos, v)
+	if pth.is_empty():
+		_hint("Туди не пройти.")
+		return
+	busy = true
+	path_preview = []
+	var m: Node3D = hero_models[0]
+	bview.play(m, "Running_A", true)
+	for step in pth:
+		var o = objs.get(step)
+		var blocking: bool = o != null and not G.done.has(o.get("key", "~")) and o.kind in ["foe", "castle", "portal", "bld"]
+		var dir := hex_pos(step) - hero.position
+		m.rotation.y = atan2(dir.x, dir.z)
+		if blocking:
+			break
+		var tw := create_tween()
+		tw.tween_property(hero, "position", hex_pos(step), 0.26 if road.has(step) else 0.36)
+		await tw.finished
+		hero_pos = step
+		G.hero = hero_pos
+		if o != null and not G.done.has(o.get("key", "~")):
+			if o.kind == "chest":
+				G.gold += int(o.gold); G.done[o.key] = true; _remove_obj(step)
+				_hint("Скриня: +%d золота." % int(o.gold))
+			elif o.kind == "flag":
+				G.lead += int(o.lead); G.done[o.key] = true; _remove_obj(step)
+				_hint("Знак лідерства: +%d до лідерства." % int(o.lead))
+		refresh()
+	bview.play(m, "Idle", true)
+	busy = false
+	G.save()
+	var last: Vector2i = pth[pth.size() - 1]
+	var o2 = objs.get(last)
+	if o2 != null and last != hero_pos and cube_dist(last, hero_pos) == 1 and not G.done.has(o2.get("key", "~")):
+		_interact(last)
+	refresh()
+
+func _remove_obj(v: Vector2i) -> void:
+	if obj_nodes.has(v):
+		var n: Node3D = obj_nodes[v]
+		var tw := n.create_tween(); tw.tween_property(n, "scale", Vector3(0.01, 0.01, 0.01), 0.35); tw.tween_callback(n.queue_free)
+		obj_nodes.erase(v)
+
+# ---------- взаємодія ----------
+func _interact(v: Vector2i) -> void:
+	var o: Dictionary = objs[v]
+	match o.kind:
+		"foe":
+			var G_: Dictionary = R.groups[o.g]
+			var lst := []
+			for s in G_.st:
+				lst.append("%s ×%d" % [Db.U[s[0]].n, int(s[1])])
+			var ratio := _power(G_.st) / maxf(1.0, _power(G.army))
+			var est := "[color=#8fe08a]слабкий[/color]" if ratio < 0.6 else ("[color=#f2c94c]рівний[/color]" if ratio < 1.3 else "[color=#ff8a7a]сильний[/color]")
+			_show_panel("[b][color=#e8c77a]%s[/color][/b]%s\n%s\nСуперник для вас: %s.\nНагорода: %d золота, %d досвіду." % [G_.n, " — сторожа порталу" if o.get("guard", false) else "", ", ".join(lst), est, int(G_.gold), int(G_.exp)],
+				[["Атакувати (A)", func(): _hide_panel(); start_battle.emit(o.key, G_.st, "%s — %s" % [R.name, G_.n])], ["Відійти (B)", _hide_panel]])
+		"castle":
+			_show_panel("[b][color=#e8c77a]%s[/color][/b]\nТут ваша столиця. Найм військ і гарнізон з'являться на наступному етапі." % R.castle, [["Гаразд (A)", _hide_panel]])
+		"portal":
+			_show_panel("[b][color=#e8c77a]Портал[/color][/b]\nВеде до інших земель. Подорожі між землями з'являться на наступних етапах.", [["Гаразд (A)", _hide_panel]])
+		"bld":
+			_show_panel("[b][color=#e8c77a]Село[/color][/b]\nМешканці вітають героя.", [["Гаразд (A)", _hide_panel]])
+
+func _power(st: Array) -> float:
+	var hp := 0.0; var dm := 0.0
+	for s in st:
+		var u: Dictionary = Db.U[s[0]]
+		hp += float(u.hp) * float(s[1]); dm += (float(u.dmg[0]) + float(u.dmg[1])) / 2.0 * float(s[1])
+	return hp * dm
+
+func battle_done(key: String, res: String, survivors: Array) -> void:
+	var o_v := Vector2i(-1, -1)
+	for v in objs:
+		if objs[v].get("key", "") == key: o_v = v
+	var msg := ""
+	if res == "win":
+		G.army = survivors
+		var g: Dictionary = R.groups[objs[o_v].g]
+		G.done[key] = true; G.gold += int(g.gold)
+		msg = "Перемога! +%d золота, +%d досвіду.%s" % [int(g.gold), int(g.exp), G.add_exp(int(g.exp))]
+		_remove_obj(o_v)
+	elif res == "lose":
+		G.army = []
+		for t in Db.START_ARMY:
+			G.army.append([t, int(Db.START_ARMY[t]) / 2 + 1])
+		G.gold = int(G.gold * 0.7)
+		hero_pos = castle + Vector2i(1, 0); G.hero = hero_pos; hero.position = hex_pos(hero_pos)
+		msg = "Поразка… Герой повернувся до замку з невеликим загоном і втратив частину золота."
+	else:
+		G.army = survivors
+		msg = "Ви відступили."
+	if G.army.is_empty():
+		for t in Db.START_ARMY:
+			G.army.append([t, int(Db.START_ARMY[t]) / 2 + 1])
+	G.save()
+	_hint(msg)
+	refresh()
+
+# ---------- інтерфейс ----------
+func _build_ui() -> void:
+	for r in [Rect2(8, 4, 1264, 52), Rect2(996, 62, 276, 420)]:
+		var pc := PanelContainer.new(); pc.position = r.position; pc.size = r.size; pc.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(pc)
+	top_lbl = RichTextLabel.new(); top_lbl.bbcode_enabled = true; top_lbl.position = Vector2(28, 16); top_lbl.size = Vector2(760, 34)
+	top_lbl.add_theme_font_size_override("normal_font_size", 19); top_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(top_lbl)
+	var menu := Button.new(); menu.text = "Меню (Start)"; menu.position = Vector2(1120, 10); menu.size = Vector2(140, 40); menu.pressed.connect(func(): to_menu.emit()); add_child(menu)
+	var sv := Button.new(); sv.text = "Зберегти"; sv.position = Vector2(990, 10); sv.size = Vector2(120, 40); sv.pressed.connect(func(): G.save(); _hint("Гру збережено.")); add_child(sv)
+	var t := Label.new(); t.text = "Армія"; t.position = Vector2(1014, 74); t.add_theme_font_override("font", Db.font(true)); t.add_theme_font_size_override("font_size", 22)
+	t.add_theme_color_override("font_color", Color("#e8c77a")); add_child(t)
+	army_box = RichTextLabel.new(); army_box.bbcode_enabled = true; army_box.position = Vector2(1014, 106); army_box.size = Vector2(244, 360)
+	army_box.add_theme_font_size_override("normal_font_size", 15); army_box.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(army_box)
+	hint_lbl = Label.new(); hint_lbl.position = Vector2(20, 740); hint_lbl.size = Vector2(960, 50); hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint_lbl.add_theme_font_size_override("font_size", 18); hint_lbl.add_theme_color_override("font_color", Color("#fff6dc"))
+	hint_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85)); hint_lbl.add_theme_constant_override("outline_size", 6); add_child(hint_lbl)
+	hint_lbl.text = "Торкніться клітинки, щоб іти. Q/E або правий стік — обертати камеру, коліщатко — наближати."
+	panel = PanelContainer.new(); panel.position = Vector2(300, 250); panel.size = Vector2(560, 220); panel.visible = false; add_child(panel)
+	var vb := VBoxContainer.new(); panel.add_child(vb)
+	panel_txt = RichTextLabel.new(); panel_txt.bbcode_enabled = true; panel_txt.fit_content = true; panel_txt.custom_minimum_size = Vector2(520, 100)
+	panel_txt.add_theme_font_size_override("normal_font_size", 18); vb.add_child(panel_txt)
+	panel_btns = HBoxContainer.new(); panel_btns.add_theme_constant_override("separation", 10); vb.add_child(panel_btns)
+
+func _show_panel(txt: String, btns: Array) -> void:
+	panel_txt.text = txt
+	for c in panel_btns.get_children(): c.queue_free()
+	for b in btns:
+		var bt := Button.new(); bt.text = b[0]; bt.custom_minimum_size = Vector2(0, 46); bt.pressed.connect(b[1]); panel_btns.add_child(bt)
+	panel.visible = true
+	await get_tree().process_frame
+	if panel_btns.get_child_count() > 0: panel_btns.get_child(0).grab_focus()
+
+func _hide_panel() -> void:
+	panel.visible = false
+
+func _hint(t: String) -> void:
+	hint_lbl.text = t
+
+func refresh() -> void:
+	top_lbl.text = "[b][color=#e8c77a]%s[/color][/b]   Золото: [b]%d[/b]   Лідерство: [b]%d[/b]   Рівень: [b]%d[/b] (%d/%d)" % [R.name, G.gold, G.lead, G.lvl, G.exp, G.exp_next()]
+	var s := ""
+	for a in G.army:
+		s += "[b]%s[/b]  ×%d\n" % [Db.U[a[0]].n, a[1]]
+	s += "[color=#c7a0f0]Архівампір[/color]\n"
+	army_box.text = s
+	if hl_mesh:
+		_draw_hl()
+
+func _draw_hl() -> void:
+	hl_mesh.clear_surfaces()
+	hl_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cells := []
+	for v in path_preview: cells.append([v, Color(1.0, 0.86, 0.3, 0.35)])
+	if hover.x >= 0: cells.append([hover, Color(1, 1, 1, 0.22)])
+	if cursor_on: cells.append([cursor, Color(0.6, 0.8, 1.0, 0.45)])
+	for cc in cells:
+		var p := hex_pos(cc[0]) + Vector3(0, 0.06, 0)
+		var pts := []
+		for i in 6:
+			var ang := deg_to_rad(60 * i + 30); pts.append(p + Vector3(cos(ang), 0, sin(ang)) * HR * 0.9)
+		for i in 6:
+			for q in [p, pts[i], pts[(i + 1) % 6]]:
+				hl_mesh.surface_set_color(cc[1]); hl_mesh.surface_add_vertex(q)
+	hl_mesh.surface_set_color(Color(0, 0, 0, 0)); hl_mesh.surface_add_vertex(Vector3.ZERO); hl_mesh.surface_add_vertex(Vector3.ZERO); hl_mesh.surface_add_vertex(Vector3.ZERO)
+	hl_mesh.surface_end()
+
+func pick(screen: Vector2) -> Vector2i:
+	var o := cam.project_ray_origin(screen); var d := cam.project_ray_normal(screen)
+	if absf(d.y) < 1e-4: return Vector2i(-1, -1)
+	var w := o + d * (-o.y / d.y)
+	var best := Vector2i(-1, -1); var bd := 1e9
+	var cy := int(round(w.z / (1.5 * HR)))
+	for r in range(cy - 2, cy + 3):
+		for c in range(int(w.x / 2.0) - 2, int(w.x / 2.0) + 3):
+			var v := Vector2i(c, r)
+			if not inside(v): continue
+			var dd := Vector2(w.x, w.z).distance_to(Vector2(hex_pos(v).x, hex_pos(v).z))
+			if dd < bd: bd = dd; best = v
+	return best if bd < HR else Vector2i(-1, -1)
+
+func _gui_input(e: InputEvent) -> void:
+	if not visible: return
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		accept_event(); cursor_on = false
+		var v := pick(e.position)
+		if v.x >= 0: go_to(v)
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP:
+		dist = clampf(dist - 1.2, 9.0, 30.0)
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		dist = clampf(dist + 1.2, 9.0, 30.0)
+	elif e is InputEventMouseMotion and (e.button_mask & MOUSE_BUTTON_MASK_MIDDLE):
+		yaw -= e.relative.x * 0.3; pitch = clampf(pitch + e.relative.y * 0.2, 30.0, 80.0)
+	elif e is InputEventMouseMotion:
+		var v := pick(e.position)
+		if v != hover:
+			hover = v; _preview(v); refresh()
+
+func _input(e: InputEvent) -> void:
+	if not visible: return
+	if e is InputEventKey and e.pressed:
+		match e.keycode:
+			KEY_Q: yaw -= 15
+			KEY_E: yaw += 15
+			KEY_LEFT: _move_cursor("l")
+			KEY_RIGHT: _move_cursor("r")
+			KEY_UP: _move_cursor("u")
+			KEY_DOWN: _move_cursor("d")
+			KEY_ENTER, KEY_SPACE:
+				if panel.visible: return
+				go_to(cursor); get_viewport().set_input_as_handled()
+			KEY_ESCAPE:
+				if panel.visible: _hide_panel()
+	elif e is InputEventJoypadButton and e.pressed:
+		cursor_on = true
+		if panel.visible:
+			if e.button_index == JOY_BUTTON_B: _hide_panel()
+			return
+		match e.button_index:
+			JOY_BUTTON_A: go_to(cursor)
+			JOY_BUTTON_START: to_menu.emit()
