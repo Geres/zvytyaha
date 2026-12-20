@@ -16,10 +16,12 @@ BASE = {
  "amulet": ["primitive-necklace", "necklace", "gem-pendant"], "ring": ["ring", "diamond-ring", "big-diamond-ring"],
  "shoulder": ["shoulder-armor", "pauldrons", "spiked-shoulder-armor"], "mount": ["horse-head", "horseshoe", "mounted-knight"],
  "banner": ["flying-flag", "tattered-banner", "knight-banner"], "relic": ["rune-stone", "crystal-cluster", "crystal-ball"],
+ "bracers": ["hand-bandage", "bracer", "bracers"], "charm": ["clover", "charm", "gold-scarab"], "medal": ["ribbon-medal", "medal", "star-medal"],
 }
 SUF = {"fire": "fire", "ice": "snowflake-1", "storm": "heavy-lightning", "shade": "moon", "kings": "crown", "light": "sun",
  "drake": "dragon-head", "wind": "whirlwind", "xp": "compass", "crit": "decapitation", "str": "biceps", "fort": "castle",
- "lead": "rally-the-troops", "wise": "barn-owl", "rich": "coins", "mind": "brain", "sage": "scroll-unfurled", "hero": "laurels", "shot": "bullseye"}
+ "lead": "rally-the-troops", "wise": "barn-owl", "rich": "coins", "mind": "brain", "sage": "scroll-unfurled", "hero": "laurels", "shot": "bullseye",
+ "vit": "heart-plus", "might": "fist", "guard": "heart-shield", "rage": "enrage", "swift": "sprint"}
 LEG = {"dawn": "shining-sword", "berserk": "battle-axe", "general": "black-knight-helm", "sage": "laurel-crown", "dragonc": "spiked-dragon-head",
  "dwarf": "mail-shirt", "mage": "robe", "shadow": "cloak-dagger", "warden": "griffin-shield", "titan": "armor-punch", "giantbelt": "black-belt",
  "swift": "walking-boot", "blood": "heart-necklace", "steed": "tribal-pendant", "archer": "arrow-cluster", "gold": "crown-coin",
@@ -27,7 +29,7 @@ LEG = {"dawn": "shining-sword", "berserk": "battle-axe", "general": "black-knigh
  "wizgloves": "glowing-hands", "mightbelt": "belt-armor", "hermes": "sandal", "invis": "invisible", "timeamu": "hourglass", "immortal": "ankh",
  "drakesh": "shoulder-scales", "wargriff": "griffin-symbol", "zvbanner": "vertical-banner", "philstone": "stone-sphere", "aegis": "spiked-shoulder-armor",
  "pegasus": "pegasus", "warbanner": "tower-flag", "grail": "holy-grail", "spear": "barbed-spear", "licheye": "all-seeing-eye", "kingring": "engagement-ring",
- "ironboots": "steeltoe-boots", "staffmind": "wizard-staff", "seercirc": "crystal-eye", "tome": "spell-book", "clearring": "frozen-ring", "owlcloak": "barn-owl"}
+ "titanbr": "swords-emblem", "dragonheart": "heart-organ", "zvorder": "medallist", "ironboots": "steeltoe-boots", "staffmind": "wizard-staff", "seercirc": "crystal-eye", "tome": "spell-book", "clearring": "frozen-ring", "owlcloak": "barn-owl"}
 used = {}
 def glyph(name):
     if name not in idx: raise SystemExit("нема іконки: " + name)

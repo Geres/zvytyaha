@@ -198,7 +198,8 @@ func fx_of(id: String) -> Dictionary:
 
 const FXN := {"int": "інтелект +%s", "atk": "атака %s", "def": "захист %s", "lead": "лідерство +%s", "mana": "мана +%s", "spell": "сила заклинань +%s%%",
 	"gold": "золото +%s%%", "shots": "стрільцям +%s пострілів", "rng": "шкода стрільців +%s%%", "spd": "швидкість військ +%s", "drain": "вампіризм лікує на всю шкоду",
-	"xp": "досвід героя +%s%%", "crit": "шанс критичного удару +%s%%"}
+	"xp": "досвід героя +%s%%", "crit": "шанс критичного удару +%s%%",
+	"hhp": "здоров’я героя +%s", "hatk": "атака героя +%s", "hdef": "захист героя +%s", "hdmg": "шкода героя +%s%%", "hspd": "швидкість героя +%s"}
 
 func ds_of(id: String) -> String:
 	var parts := []
@@ -207,13 +208,13 @@ func ds_of(id: String) -> String:
 		var v: float = fx[k]
 		var t: String = FXN.get(k, k + " %s")
 		if k == "drain": parts.append(t)
-		elif k in ["spell", "gold", "rng", "xp", "crit"]: parts.append(t % str(roundi(v * 100)))
+		elif k in ["spell", "gold", "rng", "xp", "crit", "hdmg"]: parts.append(t % str(roundi(v * 100)))
 		elif k in ["atk", "def"]: parts.append(t % (("+" if v > 0 else "") + str(int(v))))
 		else: parts.append(t % str(int(v)))
 	return ", ".join(parts)
 
 func bonus() -> Dictionary:
-	var b := {"int": 0.0, "atk": 0.0, "def": 0.0, "lead": 0.0, "mana": 0.0, "spell": 0.0, "drain": 0.0, "spd": 0.0, "shots": 0.0, "rng": 0.0, "gold": 0.0, "xp": 0.0, "crit": 0.0}
+	var b := {"int": 0.0, "atk": 0.0, "def": 0.0, "lead": 0.0, "mana": 0.0, "spell": 0.0, "drain": 0.0, "spd": 0.0, "shots": 0.0, "rng": 0.0, "gold": 0.0, "xp": 0.0, "crit": 0.0, "hhp": 0.0, "hatk": 0.0, "hdef": 0.0, "hdmg": 0.0, "hspd": 0.0}
 	for sl in eq:
 		var id: String = eq[sl]
 		if id == "": continue
@@ -238,3 +239,10 @@ func roll_item(t: int, rng: RandomNumberGenerator) -> String:
 	var pool: Array = Db.GEN[tier].filter(func(x): return not found.has(x))
 	if pool.is_empty(): pool = Db.GEN[tier]
 	return pool[rng.randi() % pool.size()]
+
+# особисті характеристики героя як бойового юніта (рівень ×3 + спорядження)
+func hero_unit_stats() -> Dictionary:
+	var b := bonus()
+	var m := 1.0 + float(b.hdmg)
+	return {"hp": 3 * (150 + 40 * lvl) + int(b.hhp), "a": 3 * (8 + lvl) + int(b.hatk), "d": 3 * (8 + lvl) + int(b.hdef),
+		"dmg": [roundi(3 * (12 + 3 * lvl) * m), roundi(3 * (18 + 4 * lvl) * m)], "sp": 4 + int(b.hspd)}

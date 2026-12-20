@@ -6,6 +6,7 @@ signal changed
 
 const LEFT := ["helm", "amulet", "cloak", "armor", "shoulder", "belt", "banner"]
 const RIGHT := ["weapon", "shield", "gloves", "ring", "boots", "mount", "relic"]
+const PERSONAL := ["bracers", "charm", "medal"]   # речі, що посилюють героя особисто
 const GOLD := Color("#e8c77a")
 
 var tab := "all"
@@ -37,9 +38,17 @@ func _ready() -> void:
 	title_lbl.add_theme_color_override("font_color", GOLD); title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; left.add_child(title_lbl)
 	var doll := HBoxContainer.new(); doll.add_theme_constant_override("separation", 10); doll.alignment = BoxContainer.ALIGNMENT_CENTER; left.add_child(doll)
 	doll.add_child(_slot_col(LEFT))
-	var pc := SubViewportContainer.new(); pc.custom_minimum_size = Vector2(250, 490); pc.stretch = true; doll.add_child(pc)
-	portrait_vp = SubViewport.new(); portrait_vp.own_world_3d = true; portrait_vp.transparent_bg = true; portrait_vp.size = Vector2i(250, 490); pc.add_child(portrait_vp)
+	var mid := VBoxContainer.new(); mid.add_theme_constant_override("separation", 4); doll.add_child(mid)
+	var pc := SubViewportContainer.new(); pc.custom_minimum_size = Vector2(250, 410); pc.stretch = true; mid.add_child(pc)
+	portrait_vp = SubViewport.new(); portrait_vp.own_world_3d = true; portrait_vp.transparent_bg = true; portrait_vp.size = Vector2i(250, 410); pc.add_child(portrait_vp)
 	_build_portrait()
+	var pl := Label.new(); pl.text = "Особисто героєві"; pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; pl.add_theme_font_size_override("font_size", 14)
+	pl.add_theme_color_override("font_color", GOLD); mid.add_child(pl)
+	var prow := HBoxContainer.new(); prow.alignment = BoxContainer.ALIGNMENT_CENTER; prow.add_theme_constant_override("separation", 10); mid.add_child(prow)
+	for sl in PERSONAL:
+		var b := Button.new(); b.custom_minimum_size = Vector2(66, 66); b.expand_icon = true; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var s2: String = sl
+		b.pressed.connect(func(): _pick_slot(s2)); prow.add_child(b); slot_btns[sl] = b
 	doll.add_child(_slot_col(RIGHT))
 	stats_lbl = RichTextLabel.new(); stats_lbl.bbcode_enabled = true; stats_lbl.fit_content = true; stats_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stats_lbl.add_theme_font_size_override("normal_font_size", 15); left.add_child(stats_lbl)
@@ -116,15 +125,15 @@ func refresh() -> void:
 	for sl in slot_btns:
 		var btn: Button = slot_btns[sl]
 		var id: String = G.eq.get(sl, "")
-		btn.icon = Db.item_icon(id) if id != "" else Db.item_icon("%s.2.str" % sl)
+		btn.icon = Db.item_icon(id) if id != "" else Db.item_icon(("%s.2.str" if Db.ITEMS.items.has("%s.2.str" % sl) else "%s.2.vit") % sl)
 		btn.text = ""
 		btn.self_modulate = Color.WHITE if id != "" else Color(0.45, 0.42, 0.38, 0.75)
 		btn.tooltip_text = ("%s: %s" % [G.item(id).n, G.ds_of(id)]) if id != "" else "Слот «%s» порожній" % _slot_name(sl)
 		_paint(btn, Color(_rar(id).c) if id != "" else Color("#6a5a40"), sel == "eq:" + sl or tab == sl)
 	# характеристики
-	var hp := 3 * (150 + 40 * G.lvl)
-	stats_lbl.text = "[color=#bfb39a]Особисто:[/color] здоров’я [b]%d[/b], атака [b]%d[/b], захист [b]%d[/b]\n[color=#bfb39a]Усім військам:[/color] атака [b]+%d[/b], захист [b]+%d[/b], швидкість [b]+%d[/b], крит [b]+%d%%[/b]\n[color=#bfb39a]Лідерство[/color] [b]%d[/b]   [color=#bfb39a]Інтелект[/color] [b]%d[/b]   [color=#bfb39a]Мана[/color] [b]%d[/b]   [color=#bfb39a]Заклинання[/color] [b]+%d%%[/b]" % [
-		hp, 3 * (8 + G.lvl), 3 * (8 + G.lvl), int(b.atk), int(b.def), int(b.spd), roundi(b.crit * 100), G.lead_total(), 2 + G.lvl + int(b.int), 20 + 4 * (G.lvl - 1) + 2 * (2 + G.lvl + int(b.int)) + int(b.mana), roundi(b.spell * 100)]
+	var hs := G.hero_unit_stats()
+	stats_lbl.text = "[color=#bfb39a]Особисто:[/color] здоров’я [b]%d[/b], атака [b]%d[/b], захист [b]%d[/b], шкода [b]%d–%d[/b], швидкість [b]%d[/b]\n[color=#bfb39a]Усім військам:[/color] атака [b]+%d[/b], захист [b]+%d[/b], швидкість [b]+%d[/b], крит [b]+%d%%[/b]\n[color=#bfb39a]Лідерство[/color] [b]%d[/b]   [color=#bfb39a]Інтелект[/color] [b]%d[/b]   [color=#bfb39a]Мана[/color] [b]%d[/b]   [color=#bfb39a]Заклинання[/color] [b]+%d%%[/b]" % [
+		hs.hp, hs.a, hs.d, hs.dmg[0], hs.dmg[1], hs.sp, int(b.atk), int(b.def), int(b.spd), roundi(b.crit * 100), G.lead_total(), 2 + G.lvl + int(b.int), 20 + 4 * (G.lvl - 1) + 2 * (2 + G.lvl + int(b.int)) + int(b.mana), roundi(b.spell * 100)]
 	# вкладки
 	for c in tabs_box.get_children(): c.queue_free()
 	var cnt := {}

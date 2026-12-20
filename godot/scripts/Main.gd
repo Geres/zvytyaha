@@ -43,7 +43,7 @@ func _build_menu(cc: Control) -> void:
 	_mbtn(vb, "Вийти", func(): get_tree().quit())
 	var cr := Label.new(); cr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; cr.add_theme_font_size_override("font_size", 13)
 	cr.modulate = Color(1, 1, 1, 0.6); cr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	cr.text = "Іконки предметів: game-icons.net — Lorc, Delapouite, Skoll, Willdabeast, Caro Asercion, Lucas, Sbed (CC BY 3.0).\nМоделі: KayKit, Quaternius та інші автори CC0."
+	cr.text = "Іконки предметів: game-icons.net — Lorc, Delapouite, Skoll, Willdabeast, Caro Asercion, Lucas, Sbed, Zeromancer (CC BY 3.0).\nМоделі: KayKit, Quaternius та інші автори CC0."
 	vb.add_child(cr)
 
 func _mbtn(vb: Control, txt: String, cb: Callable) -> Button:
@@ -85,6 +85,7 @@ func _make_map() -> void:
 
 func _hero_stats(lv: int) -> void:
 	var c: Dictionary = Db.U.captain
+	c.sp = 4
 	# характеристики героя потроєні
 	c.hp = 3 * (150 + 40 * lv); c.a = 3 * (8 + lv); c.d = 3 * (8 + lv); c.dmg = [3 * (12 + 3 * lv), 3 * (18 + 4 * lv)]
 	battle.hero_int = 2 + lv
@@ -97,6 +98,9 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 	battle.hero_int += int(bb.int)
 	battle.mana_max = 20 + 4 * (G.lvl - 1) + 2 * battle.hero_int + int(bb.mana)
 	battle.hb = bb
+	var hs := G.hero_unit_stats()
+	var c: Dictionary = Db.U.captain
+	c.hp = hs.hp; c.a = hs.a; c.d = hs.d; c.dmg = hs.dmg; c.sp = hs.sp
 	map.visible = false; map.set_world(false)
 	battle.visible = true; battle.set_world(true)
 	battle.ranks = G.ranks()
@@ -209,6 +213,8 @@ func _build_setup() -> void:
 		_shot.call_deferred()
 	if "--lineup" in OS.get_cmdline_user_args():
 		_lineup.call_deferred()
+	if "--ovshot" in OS.get_cmdline_user_args():
+		_ovshot.call_deferred()
 	if "--tipshot" in OS.get_cmdline_user_args():
 		_tipshot.call_deferred()
 	if "--beastshot" in OS.get_cmdline_user_args():
@@ -235,6 +241,33 @@ func _lineup() -> void:
 	v.dist = 20.0; v.update_camera()
 	await get_tree().create_timer(1.5).timeout
 	get_viewport().get_texture().get_image().save_png("/tmp/zv_lineup.png")
+	get_tree().quit()
+
+func _ovshot() -> void:
+	await get_tree().create_timer(0.5).timeout
+	G.new_game(); G.land = 5
+	_make_map()
+	await get_tree().create_timer(1.0).timeout
+	# камера на легендарний артефакт
+	for v in map.objs:
+		if map.objs[v].kind == "art": map.hero.position = map.hex_pos(v) + Vector3(-3, 0, 2)
+	map.dist = 16.0; map.pitch = 45.0
+	await get_tree().create_timer(2.0).timeout
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_beacon.png")
+	map.hero.position = map.hex_pos(map.hero_pos)
+	map.open_overview()
+	var ev := InputEventMouseMotion.new(); ev.position = map.overview.cell_pos(Vector2i(15, 10)); map.overview._gui_input(ev)
+	await get_tree().create_timer(0.6).timeout
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_overview.png")
+	map.overview.closed.emit()
+	for id in ["titanbr", "charm.3.rage", "medal.2.might", "bracers.1.vit"]: G.give_item(id)
+	map.open_hero()
+	await get_tree().create_timer(0.3).timeout
+	map.hero_pc._equip(0); map.hero_pc._equip(0); map.hero_pc._equip(0)
+	map.hero_pc.sel = "bag:0"; map.hero_pc.refresh()
+	print("HS ", G.hero_unit_stats())
+	await get_tree().create_timer(0.8).timeout
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_hero2.png")
 	get_tree().quit()
 
 func _tipshot() -> void:

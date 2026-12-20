@@ -291,7 +291,7 @@ func _generate() -> void:
 		if rng.randf() < 0.45: objs[v].item = G.roll_item(int(R.get("t", 0)), rng)
 	# легендарні артефакти цієї землі — золоті кулі
 	var legs := []
-	for src in [Db.ITEMS.leg_at, Db.ITEMS.leg_at2]:
+	for src in [Db.ITEMS.leg_at, Db.ITEMS.leg_at2, Db.ITEMS.get("leg_at3", {})]:
 		var lv = src.get(str(G.land))
 		if lv is String: legs.append(lv)
 		elif lv is Array: legs.append_array(lv)
@@ -560,10 +560,14 @@ func _spawn_obj(v: Vector2i) -> void:
 			var ped := MeshInstance3D.new(); var pcm := CylinderMesh.new(); pcm.top_radius = 0.25; pcm.bottom_radius = 0.38; pcm.height = 0.5; ped.mesh = pcm
 			var pmm := StandardMaterial3D.new(); pmm.albedo_color = Color("#8a8070"); ped.material_override = pmm; ped.position.y = 0.25; root.add_child(ped)
 			var ot := root.create_tween().set_loops(); ot.tween_property(orb, "position:y", 1.1, 1.0).set_trans(Tween.TRANS_SINE); ot.tween_property(orb, "position:y", 0.9, 1.0).set_trans(Tween.TRANS_SINE)
+			orb.scale = Vector3.ONE * 1.4
 			_glow(root, Color("#ffd24a"))
+			_beacon(root, Color("#ffc830"), 8.0, "★ " + str(G.item(o.item).n))
 		"flag":
-			var f := _scene("props/flag_yellow.gltf").instantiate() as Node3D; bview._crisp(f); f.scale = Vector3.ONE * 1.5; root.add_child(f)
+			var f := _scene("props/flag_yellow.gltf").instantiate() as Node3D; bview._crisp(f); f.scale = Vector3.ONE * 2.4; root.add_child(f)
+			var ft := f.create_tween().set_loops(); ft.tween_property(f, "rotation:y", TAU, 5.0).from(0.0)
 			_glow(root, Color("#fff2a0"))
+			_beacon(root, Color("#ffe680"), 4.5, "+%d лідерства" % int(o.lead))
 		"portal":
 			var ring := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.7; tm.outer_radius = 0.9; ring.mesh = tm
 			var mm := StandardMaterial3D.new(); mm.albedo_color = Color("#8ad0ff"); mm.emission_enabled = true; mm.emission = Color("#4aa8ff"); mm.emission_energy_multiplier = 2.0
@@ -601,6 +605,24 @@ func _spawn_obj(v: Vector2i) -> void:
 			lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; lbl.modulate = Color("#ffd8d0"); lbl.outline_size = 10; lbl.outline_modulate = Color(0, 0, 0, 0.8)
 			lbl.position = Vector3(0, 2.3 if not o.get("guard", false) else 2.6, 0); lbl.no_depth_test = true; root.add_child(lbl)
 	obj_nodes[v] = root
+
+# світловий стовп і напис над важливими знахідками, щоб їх було видно здалеку
+func _beacon(root: Node3D, col: Color, h: float, text: String) -> void:
+	var beam := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.12; cm.bottom_radius = 0.38; cm.height = h; cm.cap_top = false; cm.cap_bottom = false
+	beam.mesh = cm; beam.position.y = h * 0.5; beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var bm := StandardMaterial3D.new(); bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; bm.albedo_color = Color(col, 0.35); bm.cull_mode = BaseMaterial3D.CULL_DISABLED
+	beam.material_override = bm; root.add_child(beam)
+	var bt := beam.create_tween().set_loops()
+	bt.tween_property(bm, "albedo_color:a", 0.15, 1.1).set_trans(Tween.TRANS_SINE); bt.tween_property(bm, "albedo_color:a", 0.4, 1.1).set_trans(Tween.TRANS_SINE)
+	var ring := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.75; tm.outer_radius = 0.9; ring.mesh = tm; ring.position.y = 0.08
+	var rm := StandardMaterial3D.new(); rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; rm.albedo_color = col; rm.emission_enabled = true; rm.emission = col
+	ring.material_override = rm; ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(ring)
+	var rt := ring.create_tween().set_loops()
+	rt.tween_property(ring, "scale", Vector3(1.25, 1, 1.25), 0.9).set_trans(Tween.TRANS_SINE); rt.tween_property(ring, "scale", Vector3.ONE, 0.9).set_trans(Tween.TRANS_SINE)
+	var lbl := Label3D.new(); lbl.text = text; lbl.font = Db.font(true); lbl.font_size = 46; lbl.pixel_size = 0.008; lbl.modulate = col.lightened(0.4)
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; lbl.outline_size = 12; lbl.outline_modulate = Color(0, 0, 0, 0.85); lbl.no_depth_test = true
+	lbl.position.y = minf(h, 3.0) + 0.2; root.add_child(lbl)
 
 func _glow(root: Node3D, col: Color) -> void:
 	var l := OmniLight3D.new(); l.light_color = col; l.light_energy = 1.2; l.omni_range = 2.2; l.position.y = 0.8; root.add_child(l)
@@ -704,7 +726,7 @@ func _preview(v: Vector2i) -> void:
 	path_preview = find_path(hero_pos, v) if inside(v) and not busy else []
 
 func go_to(v: Vector2i) -> void:
-	if busy or panel.visible or castle_open() or hero_open():
+	if busy or panel.visible or castle_open() or hero_open() or overview_open():
 		return
 	var pth := find_path(hero_pos, v)
 	if pth.is_empty():
@@ -787,6 +809,20 @@ func _interact(v: Vector2i) -> void:
 			var VN := {"meadow": "Село", "forest": "Ельфійське поселення", "hills": "Гномське поселення", "steppe": "Орче стійбище", "desert": "Місто в оазі",
 				"snow": "Північне селище", "swamp": "Поселення ящерів", "dead": "Мертве селище", "volcano": "Пекельне поселення"}
 			_show_panel("[b][color=#e8c77a]%s[/color][/b]\nМешканці вітають героя." % VN.get(biome, "Село"), [["Гаразд (A)", _hide_panel]])
+
+# ---------- огляд карти ----------
+var overview: Control
+func open_overview() -> void:
+	if overview == null:
+		overview = preload("res://scripts/MapOverview.gd").new(self)
+		overview.closed.connect(func(): overview.visible = false)
+		overview.picked.connect(func(v: Vector2i): overview.visible = false; go_to(v))
+		add_child(overview)
+	overview.visible = true
+	overview.queue_redraw()
+
+func overview_open() -> bool:
+	return overview != null and overview.visible
 
 # ---------- вікно героя ----------
 var hero_pc: Control
@@ -1043,9 +1079,10 @@ func battle_done(key: String, res: String, survivors: Array) -> void:
 func _build_ui() -> void:
 	for r in [Rect2(8, 4, 1264, 52), Rect2(996, 62, 276, 420)]:
 		var pc := PanelContainer.new(); pc.position = r.position; pc.size = r.size; pc.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(pc)
-	top_lbl = RichTextLabel.new(); top_lbl.bbcode_enabled = true; top_lbl.position = Vector2(28, 16); top_lbl.size = Vector2(760, 34)
-	top_lbl.add_theme_font_size_override("normal_font_size", 19); top_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(top_lbl)
+	top_lbl = RichTextLabel.new(); top_lbl.bbcode_enabled = true; top_lbl.position = Vector2(24, 18); top_lbl.size = Vector2(700, 34)
+	top_lbl.add_theme_font_size_override("normal_font_size", 17); top_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(top_lbl)
 	var menu := Button.new(); menu.text = "Меню (Start)"; menu.position = Vector2(1120, 10); menu.size = Vector2(140, 40); menu.pressed.connect(func(): to_menu.emit()); add_child(menu)
+	var mb := Button.new(); mb.text = "Карта (M)"; mb.position = Vector2(730, 10); mb.size = Vector2(120, 40); mb.pressed.connect(open_overview); add_child(mb)
 	var hb := Button.new(); hb.text = "Герой (I)"; hb.position = Vector2(860, 10); hb.size = Vector2(120, 40); hb.pressed.connect(open_hero); add_child(hb)
 	var sv := Button.new(); sv.text = "Зберегти"; sv.position = Vector2(990, 10); sv.size = Vector2(120, 40); sv.pressed.connect(func(): G.save(); _hint("Гру збережено.")); add_child(sv)
 	var t := Label.new(); t.text = "Армія"; t.position = Vector2(1014, 74); t.add_theme_font_override("font", Db.font(true)); t.add_theme_font_size_override("font_size", 22)
@@ -1086,7 +1123,7 @@ func refresh() -> void:
 	for a in G.army:
 		var rk := G.rank_of(a[0])
 		s += "[b]%s[/b]  ×%d%s\n" % [Db.U[a[0]].n, a[1], ("  [color=#e8c77a]%s[/color]" % G.ROM[rk]) if rk > 0 else ""]
-	s += "[color=#c7a0f0]Архівампір[/color]\n"
+	s += "[color=#a8c8ff]Герой[/color]\n"
 	army_box.text = s
 	if hl_mesh:
 		_draw_hl()
@@ -1124,7 +1161,7 @@ func pick(screen: Vector2) -> Vector2i:
 	return best if bd < HR else Vector2i(-1, -1)
 
 func _gui_input(e: InputEvent) -> void:
-	if not visible or castle_open() or hero_open(): return
+	if not visible or castle_open() or hero_open() or overview_open(): return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		accept_event(); cursor_on = false
 		var v := pick(e.position)
@@ -1146,7 +1183,9 @@ func _gui_input(e: InputEvent) -> void:
 					_hint("Тут знову з'являться %s через %s часу гри." % [what, G.clock_str(G.time_left(objs[v].key, r2))])
 
 func _input(e: InputEvent) -> void:
-	if not visible or hero_open(): return
+	if not visible or hero_open() or overview_open(): return
+	if ((e is InputEventKey and e.pressed and e.keycode == KEY_M) or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_BACK)) and not castle_open() and not panel.visible:
+		open_overview(); get_viewport().set_input_as_handled(); return
 	if e is InputEventKey and e.pressed and e.keycode == KEY_I and not castle_open() and not panel.visible:
 		open_hero(); get_viewport().set_input_as_handled(); return
 	if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_Y and not castle_open() and not panel.visible:

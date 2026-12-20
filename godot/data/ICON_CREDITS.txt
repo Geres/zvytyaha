@@ -1,6 +1,6 @@
 Іконки предметів: game-icons.net (https://game-icons.net, https://github.com/game-icons/icons)
 Ліцензія: CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), іконки Viscious Speed — CC0.
-Автори використаних іконок: caro-asercion, delapouite, lorc, lucasms, sbed, skoll, willdabeast
+Автори використаних іконок: caro-asercion, delapouite, lorc, lucasms, sbed, skoll, willdabeast, zeromancer
 Змінено: перефарбовано, додано круглий фон кольору рідкості і значок властивості.
 
 all-seeing-eye — delapouite
@@ -19,6 +19,8 @@ black-belt — delapouite
 black-knight-helm — delapouite
 boots — lorc
 bordered-shield — lorc
+bracer — delapouite
+bracers — skoll
 brain — lorc
 breastplate — lorc
 broadsword — lorc
@@ -26,9 +28,11 @@ bullseye — skoll
 cape — delapouite
 castle — delapouite
 chain-mail — willdabeast
+charm — lorc
 chest-armor — delapouite
 cloak — lucasms
 cloak-dagger — lorc
+clover — lorc
 coins — delapouite
 compass — lorc
 crown — lorc
@@ -42,16 +46,23 @@ diamond-ring — delapouite
 dragon-head — lorc
 edged-shield — lorc
 engagement-ring — lorc
+enrage — delapouite
 fire — sbed
+fist — skoll
 flying-flag — lorc
 frozen-ring — delapouite
 gauntlet — delapouite
 gem-pendant — lorc
 gloves — delapouite
 glowing-hands — lorc
+gold-scarab — lorc
 griffin-shield — delapouite
 griffin-symbol — delapouite
+hand-bandage — delapouite
 heart-necklace — delapouite
+heart-organ — lorc
+heart-plus — zeromancer
+heart-shield — delapouite
 heavy-helm — lorc
 heavy-lightning — lorc
 holy-grail — lorc
@@ -69,6 +80,8 @@ light-helm — delapouite
 magic-shield — lorc
 mail-shirt — lorc
 mailed-fist — lorc
+medal — lorc
+medallist — delapouite
 metal-boot — delapouite
 moon — lorc
 mounted-knight — skoll
@@ -78,6 +91,7 @@ pegasus — skoll
 plain-dagger — lorc
 primitive-necklace — delapouite
 rally-the-troops — lorc
+ribbon-medal — delapouite
 ring — delapouite
 robe — lorc
 round-shield — willdabeast
@@ -92,10 +106,13 @@ snowflake-1 — lorc
 spell-book — delapouite
 spiked-dragon-head — delapouite
 spiked-shoulder-armor — delapouite
+sprint — lorc
+star-medal — delapouite
 steeltoe-boots — lorc
 stone-sphere — lorc
 sun — lorc
 sword-in-stone — lorc
+swords-emblem — lorc
 tattered-banner — lorc
 thor-hammer — delapouite
 tower-flag — delapouite
