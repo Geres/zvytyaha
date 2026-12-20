@@ -2,6 +2,9 @@
 import json, os, re, sys, glob
 GI = sys.argv[1]
 names = set(re.findall(r'"ic": "([a-z0-9-]+)"', open("godot/scripts/G.gd").read()))
+# іконки інтерфейсу (кнопки бою, заклинання, верхня панель)
+names |= {"edged-shield", "sands-of-time", "clockwork", "run", "heavy-lightning", "health-increase", "sprint", "stone-block", "fire", "snail", "heart-drop",
+	"crowned-explosion", "two-coins", "rally-the-troops", "stars-stack", "stopwatch", "padlock", "crossed-swords", "backpack", "treasure-map", "upgrade", "magic-swirl"}
 idx = {}
 for p in glob.glob(os.path.join(GI, "**", "*.svg"), recursive=True):
     a = os.path.relpath(p, GI).split(os.sep)[0]
@@ -13,6 +16,6 @@ for n in sorted(names):
     ds = [d for d in re.findall(r'<path[^>]*\sd="([^"]+)"', open(p).read()) if not d.startswith("M0 0h512v512H0z")]
     out[n] = "".join(f'<path d="{d}"/>' for d in ds); cred.append(f"{n} — {a}")
 json.dump(out, open("godot/data/skill_icons.json", "w"))
-with open("godot/data/ICON_CREDITS.txt", "a") as f:
-    f.write("\nІконки навичок (game-icons.net, CC BY 3.0):\n" + "\n".join(cred) + "\n")
-print(len(out), "іконок навичок")
+old = open("godot/data/ICON_CREDITS.txt").read().split("\nІконки навичок")[0]
+open("godot/data/ICON_CREDITS.txt", "w").write(old + "\nІконки навичок та інтерфейсу (game-icons.net, CC BY 3.0):\n" + "\n".join(cred) + "\n")
+print(len(out), "іконок навичок та інтерфейсу")

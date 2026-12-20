@@ -39,6 +39,8 @@ var me_box: RichTextLabel
 var foe_box: RichTextLabel
 var order_box: HBoxContainer
 var mana_lbl: Label
+var mana_bar: ProgressBar
+const SPELL_IC := {"bolt": "heavy-lightning", "heal": "health-increase", "haste": "sprint", "stone": "stone-block", "fire": "fire", "slow": "snail", "vamp": "heart-drop", "armag": "crowned-explosion"}
 var spell_box: GridContainer
 var b_def: Button
 var b_wait: Button
@@ -69,27 +71,33 @@ func _build_ui() -> void:
 	var lt := Label.new(); lt.text = "Черга ходів:"; top.add_child(lt)
 	order_box = HBoxContainer.new(); top.add_child(order_box)
 	hint_lbl = RichTextLabel.new(); hint_lbl.bbcode_enabled = true; hint_lbl.scroll_active = false
-	hint_lbl.position = Vector2(26, 50); hint_lbl.size = Vector2(950, 38)
+	hint_lbl.position = Vector2(26, 62); hint_lbl.size = Vector2(950, 26)
 	hint_lbl.add_theme_font_size_override("normal_font_size", 15)
 	add_child(hint_lbl)
 
 	var acts := HBoxContainer.new()
 	acts.position = Vector2(26, 618); acts.add_theme_constant_override("separation", 8)
 	add_child(acts)
-	b_def = _btn("Захист (X / D)", acts, func(): _on_def())
-	b_wait = _btn("Чекати (Y / W)", acts, func(): _on_wait())
-	b_auto = _btn("Автобій (LT / A)", acts, func(): _set_auto(not auto_b))
-	b_run = _btn("Відступ", acts, func(): _end_battle("run"))
-	mana_lbl = Label.new(); mana_lbl.add_theme_font_size_override("font_size", 20)
-	mana_lbl.add_theme_color_override("font_color", Color("#9cd0ff")); mana_lbl.add_theme_color_override("font_outline_color", Color("#05080f")); mana_lbl.add_theme_constant_override("outline_size", 6)
-	acts.add_child(mana_lbl)
+	b_def = _btn("Захист  X", acts, func(): _on_def()); _ico(b_def, "edged-shield", "#3a6ad0")
+	b_wait = _btn("Чекати  Y", acts, func(): _on_wait()); _ico(b_wait, "sands-of-time", "#8a6a30")
+	b_auto = _btn("Автобій  LT", acts, func(): _set_auto(not auto_b)); _ico(b_auto, "clockwork", "#5a7a4a")
+	b_run = _btn("Відступ", acts, func(): _end_battle("run")); _ico(b_run, "run", "#8a3a30")
+	var mv := VBoxContainer.new(); mv.add_theme_constant_override("separation", 2); acts.add_child(mv)
+	mana_lbl = Label.new(); mana_lbl.add_theme_font_size_override("font_size", 15)
+	mana_lbl.add_theme_color_override("font_color", Color("#bfe0ff")); mv.add_child(mana_lbl)
+	mana_bar = ProgressBar.new(); mana_bar.custom_minimum_size = Vector2(150, 14); mana_bar.show_percentage = false
+	var mb_bg := StyleBoxFlat.new(); mb_bg.bg_color = Color("#101828"); mb_bg.set_corner_radius_all(6); mb_bg.border_color = Color("#3a5a8a"); mb_bg.set_border_width_all(1)
+	var mb_fg := StyleBoxFlat.new(); mb_fg.bg_color = Color("#4a9aff"); mb_fg.set_corner_radius_all(6)
+	mana_bar.add_theme_stylebox_override("background", mb_bg); mana_bar.add_theme_stylebox_override("fill", mb_fg); mv.add_child(mana_bar)
 	spell_box = GridContainer.new(); spell_box.columns = 4
 	spell_box.position = Vector2(26, 672); spell_box.size = Vector2(746, 70)
 	spell_box.add_theme_constant_override("h_separation", 4); spell_box.add_theme_constant_override("v_separation", 4)
 	add_child(spell_box)
 	for sp in Db.SPELLS:
 		var b := Button.new()
-		b.text = "%d %s %d" % [Db.SPELLS.find(sp) + 1, sp.n, sp.cost]
+		b.text = "%d %s · %d" % [Db.SPELLS.find(sp) + 1, sp.n, sp.cost]
+		b.icon = Db.skill_icon(SPELL_IC.get(sp.id, "magic-swirl"), Color("#2a3a6a"), Color("#cfe4ff")); b.expand_icon = false
+		b.add_theme_constant_override("icon_max_width", 26); b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.toggle_mode = true
 		b.set_meta("id", sp.id)
 		b.tooltip_text = _spell_ds(sp)
@@ -127,6 +135,9 @@ func _build_ui() -> void:
 	var rb := Button.new(); rb.text = "Далі (A / Enter)"; rb.custom_minimum_size = Vector2(0, 50)
 	rb.pressed.connect(func(): finished.emit(over))
 	rv.add_child(rb)
+
+func _ico(b: Button, ic: String, bg: String) -> void:
+	b.icon = Db.skill_icon(ic, Color(bg), Color.WHITE); b.add_theme_constant_override("icon_max_width", 26)
 
 func _btn(t: String, parent: Node, cb: Callable) -> Button:
 	var b := Button.new(); b.text = t; b.custom_minimum_size = Vector2(0, 44)
@@ -306,7 +317,7 @@ func roll(a: BUnit, b: BUnit, mult: float, rg: bool) -> int:
 
 func strike(a: BUnit, b: BUnit, mult: float, verb: String, rg := false) -> void:
 	fx_hit(a, b, rg)
-	if b.has("evade") and randf() < 0.2:
+	if b.has("evade") and not a.has("sniper") and randf() < 0.2:   # снайпер ніколи не промахується
 		float_txt(b, "Ухилення", Color("#e2e8ff"))
 		add_log("%s ухилилися від удару (%s)" % [b.name(), a.name().to_lower()], b.side)
 		return
@@ -918,8 +929,9 @@ func refresh() -> void:
 	var rm := reach(s) if (mine and spell_mode == "") else {}
 	view.draw_highlights(rm, pos(s) if (s and over == "" and s.side == "me") else Vector2i(-1, -1), cursor, hover if over == "" else Vector2i(-1, -1), cursor_on and over == "")
 	b_def.disabled = not mine; b_wait.disabled = not mine; b_run.disabled = not mine
-	b_auto.text = "Автобій: увімк. (LT / A)" if auto_b else "Автобій (LT / A)"
-	mana_lbl.text = "  Мана: %d / %d" % [mana, mana_max]
+	b_auto.text = "Автобій: увімк." if auto_b else "Автобій  LT"
+	mana_lbl.text = "Мана %d / %d" % [mana, mana_max]
+	mana_bar.max_value = maxi(1, mana_max); mana_bar.value = mana
 	for b in spell_box.get_children():
 		var sp := _spell(b.get_meta("id"))
 		b.disabled = not mine or mana < spc(sp) or spell_used >= spell_lim() or spell_locked(sp)
@@ -951,13 +963,17 @@ func refresh() -> void:
 		tr.texture = Db.fig_tex(u.t, u.side)
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tr.custom_minimum_size = Vector2(34, 34)
+		var big := i == oi
+		tr.custom_minimum_size = Vector2(44, 44) if big else Vector2(32, 32)
+		tr.tooltip_text = "%s ×%d" % [u.name(), u.count]
 		var pc := PanelContainer.new()
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color("#2c4a6e") if u.side == "me" else Color("#6e2c34")
-		sb.set_corner_radius_all(6)
-		if i == oi:
-			sb.border_color = Color("#ffd54a"); sb.set_border_width_all(3)
+		sb.set_corner_radius_all(8); sb.border_color = Color("#5a8ad0") if u.side == "me" else Color("#d05a5a"); sb.set_border_width_all(2)
+		sb.shadow_color = Color(0, 0, 0, 0.5); sb.shadow_size = 3
+		if big:
+			sb.border_color = Color("#ffd54a"); sb.set_border_width_all(3); sb.shadow_color = Color(1, 0.8, 0.3, 0.5); sb.shadow_size = 6
+		pc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		pc.add_theme_stylebox_override("panel", sb)
 		pc.add_child(tr)
 		order_box.add_child(pc)

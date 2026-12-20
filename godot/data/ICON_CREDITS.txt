@@ -122,16 +122,18 @@ walking-boot — lorc
 whirlwind — lorc
 wizard-staff — lorc
 
-Іконки навичок (game-icons.net, CC BY 3.0):
+Іконки навичок та інтерфейсу (game-icons.net, CC BY 3.0):
 all-seeing-eye — delapouite
 ankh — lorc
 arrow-cluster — lorc
+backpack — delapouite
 biceps — delapouite
 brain — lorc
 breastplate — lorc
 broadsword — lorc
 bullseye — skoll
 castle — delapouite
+clockwork — lorc
 coins — delapouite
 coins-pile — delapouite
 concentration-orb — lorc
@@ -154,11 +156,22 @@ heavy-lightning — lorc
 hourglass — lorc
 knight-banner — delapouite
 laurels — lorc
+magic-swirl — lorc
 mailed-fist — lorc
+padlock — lorc
 philosopher-bust — caro-asercion
 rally-the-troops — lorc
+run — lorc
 rune-sword — lorc
+sands-of-time — lorc
+snail — lorc
 spell-book — delapouite
 sprint — lorc
+stars-stack — delapouite
+stone-block — lorc
+stopwatch — skoll
 sun — lorc
+treasure-map — lorc
+two-coins — delapouite
+upgrade — delapouite
 wizard-staff — lorc

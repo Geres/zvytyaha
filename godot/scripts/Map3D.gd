@@ -1204,8 +1204,25 @@ func battle_done(key: String, res: String, survivors: Array) -> void:
 func _build_ui() -> void:
 	for r in [Rect2(8, 4, 1264, 52), Rect2(996, 62, 276, 420)]:
 		var pc := PanelContainer.new(); pc.position = r.position; pc.size = r.size; pc.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(pc)
-	top_lbl = RichTextLabel.new(); top_lbl.bbcode_enabled = true; top_lbl.position = Vector2(20, 19); top_lbl.size = Vector2(570, 34)
-	top_lbl.add_theme_font_size_override("normal_font_size", 15); top_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(top_lbl)
+	# верхня панель: назва землі і показники з іконками
+	var tb_box := HBoxContainer.new(); tb_box.position = Vector2(20, 12); tb_box.size = Vector2(568, 36); tb_box.add_theme_constant_override("separation", 12)
+	tb_box.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(tb_box)
+	top_lbl = RichTextLabel.new(); top_lbl.bbcode_enabled = true; top_lbl.fit_content = true; top_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	top_lbl.add_theme_font_size_override("normal_font_size", 16); top_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_lbl.custom_minimum_size = Vector2(118, 0); top_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER; tb_box.add_child(top_lbl)
+	for ch in [["gold", "two-coins", "#c89030", "Золото"], ["lead", "rally-the-troops", "#5a8a4a", "Лідерство"], ["lvl", "stars-stack", "#8a5ac8", "Рівень героя і досвід"], ["time", "stopwatch", "#5a6a8a", "Час гри (від нього залежить відродження ворогів і скринь)"]]:
+		var cb := HBoxContainer.new(); cb.add_theme_constant_override("separation", 4); cb.tooltip_text = ch[3]; cb.mouse_filter = Control.MOUSE_FILTER_PASS; tb_box.add_child(cb)
+		var ic := TextureRect.new(); ic.texture = Db.skill_icon(ch[1], Color(ch[2]), Color.WHITE); ic.custom_minimum_size = Vector2(28, 28)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		ic.mouse_filter = Control.MOUSE_FILTER_IGNORE; cb.add_child(ic)
+		var vb2 := VBoxContainer.new(); vb2.add_theme_constant_override("separation", 0); vb2.size_flags_vertical = Control.SIZE_SHRINK_CENTER; vb2.mouse_filter = Control.MOUSE_FILTER_IGNORE; cb.add_child(vb2)
+		var lb := Label.new(); lb.add_theme_font_size_override("font_size", 16); lb.mouse_filter = Control.MOUSE_FILTER_IGNORE; vb2.add_child(lb)
+		top_vals[ch[0]] = lb
+		if ch[0] == "lvl":
+			xp_bar = ProgressBar.new(); xp_bar.custom_minimum_size = Vector2(70, 6); xp_bar.show_percentage = false; xp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var bgs := StyleBoxFlat.new(); bgs.bg_color = Color("#1a1420"); bgs.set_corner_radius_all(3)
+			var fgs := StyleBoxFlat.new(); fgs.bg_color = Color("#b07aff"); fgs.set_corner_radius_all(3)
+			xp_bar.add_theme_stylebox_override("background", bgs); xp_bar.add_theme_stylebox_override("fill", fgs); vb2.add_child(xp_bar)
 	var top_btns := [["Армія (U)", open_army], ["Навички (K)", open_skills], ["Карта (M)", open_overview], ["Герой (I)", open_hero], ["Меню (Start)", func(): G.save(); to_menu.emit()]]
 	var bx := 592.0
 	for tb in top_btns:
@@ -1215,11 +1232,16 @@ func _build_ui() -> void:
 		if tb[0].begins_with("Навички"): skills_btn = b
 	var t := Label.new(); t.text = "Армія"; t.position = Vector2(1014, 74); t.add_theme_font_override("font", Db.font(true)); t.add_theme_font_size_override("font_size", 22)
 	t.add_theme_color_override("font_color", Color("#e8c77a")); add_child(t)
-	army_box = RichTextLabel.new(); army_box.bbcode_enabled = true; army_box.position = Vector2(1014, 106); army_box.size = Vector2(244, 360)
-	army_box.add_theme_font_size_override("normal_font_size", 15); army_box.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(army_box)
-	hint_lbl = Label.new(); hint_lbl.position = Vector2(20, 740); hint_lbl.size = Vector2(960, 50); hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint_lbl.add_theme_font_size_override("font_size", 18); hint_lbl.add_theme_color_override("font_color", Color("#fff6dc"))
-	hint_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85)); hint_lbl.add_theme_constant_override("outline_size", 6); add_child(hint_lbl)
+	army_list = VBoxContainer.new(); army_list.position = Vector2(1010, 106); army_list.size = Vector2(252, 360); army_list.add_theme_constant_override("separation", 4)
+	army_list.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(army_list)
+	army_box = RichTextLabel.new(); army_box.visible = false; add_child(army_box)
+	# підказки внизу: плашка, що згасає
+	hint_pc = PanelContainer.new(); hint_pc.position = Vector2(14, 726); hint_pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var hs := StyleBoxFlat.new(); hs.bg_color = Color(0.07, 0.05, 0.03, 0.82); hs.border_color = Color("#a8843a"); hs.set_border_width_all(1); hs.set_corner_radius_all(8)
+	hs.content_margin_left = 14; hs.content_margin_right = 14; hs.content_margin_top = 8; hs.content_margin_bottom = 8; hint_pc.add_theme_stylebox_override("panel", hs)
+	add_child(hint_pc)
+	hint_lbl = Label.new(); hint_lbl.custom_minimum_size = Vector2(0, 0); hint_lbl.autowrap_mode = TextServer.AUTOWRAP_OFF
+	hint_lbl.add_theme_font_size_override("font_size", 17); hint_lbl.add_theme_color_override("font_color", Color("#fff6dc")); hint_pc.add_child(hint_lbl)
 	hint_lbl.text = "Торкніться клітинки, щоб іти. Q/E або правий стік — обертати камеру, коліщатко — наближати."
 	panel = PanelContainer.new(); panel.position = Vector2(300, 250); panel.size = Vector2(560, 220); panel.visible = false; add_child(panel)
 	var vb := VBoxContainer.new(); panel.add_child(vb)
@@ -1239,23 +1261,51 @@ func _show_panel(txt: String, btns: Array) -> void:
 func _hide_panel() -> void:
 	panel.visible = false
 
+var hint_pc: PanelContainer
+var army_list: VBoxContainer
+var top_vals := {}
+var xp_bar: ProgressBar
+var _hint_tw: Tween
 func _hint(t: String) -> void:
 	hint_lbl.text = t
+	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if t.length() > 110 else TextServer.AUTOWRAP_OFF
+	hint_lbl.custom_minimum_size.x = 960 if t.length() > 110 else 0
+	hint_pc.reset_size()
+	hint_pc.position.y = 786 - hint_pc.get_combined_minimum_size().y
+	if _hint_tw: _hint_tw.kill()
+	hint_pc.modulate.a = 1.0
+	_hint_tw = hint_pc.create_tween(); _hint_tw.tween_interval(maxf(6.0, t.length() * 0.06)); _hint_tw.tween_property(hint_pc, "modulate:a", 0.0, 1.2)
 
 func _top_text() -> void:
 	if skills_btn:
 		var pts := G.sp + G.hsp
 		skills_btn.text = "Навички (K)" if pts == 0 else "Навички ●%d" % pts
-	top_lbl.text = "[b][color=#e8c77a]%s[/color][/b]   Золото: [b]%d[/b]   Лідерство: [b]%d[/b]   Рівень: [b]%d[/b] (%d/%d)   [color=#bfb39a]Час гри %s[/color]" % [R.name, G.gold, G.lead_total(), G.lvl, G.exp, G.exp_next(), G.clock_str(G.play_t)]
+	top_lbl.text = "[b][color=#e8c77a]%s[/color][/b]" % R.name
+	if top_vals.is_empty(): return
+	top_vals.gold.text = str(G.gold); top_vals.lead.text = str(G.lead_total())
+	top_vals.lvl.text = "%d  %d/%d" % [G.lvl, G.exp, G.exp_next()]; top_vals.time.text = G.clock_str(G.play_t)
+	xp_bar.max_value = G.exp_next(); xp_bar.value = G.exp
 
 func refresh() -> void:
 	_top_text()
-	var s := ""
-	for a in G.army:
-		var rk := G.rank_of(a[0])
-		s += "[b]%s[/b]  ×%d%s\n" % [Db.U[a[0]].n, a[1], ("  [color=#e8c77a]%s[/color]" % G.ROM[rk]) if rk > 0 else ""]
-	s += "[color=#a8c8ff]Герой[/color]\n"
-	army_box.text = s
+	for c in army_list.get_children(): c.queue_free()
+	var rows := [["__hero", 1]] + G.army
+	for a in rows:
+		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 8); row.mouse_filter = Control.MOUSE_FILTER_IGNORE; army_list.add_child(row)
+		var fr := PanelContainer.new(); fr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var fst := StyleBoxFlat.new(); fst.bg_color = Color("#22324a"); fst.border_color = Color("#5a7aa8"); fst.set_border_width_all(1); fst.set_corner_radius_all(6)
+		fr.add_theme_stylebox_override("panel", fst); row.add_child(fr)
+		var ic := TextureRect.new(); ic.custom_minimum_size = Vector2(40, 40); ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; fr.add_child(ic)
+		var lb := RichTextLabel.new(); lb.bbcode_enabled = true; lb.fit_content = true; lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lb.size_flags_vertical = Control.SIZE_SHRINK_CENTER; lb.mouse_filter = Control.MOUSE_FILTER_IGNORE; lb.add_theme_font_size_override("normal_font_size", 15); row.add_child(lb)
+		if a[0] == "__hero":
+			ic.texture = Db.skill_icon("breastplate", Color("#3a6ad0"), Color.WHITE)
+			lb.text = "[b][color=#a8c8ff]Герой[/color][/b]  [color=#9c917c]рівень %d[/color]" % G.lvl
+		else:
+			ic.texture = Db.fig_tex(a[0], "me")
+			var rk := G.rank_of(a[0])
+			lb.text = "[b]%s[/b]\n[color=#d8ccb0]×%d[/color]%s" % [Db.U[a[0]].n, a[1], ("   [color=#e8c77a]ранг %s[/color]" % G.ROM[rk]) if rk > 0 else ""]
 	if hl_mesh:
 		_draw_hl()
 
