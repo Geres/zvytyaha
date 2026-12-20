@@ -62,6 +62,11 @@ func _play(fresh: bool) -> void:
 		G.new_game()
 	_make_map()
 
+func _process(delta: float) -> void:
+	# час гри іде на карті й у боях пригоди (не в меню і не в тестовому бою)
+	if map and is_instance_valid(map) and (map.visible or (battle.visible and map_key != "")):
+		G.play_t += delta
+
 func _make_map() -> void:
 	if map:
 		map.set_world(false); map.queue_free()
@@ -201,6 +206,8 @@ func _build_setup() -> void:
 		_lineup.call_deferred()
 	if "--beastshot" in OS.get_cmdline_user_args():
 		_beastshot.call_deferred()
+	if "--resptest" in OS.get_cmdline_user_args():
+		_resptest.call_deferred()
 	if "--landshot" in OS.get_cmdline_user_args():
 		_landshot.call_deferred()
 	if "--mapshot" in OS.get_cmdline_user_args():
@@ -244,6 +251,34 @@ func _beastshot() -> void:
 		get_viewport().get_texture().get_image().save_png("/tmp/zv_bfight%d.png" % k)
 	get_tree().quit()
 
+func _resptest() -> void:
+	await get_tree().create_timer(0.5).timeout
+	G.new_game()
+	G.add_quest_spawn(0, {"key": "q:test", "st": [["wolf", 8]], "resp": 120, "name": "Вовки мисливця"})
+	_make_map()
+	await get_tree().create_timer(1.0).timeout
+	var foe := ""; var chest := ""; var qv := Vector2i(-1, -1)
+	for v in map.objs:
+		var o: Dictionary = map.objs[v]
+		if o.kind == "foe" and not o.get("guard", false) and not o.get("quest", false) and foe == "": foe = o.key
+		if o.kind == "chest" and chest == "": chest = o.key
+		if o.get("quest", false): qv = v
+	print("QUEST at ", qv, " node ", map.obj_nodes.has(qv))
+	for k in [foe, chest, "q:test"]:
+		G.clear(k)
+		for v in map.objs:
+			if map.objs[v].get("key", "") == k: map._remove_obj(v)
+	G.play_t += 125; await get_tree().create_timer(1.3).timeout
+	print("T+2m quest back ", not G.done.has("q:test"), " foe back ", not G.done.has(foe))
+	G.set_quest_active("q:test", false); G.clear("q:test"); map._remove_obj(qv)
+	G.play_t += 800; await get_tree().create_timer(1.3).timeout
+	print("T+15m foe back ", not G.done.has(foe), " chest back ", not G.done.has(chest), " inactive quest node ", map.obj_nodes.has(qv))
+	G.play_t += 900; await get_tree().create_timer(1.3).timeout
+	print("T+30m chest back ", not G.done.has(chest), " clock ", G.clock_str(G.play_t))
+	G.save(); G.load_game(); print("SAVE play_t ", G.play_t, " quests ", G.quest_spawns)
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_resp.png")
+	get_tree().quit()
+
 func _landshot() -> void:
 	await get_tree().create_timer(0.5).timeout
 	G.new_game()
@@ -258,7 +293,7 @@ func _landshot() -> void:
 	G.land = 0; G.from_land = -1; _make_map()
 	await get_tree().process_frame
 	for v in map.objs:
-		if map.objs[v].get("guard", false): G.done[map.objs[v].key] = true
+		if map.objs[v].get("guard", false): G.clear(map.objs[v].key)
 	var pv: Vector2i = map.portal_to.keys()[0]
 	map._interact(pv)
 	await get_tree().create_timer(0.3).timeout
@@ -291,7 +326,7 @@ func _mapshot() -> void:
 	get_viewport().get_texture().get_image().save_png("/tmp/zv_map4.png")
 	map._hide_panel()
 	var o: Dictionary = map.objs[fv]
-	map.start_battle.emit(o.key, map.R.groups[o.g].st, "test")
+	map.start_battle.emit(o.key, map.foe_group(o).st, "test")
 	battle._set_auto(true)
 	var res = await battle.finished
 	await get_tree().create_timer(0.2).timeout

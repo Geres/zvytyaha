@@ -59,6 +59,7 @@ func _ready() -> void:
 	biome = R.get("bn", "meadow")
 	bview = preload("res://scripts/View3D.gd").new()   # лише як «довідник» моделей, у сцену не додаємо
 	_generate()
+	respawn_tick(false)
 	_build_world()
 	_build_ui()
 	var start := castle + Vector2i(1, 0)
@@ -304,6 +305,21 @@ func _generate() -> void:
 		objs[v] = {"kind": "flag", "key": "%d:flag:%d,%d" % [G.land, v.x, v.y], "lead": 10 + 5 * (rng.randi() % 3)}
 	for p in portals:
 		objs[p] = {"kind": "portal", "to": portal_to[p]}
+	# квестові загони цієї землі (реєструє система квестів через G.add_quest_spawn)
+	for q in G.quest_spawns.get(G.land, []):
+		var qv := Vector2i(-1, -1)
+		if q.has("cell"):
+			var cc2 := Vector2i(int(q.cell[0]), int(q.cell[1]))
+			if passable(cc2) and not objs.has(cc2): qv = cc2
+		if qv.x < 0 and not free.is_empty():
+			qv = free.pop_at(absi(hash(q.key)) % free.size())
+		if qv.x < 0: continue
+		var qo := {"kind": "foe", "quest": true, "key": q.key, "resp": int(q.get("resp", 0)), "qname": q.get("name", "Квестовий загін")}
+		if q.has("st"): qo.st = q.st
+		else: qo.g = q.get("g", R.groups.keys()[0])
+		if q.has("gold"): qo.gold = q.gold
+		if q.has("exp"): qo.exp = q.exp
+		objs[qv] = qo
 	objs[castle] = {"kind": "castle"}
 
 func _road_path(a: Vector2i, b: Vector2i) -> Array:
@@ -477,9 +493,56 @@ func _build_world() -> void:
 	hl.material_override = m; hl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	world.add_child(hl)
 
+# ---------- відродження в часі гри ----------
+func foe_group(o: Dictionary) -> Dictionary:
+	if o.has("st"):
+		var pw := 0
+		for s2 in o.st: pw += int(Db.U[s2[0]].hp) * int(s2[1])
+		return {"n": o.get("qname", "Квестовий загін"), "st": o.st, "gold": int(o.get("gold", 100 + pw / 4)), "exp": int(o.get("exp", 50 + pw / 6))}
+	return R.groups[o.g]
+
+func resp_of(o: Dictionary) -> int:
+	match o.kind:
+		"foe":
+			if o.get("quest", false): return int(o.get("resp", 0))
+			return 0 if o.get("guard", false) else int(G.RESPAWN.foe)
+		"chest", "flag": return int(G.RESPAWN[o.kind])
+	return 0
+
+func quest_active(o: Dictionary) -> bool:
+	if not o.get("quest", false): return true
+	for q in G.quest_spawns.get(G.land, []):
+		if q.key == o.key: return bool(q.get("active", true))
+	return false
+
+# повертає, скільки об'єктів відродилось
+func respawn_tick(animate: bool) -> int:
+	var n := 0
+	for v in objs:
+		var o: Dictionary = objs[v]
+		if not o.has("key") or not G.done.has(o.key): continue
+		var r := resp_of(o)
+		if r <= 0 or G.time_left(o.key, r) > 0 or v == hero_pos: continue
+		G.done.erase(o.key)
+		if o.kind == "chest":
+			var rr := RandomNumberGenerator.new(); rr.randomize()
+			o.erase("item")
+			if rr.randf() < 0.25: o.item = G.roll_item(int(R.get("t", 0)), rr)
+		if animate and world.get_parent() != null:
+			_spawn_obj(v)
+			if obj_nodes.has(v):
+				var nd: Node3D = obj_nodes[v]; nd.scale = Vector3.ONE * 0.01
+				var tw := nd.create_tween(); tw.tween_property(nd, "scale", Vector3.ONE, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		n += 1
+	return n
+
+var _tick := 0.0
+
 func _spawn_obj(v: Vector2i) -> void:
 	var o: Dictionary = objs[v]
 	if o.has("key") and G.done.has(o.key):
+		return
+	if not quest_active(o):
 		return
 	var p := hex_pos(v)
 	var root := Node3D.new(); root.position = p; world.add_child(root)
@@ -514,7 +577,7 @@ func _spawn_obj(v: Vector2i) -> void:
 			pl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; pl.modulate = Color("#cfeaff"); pl.outline_size = 12; pl.outline_modulate = Color(0, 0, 0, 0.85)
 			pl.position = Vector3(0, 2.4, 0); pl.no_depth_test = true; root.add_child(pl)
 		"foe":
-			var st: Array = R.groups[o.g].st
+			var st: Array = foe_group(o).st
 			var lead_t: String = st[0][0]
 			var best := 0
 			for s in st:
@@ -534,7 +597,7 @@ func _spawn_obj(v: Vector2i) -> void:
 				sp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y; sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD; sp.shaded = false
 				root.add_child(sp)
 			var fl := _scene("props/flag_red.gltf").instantiate() as Node3D; bview._crisp(fl); fl.position = Vector3(-0.6, 0, -0.5); root.add_child(fl)
-			var lbl := Label3D.new(); lbl.text = R.groups[o.g].n; lbl.font = Db.font(true); lbl.font_size = 48; lbl.pixel_size = 0.008
+			var lbl := Label3D.new(); lbl.text = ("★ " if o.get("quest", false) else "") + str(foe_group(o).n); lbl.font = Db.font(true); lbl.font_size = 48; lbl.pixel_size = 0.008
 			lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; lbl.modulate = Color("#ffd8d0"); lbl.outline_size = 10; lbl.outline_modulate = Color(0, 0, 0, 0.8)
 			lbl.position = Vector3(0, 2.3 if not o.get("guard", false) else 2.6, 0); lbl.no_depth_test = true; root.add_child(lbl)
 	obj_nodes[v] = root
@@ -563,6 +626,15 @@ func _update_camera(snap := false) -> void:
 func _process(delta: float) -> void:
 	if not visible or hero == null:
 		return
+	_tick += delta
+	if _tick >= 1.0:
+		_tick = 0.0
+		if not busy:
+			var n := respawn_tick(true)
+			if n > 0:
+				_hint("На карті знову з'явились вороги чи скарби (%d)." % n)
+				_preview(hover); _draw_hl()
+		_top_text()
 	var target := hero.position + Vector3(0, 0.5, 0)
 	var p := deg_to_rad(pitch); var y := deg_to_rad(yaw)
 	var want := target + Vector3(sin(y) * cos(p), sin(p), cos(y) * cos(p)) * dist
@@ -657,16 +729,16 @@ func go_to(v: Vector2i) -> void:
 		if o != null and not G.done.has(o.get("key", "~")):
 			if o.kind == "chest":
 				var cg := int(int(o.gold) * (1.0 + G.bonus().gold))
-				G.gold += cg; G.done[o.key] = true; _remove_obj(step)
+				G.gold += cg; G.clear(o.key); _remove_obj(step)
 				var msg2 := "Скриня: +%d золота." % cg
 				if o.has("item"):
 					G.give_item(o.item); msg2 += " Знайдено: %s!" % G.item(o.item).n
 				_hint(msg2)
 			elif o.kind == "art":
-				G.give_item(o.item); G.done[o.key] = true; _remove_obj(step)
+				G.give_item(o.item); G.clear(o.key); _remove_obj(step)
 				_hint("Легендарний артефакт: %s! Відкрийте вікно героя (I), щоб вдягнути." % G.item(o.item).n)
 			elif o.kind == "flag":
-				G.lead += int(o.lead); G.done[o.key] = true; _remove_obj(step)
+				G.lead += int(o.lead); G.clear(o.key); _remove_obj(step)
 				_hint("Знак лідерства: +%d до лідерства." % int(o.lead))
 		refresh()
 	bview.play(m, "Idle", true)
@@ -689,7 +761,7 @@ func _interact(v: Vector2i) -> void:
 	var o: Dictionary = objs[v]
 	match o.kind:
 		"foe":
-			var G_: Dictionary = R.groups[o.g]
+			var G_: Dictionary = foe_group(o)
 			var lst := []
 			for s in G_.st:
 				lst.append("%s ×%d" % [Db.U[s[0]].n, int(s[1])])
@@ -936,10 +1008,10 @@ func battle_done(key: String, res: String, survivors: Array) -> void:
 	var msg := ""
 	if res == "win":
 		G.army = survivors
-		var g: Dictionary = R.groups[objs[o_v].g]
+		var g: Dictionary = foe_group(objs[o_v])
 		var bb := G.bonus()
 		var wg := int(int(g.gold) * (1.0 + bb.gold)); var wx := int(int(g.exp) * (1.0 + bb.xp))
-		G.done[key] = true; G.gold += wg
+		G.clear(key); G.gold += wg
 		msg = "Перемога! +%d золота, +%d досвіду.%s" % [wg, wx, G.add_exp(wx)]
 		var drng := RandomNumberGenerator.new(); drng.randomize()
 		if objs[o_v].get("guard", false) or drng.randf() < 0.35:
@@ -1006,8 +1078,11 @@ func _hide_panel() -> void:
 func _hint(t: String) -> void:
 	hint_lbl.text = t
 
+func _top_text() -> void:
+	top_lbl.text = "[b][color=#e8c77a]%s[/color][/b]   Золото: [b]%d[/b]   Лідерство: [b]%d[/b]   Рівень: [b]%d[/b] (%d/%d)   [color=#bfb39a]Час гри %s[/color]" % [R.name, G.gold, G.lead_total(), G.lvl, G.exp, G.exp_next(), G.clock_str(G.play_t)]
+
 func refresh() -> void:
-	top_lbl.text = "[b][color=#e8c77a]%s[/color][/b]   Золото: [b]%d[/b]   Лідерство: [b]%d[/b]   Рівень: [b]%d[/b] (%d/%d)" % [R.name, G.gold, G.lead_total(), G.lvl, G.exp, G.exp_next()]
+	_top_text()
 	var s := ""
 	for a in G.army:
 		var rk := G.rank_of(a[0])
@@ -1065,6 +1140,11 @@ func _gui_input(e: InputEvent) -> void:
 		var v := pick(e.position)
 		if v != hover:
 			hover = v; _preview(v); refresh()
+			if objs.has(v) and objs[v].has("key") and G.done.has(objs[v].key):
+				var r2 := resp_of(objs[v])
+				if r2 > 0:
+					var what: String = {"foe": "вороги", "chest": "скриня", "flag": "знак лідерства"}.get(objs[v].kind, "щось")
+					_hint("Тут знову з'являться %s через %s часу гри." % [what, G.clock_str(G.time_left(objs[v].key, r2))])
 
 func _input(e: InputEvent) -> void:
 	if not visible or hero_open(): return

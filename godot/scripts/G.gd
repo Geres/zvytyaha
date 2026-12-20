@@ -9,7 +9,37 @@ var exp := 0
 var lead := 150
 var army: Array = []          # [[тип, кількість], ...]
 var hero := Vector2i(-1, -1)
-var done := {}                # ключі знищених ворогів і підібраних предметів
+var done := {}                # ключ -> час гри (секунди), коли ворога знищено чи предмет підібрано
+var play_t := 0.0             # загальний час гри в секундах (іде, лише поки гра запущена)
+# через скільки секунд часу гри об'єкт з'являється знову (0 — ніколи)
+const RESPAWN := {"foe": 15 * 60, "chest": 30 * 60, "flag": 30 * 60, "guard": 0, "art": 0}
+# квестові загони: земля -> [{key, g або st, cell, resp, active, name}], заповнюватиме система квестів
+var quest_spawns := {}
+
+func clear(key: String) -> void:
+	done[key] = play_t
+
+func time_left(key: String, resp: int) -> int:
+	if not done.has(key) or resp <= 0: return -1
+	return maxi(0, int(resp - (play_t - float(done[key]))))
+
+func clock_str(t: float) -> String:
+	var s := int(t)
+	return "%d:%02d:%02d" % [s / 3600, (s / 60) % 60, s % 60] if s >= 3600 else "%d:%02d" % [s / 60, s % 60]
+
+# зареєструвати квестовий загін (для майбутніх квестів): з'являється на карті, поки active, і відроджується через resp секунд
+func add_quest_spawn(land_i: int, data: Dictionary) -> void:
+	if not quest_spawns.has(land_i): quest_spawns[land_i] = []
+	for q in quest_spawns[land_i]:
+		if q.key == data.key: return
+	var d := {"active": true, "resp": 0, "name": "Квестовий загін"}
+	d.merge(data, true)
+	quest_spawns[land_i].append(d)
+
+func set_quest_active(key: String, on: bool) -> void:
+	for l in quest_spawns:
+		for q in quest_spawns[l]:
+			if q.key == key: q.active = on
 var started := false
 var pos := {}                 # земля -> [x, y] останнє місце героя
 var visited := {0: true}
@@ -51,7 +81,7 @@ func new_game() -> void:
 	army = []
 	for t in Db.START_ARMY:
 		army.append([t, int(Db.START_ARMY[t])])
-	hero = Vector2i(-1, -1); done = {}; started = true; pos = {}; visited = {0: true}; from_land = -1; ux = {}; gar = {}; bag = []; eq = {}; alv = {}; found = {}
+	hero = Vector2i(-1, -1); done = {}; play_t = 0.0; quest_spawns = {}; started = true; pos = {}; visited = {0: true}; from_land = -1; ux = {}; gar = {}; bag = []; eq = {}; alv = {}; found = {}
 	save()
 
 func exp_next() -> int:
@@ -73,7 +103,7 @@ func save() -> void:
 	if f == null:
 		return
 	f.store_string(JSON.stringify({"land": land, "gold": gold, "lvl": lvl, "exp": exp, "lead": lead, "army": army,
-		"hero": [hero.x, hero.y], "done": done.keys(), "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "v": 2}))
+		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "v": 2}))
 
 func load_game() -> bool:
 	if not has_save():
@@ -87,9 +117,24 @@ func load_game() -> bool:
 	for a in j.get("army", []):
 		army.append([str(a[0]), int(a[1])])
 	var h: Array = j.get("hero", [-1, -1]); hero = Vector2i(int(h[0]), int(h[1]))
+	play_t = float(j.get("play_t", 0.0))
 	done = {}
-	for k in j.get("done", []):
-		done[str(k)] = true
+	var dd = j.get("done", [])
+	if dd is Array:
+		for k in dd: done[str(k)] = play_t      # старе збереження: відлік починається зараз
+	else:
+		for k in dd: done[str(k)] = float(dd[k])
+	quest_spawns = {}
+	var qd: Dictionary = j.get("quests", {})
+	for k in qd:
+		var arr: Array = qd[k]
+		for q in arr:
+			q.resp = int(q.get("resp", 0))
+			if q.has("st"):
+				var st2 := []
+				for a in q.st: st2.append([str(a[0]), int(a[1])])
+				q.st = st2
+		quest_spawns[int(k)] = arr
 	if int(j.get("v", 1)) < 2:
 		done = {}; hero = Vector2i(-1, -1)   # старий формат ключів
 	pos = {}
