@@ -703,14 +703,13 @@ func _end_battle(res: String) -> void:
 		await _pause(0.2)
 		finished.emit(over)
 
-func _unhandled_input(e: InputEvent) -> void:
+# миша й дотик: події, що потрапили на поле (не на кнопки й панелі)
+func _gui_input(e: InputEvent) -> void:
 	if not visible:
 		return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		cursor_on = false
-		click_hex(pick_hex(e.position))
-	elif e is InputEventScreenTouch and e.pressed:
-		cursor_on = false
+		accept_event()
 		click_hex(pick_hex(e.position))
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP:
 		view.orbit(0, 0, -1.2)

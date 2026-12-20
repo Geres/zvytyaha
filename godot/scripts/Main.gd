@@ -130,7 +130,15 @@ func _shot() -> void:
 	_start()
 	await get_tree().create_timer(6.0).timeout
 	get_viewport().get_texture().get_image().save_png("/tmp/zv_battle.png")
-	battle.click_hex(Vector2i(3, 3))
+	var cpos: Vector2 = battle.view.cam.unproject_position(battle.view.hex_pos(3, 3))
+	var before: Vector2i = battle.pos(battle.cur())
+	for pr in [true, false]:
+		var ev := InputEventMouseButton.new(); ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = pr; var wpos: Vector2 = get_viewport().get_final_transform() * cpos
+		ev.position = wpos; ev.global_position = wpos
+		Input.parse_input_event(ev)
+		await get_tree().process_frame
+	await get_tree().create_timer(1.5).timeout
+	print("MOUSETEST: ", before, " -> ", battle.pos(battle.cur()), " at ", cpos)
 	await get_tree().create_timer(2.5).timeout
 	get_viewport().get_texture().get_image().save_png("/tmp/zv_battle2.png")
 	battle.view.orbit(25, -14, -9)
