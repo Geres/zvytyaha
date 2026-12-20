@@ -1,0 +1,18 @@
+"""Гліфи іконок навичок з game-icons.net (CC BY 3.0) -> godot/data/skill_icons.json."""
+import json, os, re, sys, glob
+GI = sys.argv[1]
+names = set(re.findall(r'"ic": "([a-z0-9-]+)"', open("godot/scripts/G.gd").read()))
+idx = {}
+for p in glob.glob(os.path.join(GI, "**", "*.svg"), recursive=True):
+    a = os.path.relpath(p, GI).split(os.sep)[0]
+    if a == "badges": continue
+    idx.setdefault(os.path.basename(p)[:-4], (p, a))
+out = {}; cred = []
+for n in sorted(names):
+    p, a = idx[n]
+    ds = [d for d in re.findall(r'<path[^>]*\sd="([^"]+)"', open(p).read()) if not d.startswith("M0 0h512v512H0z")]
+    out[n] = "".join(f'<path d="{d}"/>' for d in ds); cred.append(f"{n} — {a}")
+json.dump(out, open("godot/data/skill_icons.json", "w"))
+with open("godot/data/ICON_CREDITS.txt", "a") as f:
+    f.write("\nІконки навичок (game-icons.net, CC BY 3.0):\n" + "\n".join(cred) + "\n")
+print(len(out), "іконок навичок")

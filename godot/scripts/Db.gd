@@ -117,3 +117,16 @@ func apply_biome(n: Node, b: String) -> void:
 					_biome_mats[key] = m
 			if _biome_mats[key] != null:
 				mi.set_surface_override_material(i, _biome_mats[key])
+
+# ---------- іконки навичок (гліфи game-icons.net) ----------
+var _skill_glyphs := {}
+var _skill_tex := {}
+func skill_icon(ic: String, bg: Color, fg: Color) -> Texture2D:
+	var key := "%s|%s|%s" % [ic, bg.to_html(), fg.to_html()]
+	if not _skill_tex.has(key):
+		if _skill_glyphs.is_empty():
+			_skill_glyphs = JSON.parse_string(FileAccess.get_file_as_string("res://data/skill_icons.json"))
+		var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="-16 -16 32 32"><circle r="15" fill="#%s" stroke="#1a1208" stroke-width="1.2"/><g fill="#%s" transform="translate(-11 -11) scale(0.043)">%s</g></svg>' % [bg.to_html(false), fg.to_html(false), _skill_glyphs.get(ic, "")]
+		var im := Image.new(); im.load_svg_from_string(svg, 1.0)
+		_skill_tex[key] = ImageTexture.create_from_image(im)
+	return _skill_tex[key]

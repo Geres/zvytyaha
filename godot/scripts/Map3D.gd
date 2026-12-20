@@ -537,6 +537,8 @@ func respawn_tick(animate: bool) -> int:
 	return n
 
 var _tick := 0.0
+var last_losses := {}
+var last_killed := 0
 
 func _spawn_obj(v: Vector2i) -> void:
 	var o: Dictionary = objs[v]
@@ -726,7 +728,7 @@ func _preview(v: Vector2i) -> void:
 	path_preview = find_path(hero_pos, v) if inside(v) and not busy else []
 
 func go_to(v: Vector2i) -> void:
-	if busy or panel.visible or castle_open() or hero_open() or overview_open():
+	if busy or panel.visible or castle_open() or hero_open() or overview_open() or panels_open():
 		return
 	var pth := find_path(hero_pos, v)
 	if pth.is_empty():
@@ -804,11 +806,39 @@ func _interact(v: Vector2i) -> void:
 			if guard_alive:
 				_show_panel(info + "\n[color=#ff8a7a]Портал охороняє загін — спершу переможіть його.[/color]", [["Гаразд (A)", _hide_panel]])
 			else:
-				_show_panel(info, [["Перейти (A)", func(): _hide_panel(); G.from_land = G.land; G.land = to; G.save(); travel.emit(to)], ["Залишитись (B)", _hide_panel]])
+				_show_panel(info, [["Перейти (A)", func():
+					_hide_panel(); G.from_land = G.land; G.land = to
+					if G.skr("tax") > 0: G.gold += 40 * G.skr("tax") * (int(Db.REGS[to].get("t", 0)) + 1)
+					G.save(); travel.emit(to)], ["Залишитись (B)", _hide_panel]])
 		"bld":
 			var VN := {"meadow": "Село", "forest": "Ельфійське поселення", "hills": "Гномське поселення", "steppe": "Орче стійбище", "desert": "Місто в оазі",
 				"snow": "Північне селище", "swamp": "Поселення ящерів", "dead": "Мертве селище", "volcano": "Пекельне поселення"}
 			_show_panel("[b][color=#e8c77a]%s[/color][/b]\nМешканці вітають героя." % VN.get(biome, "Село"), [["Гаразд (A)", _hide_panel]])
+
+# ---------- армія і навички ----------
+var army_pc: Control
+var skills_pc: Control
+var skills_btn: Button
+func open_army() -> void:
+	if army_pc == null:
+		army_pc = preload("res://scripts/ArmyPanel.gd").new()
+		army_pc.closed.connect(func(): army_pc.visible = false; refresh())
+		army_pc.changed.connect(refresh)
+		add_child(army_pc)
+	else: army_pc.refresh()
+	army_pc.visible = true
+
+func open_skills() -> void:
+	if skills_pc == null:
+		skills_pc = preload("res://scripts/SkillsPanel.gd").new()
+		skills_pc.closed.connect(func(): skills_pc.visible = false; refresh())
+		skills_pc.changed.connect(refresh)
+		add_child(skills_pc)
+	else: skills_pc.refresh()
+	skills_pc.visible = true
+
+func panels_open() -> bool:
+	return (army_pc != null and army_pc.visible) or (skills_pc != null and skills_pc.visible)
 
 # ---------- огляд карти ----------
 var overview: Control
@@ -840,7 +870,6 @@ func hero_open() -> bool:
 	return hero_pc != null and hero_pc.visible
 
 # ---------- замок: найм військ ----------
-const MAX_STACKS := 5
 var castle_pc: PanelContainer
 var castle_list: VBoxContainer
 var castle_head: RichTextLabel
@@ -874,14 +903,17 @@ func have_of(t: String) -> int:
 
 func can_hire(t: String) -> int:
 	var have := have_of(t)
-	if have == 0 and G.army.size() >= MAX_STACKS:
+	if have == 0 and G.army.size() >= G.max_stacks():
 		return 0
-	return maxi(0, mini(max_of(t) - have, int(G.gold / maxi(1, int(Db.U[t].price)))))
+	return maxi(0, mini(max_of(t) - have, int(G.gold / maxi(1, unit_price(t)))))
+
+func unit_price(t: String) -> int:
+	return maxi(1, roundi(int(Db.U[t].price) * (1.0 - 0.1 * G.skr("trade"))))
 
 func hire(t: String, n: int) -> void:
 	n = mini(n, can_hire(t))
 	if n <= 0: return
-	G.gold -= n * int(Db.U[t].price)
+	G.gold -= n * unit_price(t)
 	var found := false
 	for a in G.army:
 		if a[0] == t: a[1] = int(a[1]) + n; found = true
@@ -898,7 +930,7 @@ func dismiss(t: String) -> void:
 	_fill_castle(); refresh()
 
 func _fill_castle(focus_t := "") -> void:
-	castle_head.text = "[b][color=#e8c77a]%s · найм, гарнізон і казарма[/color][/b]\nЗолото: [b]%d[/b]   Лідерство: [b]%d[/b]   Загонів: [b]%d/%d[/b]\n[color=#bfb39a]Кількість кожного загону обмежена лідерством героя. Ціна вказана за одного воїна.[/color]" % [R.castle, G.gold, G.lead_total(), G.army.size(), MAX_STACKS]
+	castle_head.text = "[b][color=#e8c77a]%s · найм, гарнізон і казарма[/color][/b]\nЗолото: [b]%d[/b]   Лідерство: [b]%d[/b]   Загонів: [b]%d/%d[/b]\n[color=#bfb39a]Кількість кожного загону обмежена лідерством героя. Ціна вказана за одного воїна.[/color]" % [R.castle, G.gold, G.lead_total(), G.army.size(), G.max_stacks()]
 	for c in castle_list.get_children(): c.queue_free()
 	var focus_btn: Button = null
 	var shop: Array = R.get("shop", [])
@@ -911,8 +943,8 @@ func _fill_castle(focus_t := "") -> void:
 		info.add_theme_font_size_override("normal_font_size", 15); info.mouse_filter = Control.MOUSE_FILTER_PASS
 		var abl_s := Db.abl_bb(t, "#c8b888")
 		var have := have_of(t); var mx := max_of(t)
-		var full := have == 0 and G.army.size() >= MAX_STACKS
-		info.text = "[b]%s[/b]  %d/%d\n[color=#bfb39a]%s · здоров’я %d, атака %d, захист %d · шкода %d–%d · %d зол.%s[/color]\n%s" % [u.n, have, mx, Db.race_name(u.race), int(u.hp), int(u.a), int(u.d), int(u.dmg[0]), int(u.dmg[1]), int(u.price),
+		var full := have == 0 and G.army.size() >= G.max_stacks()
+		info.text = "[b]%s[/b]  %d/%d\n[color=#bfb39a]%s · здоров’я %d, атака %d, захист %d · шкода %d–%d · %d зол.%s[/color]\n%s" % [u.n, have, mx, Db.race_name(u.race), int(u.hp), int(u.a), int(u.d), int(u.dmg[0]), int(u.dmg[1]), unit_price(t),
 			" · немає вільного загону" if full else "", abl_s if abl_s != "" else "без здібностей"]
 		row.add_child(info)
 		var can := can_hire(t)
@@ -969,7 +1001,7 @@ func to_garrison(t: String) -> void:
 	for a in gr:
 		if a[0] == t: a[1] = int(a[1]) + n; merged = true
 	if not merged:
-		if gr.size() >= MAX_STACKS: return
+		if gr.size() >= G.max_stacks(): return
 		gr.append([t, n])
 	G.army.remove_at(idx)
 	_hint("%s ×%d залишились у гарнізоні." % [Db.U[t].n, n])
@@ -981,7 +1013,7 @@ func from_garrison(t: String) -> void:
 	for i in gr.size(): if gr[i][0] == t: gi = i
 	if gi < 0: return
 	var have := have_of(t)
-	if have == 0 and G.army.size() >= MAX_STACKS: return
+	if have == 0 and G.army.size() >= G.max_stacks(): return
 	var take := mini(int(gr[gi][1]), max_of(t) - have)
 	if take <= 0: return
 	if have > 0:
@@ -1004,17 +1036,17 @@ func train(t: String) -> void:
 
 func _fill_garrison() -> void:
 	var gr := garrison()
-	_section("Гарнізон замку · %d/%d" % [gr.size(), MAX_STACKS], "Війська в гарнізоні не займають лідерства й чекають тут, поки ви їх не заберете. Забрати можна стільки, скільки дозволяє лідерство.")
+	_section("Гарнізон замку · %d/%d" % [gr.size(), G.max_stacks()], "Війська в гарнізоні не займають лідерства й чекають тут, поки ви їх не заберете. Забрати можна стільки, скільки дозволяє лідерство.")
 	for a in G.army.duplicate():
 		var t: String = a[0]
-		var can := G.army.size() > 1 and (gr.size() < MAX_STACKS or gr.any(func(g): return g[0] == t))
+		var can := G.army.size() > 1 and (gr.size() < G.max_stacks() or gr.any(func(g): return g[0] == t))
 		_row_lbl("[b]%s[/b] ×%d  [color=#9c917c]в армії[/color]" % [Db.U[t].n, int(a[1])], [["Залишити в гарнізоні", func(): to_garrison(t), not can, 220]])
 	if gr.is_empty():
 		_row_lbl("[color=#9c917c]Гарнізон порожній.[/color]", [])
 	for g in gr.duplicate():
 		var t2: String = g[0]
 		var have := have_of(t2)
-		var can2 := (have > 0 or G.army.size() < MAX_STACKS) and have < max_of(t2)
+		var can2 := (have > 0 or G.army.size() < G.max_stacks()) and have < max_of(t2)
 		_row_lbl("[b]%s[/b] ×%d  [color=#8fb0e0]у гарнізоні[/color]" % [Db.U[t2].n, int(g[1])], [["Забрати до армії", func(): from_garrison(t2), not can2, 220]])
 
 func _fill_training() -> void:
@@ -1045,11 +1077,32 @@ func battle_done(key: String, res: String, survivors: Array) -> void:
 		G.army = survivors
 		var g: Dictionary = foe_group(objs[o_v])
 		var bb := G.bonus()
-		var wg := int(int(g.gold) * (1.0 + bb.gold)); var wx := int(int(g.exp) * (1.0 + bb.xp))
+		var wg := int(int(g.gold) * (1.0 + bb.gold + 0.15 * G.skr("loot"))); var wx := int(int(g.exp) * (1.0 + bb.xp + (0.5 if G.skr("fame") > 0 else 0.0)))
 		G.clear(key); G.gold += wg
 		msg = "Перемога! +%d золота, +%d досвіду.%s" % [wg, wx, G.add_exp(wx)]
 		var drng := RandomNumberGenerator.new(); drng.randomize()
-		if objs[o_v].get("guard", false) or drng.randf() < 0.35:
+		# перша допомога: частина полеглих повертається
+		if G.skr("aid") > 0:
+			var back := 0
+			for t in last_losses:
+				var n := int(floor(int(last_losses[t]) * 0.15 * G.skr("aid")))
+				if n <= 0: continue
+				var ok := false
+				for a in G.army:
+					if a[0] == t: a[1] = mini(int(a[1]) + n, max_of(t)); ok = true
+				if not ok and G.army.size() < G.max_stacks(): G.army.append([t, mini(n, max_of(t))])
+				back += n
+			if back > 0: msg += " Перша допомога повернула %d воїнів." % back
+		# некромантія: убиті вороги встають скелетами
+		if G.skr("necro") > 0:
+			var sk_n := int(floor(last_killed * 0.04 * G.skr("necro")))
+			if sk_n > 0:
+				var placed := false
+				for a in G.army:
+					if a[0] == "skeleton": a[1] = mini(int(a[1]) + sk_n, max_of("skeleton")); placed = true
+				if not placed and G.army.size() < G.max_stacks(): G.army.append(["skeleton", mini(sk_n, max_of("skeleton"))]); placed = true
+				if placed: msg += " Некромантія підняла %d скелетів." % sk_n
+		if objs[o_v].get("guard", false) or drng.randf() < 0.35 + 0.1 * G.skr("loot"):
 			var did := G.roll_item(int(R.get("t", 0)) + (2 if objs[o_v].get("guard", false) else 0), drng)
 			G.give_item(did); msg += " Трофей: %s!" % G.item(did).n
 		var types := []
@@ -1079,12 +1132,15 @@ func battle_done(key: String, res: String, survivors: Array) -> void:
 func _build_ui() -> void:
 	for r in [Rect2(8, 4, 1264, 52), Rect2(996, 62, 276, 420)]:
 		var pc := PanelContainer.new(); pc.position = r.position; pc.size = r.size; pc.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(pc)
-	top_lbl = RichTextLabel.new(); top_lbl.bbcode_enabled = true; top_lbl.position = Vector2(24, 18); top_lbl.size = Vector2(700, 34)
-	top_lbl.add_theme_font_size_override("normal_font_size", 17); top_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(top_lbl)
-	var menu := Button.new(); menu.text = "Меню (Start)"; menu.position = Vector2(1120, 10); menu.size = Vector2(140, 40); menu.pressed.connect(func(): to_menu.emit()); add_child(menu)
-	var mb := Button.new(); mb.text = "Карта (M)"; mb.position = Vector2(730, 10); mb.size = Vector2(120, 40); mb.pressed.connect(open_overview); add_child(mb)
-	var hb := Button.new(); hb.text = "Герой (I)"; hb.position = Vector2(860, 10); hb.size = Vector2(120, 40); hb.pressed.connect(open_hero); add_child(hb)
-	var sv := Button.new(); sv.text = "Зберегти"; sv.position = Vector2(990, 10); sv.size = Vector2(120, 40); sv.pressed.connect(func(): G.save(); _hint("Гру збережено.")); add_child(sv)
+	top_lbl = RichTextLabel.new(); top_lbl.bbcode_enabled = true; top_lbl.position = Vector2(20, 19); top_lbl.size = Vector2(570, 34)
+	top_lbl.add_theme_font_size_override("normal_font_size", 15); top_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(top_lbl)
+	var top_btns := [["Армія (U)", open_army], ["Навички (K)", open_skills], ["Карта (M)", open_overview], ["Герой (I)", open_hero], ["Меню (Start)", func(): G.save(); to_menu.emit()]]
+	var bx := 592.0
+	for tb in top_btns:
+		var w := 150.0 if tb[0].begins_with("Меню") else 112.0
+		var b := Button.new(); b.text = tb[0]; b.position = Vector2(bx, 10); b.size = Vector2(w - 4, 40); b.add_theme_font_size_override("font_size", 15)
+		b.pressed.connect(tb[1]); add_child(b); bx += w
+		if tb[0].begins_with("Навички"): skills_btn = b
 	var t := Label.new(); t.text = "Армія"; t.position = Vector2(1014, 74); t.add_theme_font_override("font", Db.font(true)); t.add_theme_font_size_override("font_size", 22)
 	t.add_theme_color_override("font_color", Color("#e8c77a")); add_child(t)
 	army_box = RichTextLabel.new(); army_box.bbcode_enabled = true; army_box.position = Vector2(1014, 106); army_box.size = Vector2(244, 360)
@@ -1115,6 +1171,9 @@ func _hint(t: String) -> void:
 	hint_lbl.text = t
 
 func _top_text() -> void:
+	if skills_btn:
+		var pts := G.sp + G.hsp
+		skills_btn.text = "Навички (K)" if pts == 0 else "Навички ●%d" % pts
 	top_lbl.text = "[b][color=#e8c77a]%s[/color][/b]   Золото: [b]%d[/b]   Лідерство: [b]%d[/b]   Рівень: [b]%d[/b] (%d/%d)   [color=#bfb39a]Час гри %s[/color]" % [R.name, G.gold, G.lead_total(), G.lvl, G.exp, G.exp_next(), G.clock_str(G.play_t)]
 
 func refresh() -> void:
@@ -1161,7 +1220,7 @@ func pick(screen: Vector2) -> Vector2i:
 	return best if bd < HR else Vector2i(-1, -1)
 
 func _gui_input(e: InputEvent) -> void:
-	if not visible or castle_open() or hero_open() or overview_open(): return
+	if not visible or castle_open() or hero_open() or overview_open() or panels_open(): return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		accept_event(); cursor_on = false
 		var v := pick(e.position)
@@ -1183,11 +1242,19 @@ func _gui_input(e: InputEvent) -> void:
 					_hint("Тут знову з'являться %s через %s часу гри." % [what, G.clock_str(G.time_left(objs[v].key, r2))])
 
 func _input(e: InputEvent) -> void:
-	if not visible or hero_open() or overview_open(): return
+	if not visible or hero_open() or overview_open() or panels_open(): return
+	if e is InputEventKey and e.pressed and e.keycode in [KEY_U, KEY_K] and not castle_open() and not panel.visible:
+		if e.keycode == KEY_U: open_army()
+		else: open_skills()
+		get_viewport().set_input_as_handled(); return
 	if ((e is InputEventKey and e.pressed and e.keycode == KEY_M) or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_BACK)) and not castle_open() and not panel.visible:
 		open_overview(); get_viewport().set_input_as_handled(); return
 	if e is InputEventKey and e.pressed and e.keycode == KEY_I and not castle_open() and not panel.visible:
 		open_hero(); get_viewport().set_input_as_handled(); return
+	if e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER] and not castle_open() and not panel.visible:
+		if e.button_index == JOY_BUTTON_LEFT_SHOULDER: open_army()
+		else: open_skills()
+		get_viewport().set_input_as_handled(); return
 	if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_Y and not castle_open() and not panel.visible:
 		open_hero(); get_viewport().set_input_as_handled(); return
 	if castle_open():

@@ -198,7 +198,13 @@ func spd(u: BUnit) -> int:
 	return maxi(1, int(U(u).sp) + u.b_sp + (int(hb.get("spd", 0)) if u.side == "me" else 0))
 
 func ini(u: BUnit) -> int:
-	return int(U(u).init)
+	return int(U(u).init) + (int(hb.get("init", 0)) if u.side == "me" else 0)
+
+func me_b(u: BUnit, k: String, d = 0):
+	return hb.get(k, d) if u.side == "me" else d
+
+func spell_lim() -> int:
+	return 2 if hb.get("two", false) else 1
 
 func aura_b(u: BUnit) -> int:
 	for v in nb(u.c, u.r):
@@ -288,7 +294,11 @@ func roll(a: BUnit, b: BUnit, mult: float, rg: bool) -> int:
 	if b.has("tough"): mult *= 0.7
 	if rg and b.has("shieldwall"): mult *= 0.5
 	if a.has("rage") and a.count < a.n0 / 2.0: mult *= 1.5
-	mult *= 1.0 + 0.1 * a.mor + 0.05 * a.rk
+	var mor_v: int = a.mor
+	if a.side == "me" and mor_v < 0 and int(hb.get("insp", 0)) >= 1: mor_v = 0
+	mult *= 1.0 + 0.1 * mor_v + 0.05 * a.rk
+	if not rg and a.side == "me": mult *= 1.0 + float(hb.get("melee", 0))
+	if b.side == "me": mult *= 1.0 - float(hb.get("wall", 0))
 	if a.has("holy") and Db.align_of(b.t) == "evil": mult *= 1.5
 	if rg and a.side == "me": mult *= 1.0 + float(hb.get("rng", 0))
 	return maxi(1, roundi(base * mod * mult))
@@ -301,6 +311,7 @@ func strike(a: BUnit, b: BUnit, mult: float, verb: String, rg := false) -> void:
 		return
 	var cr := ""
 	var crc := (0.2 if a.has("crit") else 0.0) + (float(hb.get("crit", 0)) if a.side == "me" else 0.0)
+	if a.t == "captain" and a.side == "me": crc += float(hb.get("hcrit", 0))
 	if crc > 0.0 and randf() < crc:
 		mult *= 2; cr = " Критичний удар!"; float_txt(a, "Крит!", Color("#ffe27a"), -14)
 	var d := roll(a, b, mult, rg)
@@ -309,6 +320,11 @@ func strike(a: BUnit, b: BUnit, mult: float, verb: String, rg := false) -> void:
 	a.dealt += real
 	float_txt(b, "−%d" % d, Color("#ffe0dc"))
 	b.set_total(b.total() - d)
+	if b.count == 0 and b.t == "captain" and b.side == "me" and hb.get("hlife", false) and not hlife_used:
+		hlife_used = true
+		b.set_total(maxi(1, roundi(b.hp_max() * 0.3)))
+		float_txt(b, "Друге дихання!", Color("#ffe27a"), -14)
+		add_log("Герой отримує друге дихання і встає з 30% здоров’я!", "me")
 	add_log("%s %s %s: %d шкоди, загинуло %d%s%s" % [a.name(), verb, b.name().to_lower(), d, before - b.count, "" if b.count else ". Загін знищено!", cr], a.side)
 	if b.count > 0 and a.has("poison"):
 		b.poison_d = maxi(1, roundi(real * 0.2)); b.poison_n = 3
@@ -341,15 +357,16 @@ func melee(a: BUnit, b: BUnit, moved := 0) -> void:
 			var x := at(v.x, v.y)
 			if x and x.side != a.side and x != b:
 				strike(a, x, 0.5, "зачіпають розмахом")
-	if b.count > 0 and not a.has("noret") and (not b.ret or b.has("counter")) and a.count > 0:
+	var duel: bool = a.t == "captain" and a.side == "me" and hb.get("hduel", false)
+	if b.count > 0 and not a.has("noret") and not duel and (not b.ret or b.has("counter")) and a.count > 0:
 		b.ret = true
-		strike(b, a, 0.5 if int(U(b).shots) > 0 else 1.0, "відповідають:")
+		strike(b, a, (0.5 if int(U(b).shots) > 0 else 1.0) * (1.0 + float(me_b(b, "ctr", 0.0))), "відповідають:")
 	if a.has("twice") and a.count > 0 and b.count > 0:
 		strike(a, b, 1.0, "б’ють удруге")
 
 func shoot(a: BUnit, b: BUnit) -> void:
 	a.shots -= 1
-	var m := 0.5 if dist(pos(a), pos(b)) > 6 else 1.0
+	var m := 0.5 if dist(pos(a), pos(b)) > 6 and not me_b(a, "nodist", false) else 1.0
 	strike(a, b, m, "обстрілюють", true)
 	if a.has("double") and b.count > 0:
 		strike(a, b, m, "вдруге стріляють у", true)
@@ -381,8 +398,11 @@ func start(my_army: Array, foe_st: Array, title: String) -> void:
 	for u in units:
 		view.add_unit(u)
 	log_box.clear()
-	over = ""; round_n = 1; busy = false; auto_b = false; spell_mode = ""
-	mana = mana_max
+	over = ""; round_n = 1; busy = false; auto_b = false; spell_mode = ""; hlife_used = false
+	mana = mana_max + int(hb.get("start_mana", 0))
+	if int(hb.get("insp", 0)) >= 2:
+		for u in units:
+			if u.side == "me" and u.t != "captain": u.mor = mini(2, u.mor + 1)
 	result_panel.visible = false
 	add_log("[b]Бій: %s[/b]" % title, "")
 	new_round()
@@ -420,7 +440,7 @@ func next_turn() -> void:
 		round_n += 1
 		new_round()
 		add_log("— Раунд %d —" % round_n, "")
-		var g := mini(1 + hero_int / 4, mana_max - mana)
+		var g := mini(1 + hero_int / 4 + int(hb.get("focus", 0)), maxi(0, mana_max - mana))
 		if g > 0:
 			mana += g
 			add_log("Герой відновлює %d мани" % g, "me")
@@ -439,6 +459,10 @@ func begin() -> void:
 		s.poison_n -= 1
 		if s.count == 0:
 			refresh(); await _pause(0.5); next_turn(); return
+	if s.t == "captain" and s.side == "me" and float(hb.get("hregen", 0)) > 0 and s.top < s.hp_max():
+		var hg := mini(s.hp_max() - s.top, roundi(s.hp_max() * float(hb.hregen)))
+		s.set_total(s.total() + hg); float_txt(s, "+%d" % hg, Color("#c9ffc0"), -14)
+		add_log("Герой відновлює %d здоров’я" % hg, "me")
 	if s.stun:
 		s.stun = 0
 		add_log("%s оглушені й пропускають хід" % s.name(), s.side)
@@ -507,7 +531,21 @@ func ai(s: BUnit) -> void:
 	await _pause(0.3)
 
 var ranks := {}
-var hb := {}     # бонуси спорядження героя: atk, def, spd, shots, rng, crit, drain, spell   # тип -> ранг загону (з пригоди)
+var hb := {}
+var hlife_used := false     # бонуси спорядження героя: atk, def, spd, shots, rng, crit, drain, spell   # тип -> ранг загону (з пригоди)
+
+func losses() -> Dictionary:
+	var d := {}
+	for u in units:
+		if u.side == "me" and u.t != "captain" and u.n0 > u.count:
+			d[u.t] = int(d.get(u.t, 0)) + u.n0 - u.count
+	return d
+
+func foes_killed() -> int:
+	var n := 0
+	for u in units:
+		if u.side == "foe": n += u.n0 - u.count
+	return n
 
 func survivors() -> Array:
 	var out := []
@@ -562,7 +600,10 @@ func spv(sp: Dictionary) -> int:
 	return roundi(sp.v * (1.0 + 0.04 * hero_int) * (1.0 + float(hb.get("spell", 0))))
 
 func spc(sp: Dictionary) -> int:
-	return maxi(1, int(sp.cost) - hero_int / 10)
+	return maxi(1, int(sp.cost) - hero_int / 10 - int(hb.get("disc", 0)))
+
+func spell_locked(sp: Dictionary) -> bool:
+	return hb.get("locked", []).has(sp.id)
 
 func _spell_ds(sp: Dictionary) -> String:
 	match sp.id:
@@ -575,6 +616,9 @@ func _spell_ds(sp: Dictionary) -> String:
 func _pick_spell(id: String) -> void:
 	var s := cur()
 	if busy or over != "" or s == null or s.side != "me":
+		refresh(); return
+	var spd_ := _spell(id)
+	if spell_mode != id and (spell_locked(spd_) or mana < spc(spd_) or spell_used >= spell_lim()):
 		refresh(); return
 	spell_mode = "" if spell_mode == id else id
 	hint = ""
@@ -722,7 +766,7 @@ func _end_battle(res: String) -> void:
 		view.victory("me")
 	elif res == "lose":
 		view.victory("foe")
-	if "--autotest" in OS.get_cmdline_user_args() or "--mapshot" in OS.get_cmdline_user_args():
+	if "--autotest" in OS.get_cmdline_user_args() or "--mapshot" in OS.get_cmdline_user_args() or "--skshot" in OS.get_cmdline_user_args():
 		await _pause(0.2)
 		finished.emit(over)
 
@@ -832,7 +876,7 @@ func _key(e: InputEventKey) -> void:
 func _cycle_spell(d: int) -> void:
 	var ids := [""]
 	for sp in Db.SPELLS:
-		if mana >= spc(sp) and spell_used < 1:
+		if mana >= spc(sp) and spell_used < spell_lim() and not spell_locked(sp):
 			ids.append(sp.id)
 	if ids.size() < 2:
 		return
@@ -877,7 +921,8 @@ func refresh() -> void:
 	mana_lbl.text = "  Мана: %d / %d" % [mana, mana_max]
 	for b in spell_box.get_children():
 		var sp := _spell(b.get_meta("id"))
-		b.disabled = not mine or mana < spc(sp) or spell_used >= 1
+		b.disabled = not mine or mana < spc(sp) or spell_used >= spell_lim() or spell_locked(sp)
+		b.tooltip_text = ("Потрібна навичка в гілці «Магія»" if spell_locked(sp) else _spell_ds(sp))
 		b.set_pressed_no_signal(spell_mode == sp.id)
 	# підказка
 	var h := hint

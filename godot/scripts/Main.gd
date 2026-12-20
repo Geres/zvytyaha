@@ -94,10 +94,9 @@ func _hero_stats(lv: int) -> void:
 func _map_battle(key: String, st: Array, title: String) -> void:
 	map_key = key
 	_hero_stats(G.lvl)
-	var bb := G.bonus()
-	battle.hero_int += int(bb.int)
-	battle.mana_max = 20 + 4 * (G.lvl - 1) + 2 * battle.hero_int + int(bb.mana)
-	battle.hb = bb
+	battle.hero_int = G.hero_int()
+	battle.mana_max = G.mana_max()
+	battle.hb = G.battle_bonus()
 	var hs := G.hero_unit_stats()
 	var c: Dictionary = Db.U.captain
 	c.hp = hs.hp; c.a = hs.a; c.d = hs.d; c.dmg = hs.dmg; c.sp = hs.sp
@@ -213,6 +212,8 @@ func _build_setup() -> void:
 		_shot.call_deferred()
 	if "--lineup" in OS.get_cmdline_user_args():
 		_lineup.call_deferred()
+	if "--skshot" in OS.get_cmdline_user_args():
+		_skshot.call_deferred()
 	if "--ovshot" in OS.get_cmdline_user_args():
 		_ovshot.call_deferred()
 	if "--tipshot" in OS.get_cmdline_user_args():
@@ -241,6 +242,37 @@ func _lineup() -> void:
 	v.dist = 20.0; v.update_camera()
 	await get_tree().create_timer(1.5).timeout
 	get_viewport().get_texture().get_image().save_png("/tmp/zv_lineup.png")
+	get_tree().quit()
+
+func _skshot() -> void:
+	await get_tree().create_timer(0.5).timeout
+	G.new_game(); G.sp = 12; G.hsp = 5
+	for id in ["atk", "atk", "archery", "def", "lead", "hvit", "hvit", "hstr", "hregen"]: G.sk_learn(id)
+	_make_map()
+	await get_tree().create_timer(1.0).timeout
+	map.open_skills(); map.skills_pc.tab = 3; map.skills_pc.sel = "hblade"; map.skills_pc.refresh()
+	await get_tree().create_timer(0.8).timeout
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_skills.png")
+	map.skills_pc.tab = 2; map.skills_pc.sel = ""; map.skills_pc.refresh()
+	await get_tree().create_timer(0.5).timeout
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_skills2.png")
+	map.skills_pc.closed.emit()
+	map.open_army()
+	await get_tree().create_timer(0.8).timeout
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_army.png")
+	print("SK ", G.sk, " sp ", G.sp, " hsp ", G.hsp, " lead ", G.lead_total(), " HS ", G.hero_unit_stats(), " BB atk ", G.battle_bonus().atk, " locked ", G.battle_bonus().locked)
+	# бій з навичками
+	map.army_pc.closed.emit()
+	var fv := Vector2i(-1, -1)
+	for v in map.objs:
+		if map.objs[v].kind == "foe" and not map.objs[v].get("guard", false): fv = v; break
+	var o: Dictionary = map.objs[fv]
+	map.start_battle.emit(o.key, map.foe_group(o).st, "навички")
+	await get_tree().create_timer(1.0).timeout
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_skbattle.png")
+	battle._set_auto(true)
+	var res = await battle.finished
+	print("BATTLE ", res, " army ", G.army)
 	get_tree().quit()
 
 func _ovshot() -> void:
@@ -537,6 +569,7 @@ func _on_finished(_res: String) -> void:
 		_autotest(); return
 	if map_key != "" and map:
 		var surv: Array = battle.survivors()
+		map.last_losses = battle.losses(); map.last_killed = battle.foes_killed()
 		battle.visible = false; battle.set_world(false)
 		map.visible = true; map.set_world(true)
 		map.battle_done(map_key, _res, surv)

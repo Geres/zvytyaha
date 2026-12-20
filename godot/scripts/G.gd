@@ -81,7 +81,7 @@ func new_game() -> void:
 	army = []
 	for t in Db.START_ARMY:
 		army.append([t, int(Db.START_ARMY[t])])
-	hero = Vector2i(-1, -1); done = {}; play_t = 0.0; quest_spawns = {}; started = true; pos = {}; visited = {0: true}; from_land = -1; ux = {}; gar = {}; bag = []; eq = {}; alv = {}; found = {}
+	hero = Vector2i(-1, -1); done = {}; play_t = 0.0; quest_spawns = {}; started = true; pos = {}; visited = {0: true}; from_land = -1; ux = {}; gar = {}; bag = []; eq = {}; alv = {}; found = {}; sk = {}; sp = SPL; hsp = 1
 	save()
 
 func exp_next() -> int:
@@ -93,8 +93,8 @@ func add_exp(v: int) -> String:
 	exp += v
 	var msg := ""
 	while exp >= exp_next():
-		exp -= exp_next(); lvl += 1; lead += LVL_LEAD
-		msg += " Новий рівень %d! Лідерство +%d." % [lvl, LVL_LEAD]
+		exp -= exp_next(); lvl += 1; lead += LVL_LEAD; sp += SPL; hsp += 1
+		msg += " Новий рівень %d! Лідерство +%d, +%d очки навичок, +1 очко героя." % [lvl, LVL_LEAD, SPL]
 	return msg
 
 func has_save() -> bool:
@@ -105,7 +105,7 @@ func save() -> void:
 	if f == null:
 		return
 	f.store_string(JSON.stringify({"land": land, "gold": gold, "lvl": lvl, "exp": exp, "lead": lead, "army": army,
-		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "v": 2}))
+		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "sk": sk, "sp": sp, "hsp": hsp, "v": 2}))
 
 func load_game() -> bool:
 	if not has_save():
@@ -166,6 +166,10 @@ func load_game() -> bool:
 	for k in ad: alv[str(k)] = int(ad[k])
 	found = {}
 	for x in j.get("found", []): found[str(x)] = true
+	sk = {}
+	var skd: Dictionary = j.get("sk", {})
+	for k in skd: sk[str(k)] = int(skd[k])
+	sp = int(j.get("sp", SPL * lvl)); hsp = int(j.get("hsp", lvl))
 	started = true
 	return true
 
@@ -223,7 +227,7 @@ func bonus() -> Dictionary:
 	return b
 
 func lead_total() -> int:
-	return lead + int(bonus().lead)
+	return lead + int(bonus().lead) + 30 * skr("lead")
 
 func price_of(id: String) -> int:
 	return int(Db.ITEMS.rar[int(item(id).tier)].p) * lv_of(id)
@@ -243,6 +247,150 @@ func roll_item(t: int, rng: RandomNumberGenerator) -> String:
 # особисті характеристики героя як бойового юніта (рівень ×3 + спорядження)
 func hero_unit_stats() -> Dictionary:
 	var b := bonus()
-	var m := 1.0 + float(b.hdmg)
-	return {"hp": 3 * (150 + 40 * lvl) + int(b.hhp), "a": 3 * (8 + lvl) + int(b.hatk), "d": 3 * (8 + lvl) + int(b.hdef),
-		"dmg": [roundi(3 * (12 + 3 * lvl) * m), roundi(3 * (18 + 4 * lvl) * m)], "sp": 4 + int(b.hspd)}
+	var m := 1.0 + float(b.hdmg) + 0.12 * skr("hblade")
+	var hp := roundi((3 * (150 + 40 * lvl) + int(b.hhp)) * (1.0 + 0.15 * skr("hvit")))
+	return {"hp": hp, "a": 3 * (8 + lvl) + int(b.hatk) + 4 * skr("hstr"), "d": 3 * (8 + lvl) + int(b.hdef) + 4 * skr("harm"),
+		"dmg": [roundi(3 * (12 + 3 * lvl) * m), roundi(3 * (18 + 4 * lvl) * m)], "sp": 4 + int(b.hspd) + skr("hswift")}
+
+# ---------- навички героя (дерево) ----------
+var sk := {}        # id -> ранг
+var sp := 3         # очки навичок (3 гілки армії), +3 за рівень
+var hsp := 1        # окремі очки гілки «Герой», +1 за рівень
+const SPL := 3
+const BR := [["Сила", "#c2283a", "Військова справа: атака, захист і бій"], ["Дух", "#2f8f4a", "Командування: лідерство, золото й бойовий дух"],
+	["Магія", "#2f5fd0", "Чарівництво: мана, сила й нові заклинання"], ["Герой", "#d8a030", "Особисто герой: здоров’я, сила й бойові прийоми. Має власні очки."]]
+# b — гілка, p — [рядок, стовпець], ic — іконка game-icons, req — що треба вивчити раніше
+const SK := [
+	{"id": "atk", "b": 0, "p": [0, 0], "ic": "broadsword", "n": "Напад", "max": 3},
+	{"id": "tact", "b": 0, "p": [0, 1], "ic": "hourglass", "n": "Тактика", "max": 2},
+	{"id": "def", "b": 0, "p": [0, 2], "ic": "edged-shield", "n": "Стійкість", "max": 3},
+	{"id": "archery", "b": 0, "p": [1, 0], "ic": "bullseye", "n": "Лучництво", "max": 3, "req": [["atk", 1]]},
+	{"id": "fist", "b": 0, "p": [1, 1], "ic": "mailed-fist", "n": "Залізний кулак", "max": 3, "req": [["atk", 2]]},
+	{"id": "ctr", "b": 0, "p": [1, 2], "ic": "crossed-axes", "n": "Контрудар", "max": 2, "req": [["def", 2]]},
+	{"id": "sniper", "b": 0, "p": [2, 0], "ic": "arrow-cluster", "n": "Снайпер", "max": 2, "req": [["archery", 2]]},
+	{"id": "gen", "b": 0, "p": [2, 1], "ic": "crown", "n": "Полководець", "max": 1, "req": [["fist", 2], ["ctr", 1]]},
+	{"id": "wall", "b": 0, "p": [2, 2], "ic": "castle", "n": "Залізна стіна", "max": 3, "req": [["def", 3]]},
+	{"id": "lead", "b": 1, "p": [0, 0], "ic": "rally-the-troops", "n": "Лідерство", "max": 3},
+	{"id": "legion", "b": 1, "p": [0, 1], "ic": "knight-banner", "n": "Розширена армія", "max": 2},
+	{"id": "trade", "b": 1, "p": [0, 2], "ic": "coins", "n": "Торгівля", "max": 3},
+	{"id": "aid", "b": 1, "p": [1, 0], "ic": "health-increase", "n": "Перша допомога", "max": 3, "req": [["lead", 1]]},
+	{"id": "insp", "b": 1, "p": [1, 1], "ic": "sun", "n": "Натхнення", "max": 2, "req": [["lead", 2]]},
+	{"id": "loot", "b": 1, "p": [1, 2], "ic": "coins-pile", "n": "Шукач скарбів", "max": 2, "req": [["trade", 1]]},
+	{"id": "necro", "b": 1, "p": [2, 0], "ic": "crowned-skull", "n": "Некромантія", "max": 3, "req": [["aid", 2]]},
+	{"id": "fame", "b": 1, "p": [2, 1], "ic": "laurels", "n": "Слава", "max": 1, "req": [["insp", 1], ["loot", 1]]},
+	{"id": "tax", "b": 1, "p": [2, 2], "ic": "crown-coin", "n": "Податки", "max": 3, "req": [["loot", 1]]},
+	{"id": "wis", "b": 2, "p": [0, 0], "ic": "spell-book", "n": "Мудрість", "max": 3},
+	{"id": "source", "b": 2, "p": [0, 1], "ic": "crystal-ball", "n": "Джерело сили", "max": 3},
+	{"id": "pow", "b": 2, "p": [0, 2], "ic": "heavy-lightning", "n": "Сила чар", "max": 3},
+	{"id": "med", "b": 2, "p": [1, 0], "ic": "all-seeing-eye", "n": "Медитація", "max": 3, "req": [["wis", 1]]},
+	{"id": "time", "b": 2, "p": [1, 1], "ic": "empty-hourglass", "n": "Магія часу", "max": 1, "req": [["pow", 2]]},
+	{"id": "fire", "b": 2, "p": [1, 2], "ic": "fire", "n": "Вогняна магія", "max": 1, "req": [["pow", 1]]},
+	{"id": "bloodmag", "b": 2, "p": [2, 0], "ic": "heart-drop", "n": "Магія крові", "max": 1, "req": [["med", 2]]},
+	{"id": "arch", "b": 2, "p": [2, 1], "ic": "wizard-staff", "n": "Архімаг", "max": 1, "req": [["med", 2], ["fire", 1]]},
+	{"id": "armag", "b": 2, "p": [2, 2], "ic": "crowned-explosion", "n": "Армагеддон", "max": 1, "req": [["pow", 3], ["fire", 1]]},
+	{"id": "mind", "b": 2, "p": [3, 0], "ic": "brain", "n": "Ясний розум", "max": 3, "req": [["wis", 2]]},
+	{"id": "genius", "b": 2, "p": [3, 1], "ic": "philosopher-bust", "n": "Геній", "max": 1, "req": [["mind", 2], ["arch", 1]]},
+	{"id": "focus", "b": 2, "p": [3, 2], "ic": "concentration-orb", "n": "Зосередження", "max": 2, "req": [["pow", 2]]},
+	{"id": "hvit", "b": 3, "p": [0, 0], "ic": "heart-plus", "n": "Міцність", "max": 3},
+	{"id": "hstr", "b": 3, "p": [0, 1], "ic": "biceps", "n": "Могуть", "max": 3},
+	{"id": "harm", "b": 3, "p": [0, 2], "ic": "breastplate", "n": "Загартованість", "max": 3},
+	{"id": "hregen", "b": 3, "p": [1, 0], "ic": "health-potion", "n": "Відновлення", "max": 2, "req": [["hvit", 2]]},
+	{"id": "hblade", "b": 3, "p": [1, 1], "ic": "rune-sword", "n": "Майстер клинка", "max": 3, "req": [["hstr", 1]]},
+	{"id": "hswift", "b": 3, "p": [1, 2], "ic": "sprint", "n": "Прудкість", "max": 2, "req": [["harm", 1]]},
+	{"id": "hlife", "b": 3, "p": [2, 0], "ic": "ankh", "n": "Друге дихання", "max": 1, "req": [["hregen", 1]]},
+	{"id": "hcrit", "b": 3, "p": [2, 1], "ic": "decapitation", "n": "Смертельний удар", "max": 3, "req": [["hblade", 2]]},
+	{"id": "hduel", "b": 3, "p": [2, 2], "ic": "crossed-swords", "n": "Дуелянт", "max": 1, "req": [["hcrit", 1], ["hswift", 1]]},
+]
+
+func skr(id: String) -> int:
+	return int(sk.get(id, 0))
+
+func sk_def(id: String) -> Dictionary:
+	for x in SK:
+		if x.id == id: return x
+	return {}
+
+func sk_ds(id: String, r: int) -> String:
+	match id:
+		"atk": return "+%d до атаки всіх військ" % r
+		"tact": return "+%d до ініціативи всіх військ" % r
+		"def": return "+%d до захисту всіх військ" % r
+		"archery": return "стрільці завдають +%d%% шкоди" % (10 * r)
+		"fist": return "ближній бій +%d%% шкоди" % (10 * r)
+		"ctr": return "відповіді на удари +%d%% шкоди" % (25 * r)
+		"sniper": return "стрільці: +%d постр., без штрафу за відстань" % r
+		"gen": return "+1 до швидкості й ініціативи всіх військ"
+		"wall": return "війська отримують на %d%% менше шкоди" % (5 * r)
+		"lead": return "+%d лідерства" % (30 * r)
+		"legion": return "+%d загін в армії (%d замість 5)" % [r, 5 + r]
+		"trade": return "найм військ дешевший на %d%%" % (10 * r)
+		"aid": return "після перемоги повертається %d%% полеглих" % (15 * r)
+		"insp": return "низький дух більше не знижує шкоду" if r < 2 else "низький дух не шкодить, +1 до духу всіх загонів"
+		"loot": return "+%d%% золота, трофеї частіше на %d%%" % [15 * r, 10 * r]
+		"necro": return "після перемоги %d%% убитих ворогів встають скелетами у вашій армії" % (4 * r)
+		"fame": return "+50% досвіду за перемоги"
+		"tax": return "при переході в іншу землю +%d×(рівень землі) золота" % (40 * r)
+		"wis": return "+%d до запасу мани, +%d інтелекту" % [5 * r, r]
+		"source": return "+%d мани на початку кожного бою" % (3 * r)
+		"pow": return "заклинання сильніші на %d%%" % (15 * r)
+		"med": return "+%d до запасу мани" % (5 * r)
+		"time": return "нове заклинання «Уповільнення»: −2 до швидкості ворога"
+		"fire": return "нове заклинання «Вогняна куля»: шкода цілі та всім ворогам поруч"
+		"bloodmag": return "нове заклинання «Кривава жага»: загін п’є кров до кінця бою"
+		"arch": return "два заклинання за раунд замість одного"
+		"armag": return "нове заклинання «Армагеддон»: шкода всім ворогам на полі"
+		"mind": return "+%d інтелекту" % (2 * r)
+		"genius": return "+5 інтелекту, усі заклинання на 1 ману дешевші"
+		"focus": return "+%d мани на початку кожного раунду бою" % r
+		"hvit": return "здоров’я героя +%d%%" % (15 * r)
+		"hstr": return "атака героя +%d" % (4 * r)
+		"harm": return "захист героя +%d" % (4 * r)
+		"hregen": return "на початку свого ходу герой відновлює %d%% здоров’я" % (10 * r)
+		"hblade": return "шкода героя +%d%%" % (12 * r)
+		"hswift": return "швидкість героя +%d" % r
+		"hlife": return "раз за бій герой не гине від смертельного удару, а лишається з 30% здоров’я"
+		"hcrit": return "%d%% шанс, що удар героя буде критичним (×2)" % (10 * r)
+		"hduel": return "вороги не відповідають на удари героя"
+	return ""
+
+func sk_req_ok(x: Dictionary) -> bool:
+	for rq in x.get("req", []):
+		if skr(rq[0]) < int(rq[1]): return false
+	return true
+
+func sk_learn(id: String) -> bool:
+	var x := sk_def(id)
+	if x.is_empty() or skr(id) >= int(x.max) or not sk_req_ok(x): return false
+	var hero_b := int(x.b) == 3
+	if hero_b:
+		if hsp < 1: return false
+		hsp -= 1
+	else:
+		if sp < 1: return false
+		sp -= 1
+	sk[id] = skr(id) + 1
+	return true
+
+func max_stacks() -> int:
+	return mini(5 + skr("legion"), Db.SLOT.size())
+
+func hero_int() -> int:
+	return 2 + lvl + int(bonus().int) + skr("wis") + 2 * skr("mind") + 5 * skr("genius")
+
+func mana_max() -> int:
+	return 20 + 4 * (lvl - 1) + 2 * hero_int() + int(bonus().mana) + 5 * skr("wis") + 5 * skr("med")
+
+# усі бойові бонуси пригоди: спорядження + навички
+func battle_bonus() -> Dictionary:
+	var b := bonus()
+	b.atk += skr("atk"); b.def += skr("def"); b.spd += skr("gen"); b.init = skr("tact") + skr("gen")
+	b.rng += 0.1 * skr("archery"); b.melee = 0.1 * skr("fist"); b.ctr = 0.25 * skr("ctr")
+	b.shots += skr("sniper"); b.nodist = skr("sniper") > 0; b.wall = 0.05 * skr("wall")
+	b.insp = skr("insp"); b.spell += 0.15 * skr("pow"); b.focus = skr("focus"); b.two = skr("arch") > 0; b.disc = skr("genius")
+	b.start_mana = 3 * skr("source")
+	var locked := []
+	for pair in [["slow", "time"], ["fire", "fire"], ["vamp", "bloodmag"], ["armag", "armag"]]:
+		if skr(pair[1]) == 0: locked.append(pair[0])
+	b.locked = locked
+	b.hregen = 0.1 * skr("hregen"); b.hlife = skr("hlife") > 0; b.hcrit = 0.1 * skr("hcrit"); b.hduel = skr("hduel") > 0
+	return b
