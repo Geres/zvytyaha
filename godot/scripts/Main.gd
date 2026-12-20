@@ -15,6 +15,8 @@ var setup_pc: PanelContainer
 var map: Control
 var map_key := ""
 var cont_btn: Button
+var load_btn: Button
+var dlg: Control
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -38,12 +40,14 @@ func _build_menu(cc: Control) -> void:
 	t.add_theme_font_override("font", Db.font(true)); t.add_theme_font_size_override("font_size", 56); t.add_theme_color_override("font_color", GOLD); vb.add_child(t)
 	var st := Label.new(); st.text = "Покрокова тактична гра"; st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; vb.add_child(st)
 	cont_btn = _mbtn(vb, "Продовжити", func(): _play(false))
-	_mbtn(vb, "Нова гра", func(): _play(true))
+	_mbtn(vb, "Нова гра", func(): _new_game_dialog())
+	load_btn = _mbtn(vb, "Завантажити", func(): _slots_dialog(false))
+	_mbtn(vb, "Налаштування", func(): open_settings())
 	_mbtn(vb, "Тестовий бій", func(): _show_setup())
 	_mbtn(vb, "Вийти", func(): get_tree().quit())
 	var cr := Label.new(); cr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; cr.add_theme_font_size_override("font_size", 13)
 	cr.modulate = Color(1, 1, 1, 0.6); cr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	cr.text = "Іконки предметів: game-icons.net — Lorc, Delapouite, Skoll, Willdabeast, Caro Asercion, Lucas, Sbed, Zeromancer (CC BY 3.0).\nМоделі: KayKit, Quaternius та інші автори CC0."
+	cr.text = "Іконки предметів: game-icons.net — Lorc, Delapouite, Skoll, Willdabeast, Caro Asercion, Lucas, Sbed, Zeromancer (CC BY 3.0).\nМоделі: KayKit, Quaternius та інші автори CC0. Музика й звуки: OpenGameArt, Kenney (CC0)."
 	vb.add_child(cr)
 
 func _mbtn(vb: Control, txt: String, cb: Callable) -> Button:
@@ -55,16 +59,40 @@ func _show_menu() -> void:
 	setup_pc.visible = false; menu_pc.visible = true
 	battle.visible = false; battle.set_world(false)
 	if map: map.visible = false; map.set_world(false)
-	cont_btn.disabled = not G.has_save()
+	cont_btn.disabled = not G.has_save(); load_btn.disabled = not G.has_save()
 	(cont_btn if G.has_save() else menu_pc.get_child(0).get_child(3)).grab_focus()
+	Snd.music("menu"); Engine.time_scale = 1.0
 
 func _show_setup() -> void:
 	menu_pc.visible = false; setup_pc.visible = true
 
-func _play(fresh: bool) -> void:
-	if fresh or not G.load_game():
+func _play(fresh: bool, si := -1) -> void:
+	if fresh or not G.load_game(si):
 		G.new_game()
 	_make_map()
+
+func _dialog() -> Control:
+	if dlg and is_instance_valid(dlg): dlg.queue_free()
+	dlg = preload("res://scripts/Menus.gd").new(); add_child(dlg)
+	return dlg
+
+func _new_game_dialog() -> void:
+	var d := _dialog(); d.build_new_game()
+	d.chosen.connect(func(x: Dictionary):
+		G.slot = 0
+		for i in 3:
+			if not FileAccess.file_exists(G.SLOTS[i]): G.slot = i; break
+		G.hclass = x.cls; G.diff = x.diff
+		G.new_game(); _make_map())
+	d.closed.connect(func(): cont_btn.grab_focus() if not cont_btn.disabled else null)
+
+func _slots_dialog(saving: bool) -> void:
+	var d := _dialog(); d.build_slots(saving)
+	if not saving:
+		d.chosen.connect(func(x: Dictionary): _play(false, int(x.slot)))
+
+func open_settings() -> void:
+	var d := _dialog(); d.build_settings()
 
 func _process(delta: float) -> void:
 	# час гри іде на карті й у боях пригоди (не в меню і не в тестовому бою)
@@ -77,11 +105,23 @@ func _make_map() -> void:
 	map = preload("res://scripts/Map3D.gd").new()
 	map.start_battle.connect(_map_battle)
 	map.to_menu.connect(func(): G.save(); _show_menu())
+	map.want_save.connect(func(): _slots_dialog(true))
+	map.want_settings.connect(open_settings)
+	map.game_won.connect(_victory_screen)
 	map.travel.connect(func(_l): _make_map.call_deferred())
 	add_child(map)
 	move_child(map, battle.get_index())
 	setup_box.get_parent().get_parent().visible = false; menu_bg.visible = false
 	map.visible = true; map.set_world(true)
+	Snd.map_music(map.biome)
+
+func _victory_screen() -> void:
+	var d := _dialog()
+	d._title("Королівство врятоване!")
+	d._text("Повелителя безодні переможено. Орди відступили, і король Ратибор вітає вас як рятівника королівства.\n\n[b]Ваш шлях:[/b] рівень героя %d, клас — %s, складність — %s.\nЧас гри: %s. Перемог у боях: %d, знищено ворогів: %d.\n\nВи можете продовжувати мандрувати землями — вороги й скарби відроджуються." % [G.lvl, G.CLASSES[G.hclass].n, G.DIFF_N[G.diff], G.clock_str(G.play_t), int(G.stats.get("wins", 0)), int(G.stats.get("kills", 0))], 18)
+	d._text("[color=#9c917c]Музика й звуки: OpenGameArt і Kenney (CC0). Моделі: KayKit, Quaternius (CC0). Іконки: game-icons.net (CC BY 3.0).[/color]", 14)
+	d._btn("Продовжити мандри", func(): d.queue_free())
+	Snd.jingle("victory")
 
 func _hero_stats(lv: int) -> void:
 	var c: Dictionary = Db.U.captain
@@ -104,6 +144,10 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 	map.visible = false; map.set_world(false)
 	battle.visible = true; battle.set_world(true)
 	battle.ranks = G.ranks()
+	G.autosave()
+	var boss: bool = key.ends_with(":boss") or key.ends_with(":rival")
+	Snd.music("boss" if boss else ["battle1", "battle2"][absi(hash(key)) % 2])
+	Engine.time_scale = float(Snd.cfg.speed)
 	battle.start(G.army, st, title)
 	Db.apply_biome(battle.view, map.biome)
 
@@ -233,6 +277,74 @@ func _build_setup() -> void:
 		_landshot.call_deferred()
 	if "--mapshot" in OS.get_cmdline_user_args():
 		_mapshot.call_deferred()
+	if "--newshot" in OS.get_cmdline_user_args():
+		_newshot.call_deferred()
+
+func _snap(n: String) -> void:
+	await get_tree().create_timer(0.6).timeout
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_%s.png" % n)
+
+# перевірка нових можливостей: меню, нова гра, мінікарта, погода, суперник, бій з місцевістю, сувої
+func _newshot() -> void:
+	await get_tree().create_timer(0.5).timeout
+	await _snap("n_menu")
+	_new_game_dialog(); dlg._cls = "mage"; dlg._diff = 2; dlg._upd_ng()
+	await _snap("n_newgame")
+	dlg.queue_free()
+	G.slot = 1; G.hclass = "mage"; G.diff = 2; G.new_game()
+	print("CLASS mage int ", G.hero_int(), " mana ", G.mana_max(), " book ", G.book, " lead ", G.lead_total())
+	G.land = 13; G.visited[13] = true; G.lvl = 6; G.gold = 5000
+	for id in ["weapon.2.fire", "ring.2.fire", "boots.2.fire", "cloak.2.fire", "helm.2.fire"]:
+		var parts: PackedStringArray = id.split("."); if Db.ITEMS.items.has(id): G.give_item(id); G.eq[parts[0]] = id
+	print("SETS ", G.set_counts(), " ", G.set_bonuses(), " atk ", G.bonus().atk)
+	_make_map()
+	await get_tree().create_timer(2.5).timeout
+	print("LAND ", map.R.name, " biome ", map.biome)
+	var rv := Vector2i(-1, -1)
+	for v in map.objs: if map.objs[v].get("rival", false): rv = v
+	print("RIVAL at ", rv, " ", map.objs.get(rv, {}).get("qname", "-"))
+	var foes0 := {}
+	for v in map.objs: if map.objs[v].kind == "foe": foes0[map.objs[v].key] = v
+	for i in 4: map._ai_tick(); await get_tree().create_timer(1.0).timeout
+	var moved := 0
+	for v in map.objs: if map.objs[v].kind == "foe" and foes0.get(map.objs[v].key, v) != v: moved += 1
+	print("MOVED foes ", moved)
+	map._hide_panel()
+	await _snap("n_map")
+	G.play_t = 360.0; map._daynight()
+	await _snap("n_night")
+	G.play_t = 0.0; map._daynight()
+	map.open_scrolls()
+	await _snap("n_scrolls")
+	map.dlg.queue_free()
+	open_settings()
+	await _snap("n_settings")
+	dlg.queue_free()
+	map.open_map_menu()
+	await _snap("n_mapmenu")
+	map._hide_panel()
+	G.book["mshield"] = true; G.book["rally"] = true
+	var fv := Vector2i(-1, -1)
+	for v in map.objs: if map.objs[v].kind == "foe" and not map.objs[v].get("guard", false) and not map.objs[v].get("rival", false): fv = v; break
+	var o: Dictionary = map.objs[fv]
+	map.start_battle.emit(o.key, map.foe_group(o).st, "test")
+	print("TERR ", battle.terr.size(), " rocks ", battle.xrocks.size(), " locked ", battle.hb.locked)
+	await get_tree().create_timer(1.5).timeout
+	for i in 6:
+		var s0 = battle.cur()
+		if s0 and s0.side == "me" and battle.active_of(s0) != "":
+			battle.use_active(); print("ACT ", s0.t, " ", battle.active_of(s0)); break
+		await get_tree().create_timer(0.5).timeout
+	await _snap("n_battle")
+	battle._set_auto(true)
+	var res = await battle.finished
+	print("BATTLE ", res, " wins ", G.stats)
+	await get_tree().create_timer(1.0).timeout
+	# інший слот і збереження
+	_slots_dialog(false)
+	await _snap("n_slots")
+	print("SLOTS ", G.slot_info(0), " | ", G.slot_info(1), " | ", G.slot_info(3))
+	get_tree().quit()
 
 func _lineup() -> void:
 	await get_tree().create_timer(0.5).timeout
@@ -310,6 +422,8 @@ func _qshot() -> void:
 		var nq: Dictionary = map._make_quest(Vector2i(map.castle.x + 1, map.castle.y - 2)); G.qn += 1
 		print("TYPE ", nq.get("type"), " ", nq.get("title"), " ", nq.get("reward"))
 	map.bld_interact(mk)
+	await get_tree().create_timer(0.3).timeout
+	map.panel_btns.get_child(0).pressed.emit()
 	await get_tree().create_timer(0.6).timeout
 	get_viewport().get_texture().get_image().save_png("/tmp/zv_shop1.png")
 	map.shop_pc.closed.emit()
@@ -660,6 +774,7 @@ func _start() -> void:
 	setup_box.get_parent().get_parent().visible = false
 	menu_bg.visible = false
 	battle.visible = true; battle.set_world(true)
+	Snd.music("battle1"); Engine.time_scale = float(Snd.cfg.speed)
 	Db.apply_biome(battle.view, "meadow")
 	var R: Dictionary = Db.REGS[land_opt.selected]
 	battle.start(_army(), _foe().st, "%s — %s" % [R.name, _foe().n])
@@ -671,7 +786,9 @@ func _on_finished(_res: String) -> void:
 		if _tests >= 6:
 			get_tree().quit(); return
 		_autotest(); return
+	Engine.time_scale = 1.0
 	if map_key != "" and map:
+		Snd.map_music(map.biome)
 		var surv: Array = battle.survivors()
 		map.last_losses = battle.losses(); map.last_killed = battle.foes_killed()
 		battle.visible = false; battle.set_world(false)
@@ -682,6 +799,7 @@ func _on_finished(_res: String) -> void:
 	battle.visible = false; battle.set_world(false)
 	menu_bg.visible = true
 	setup_box.get_parent().get_parent().visible = true
+	Snd.music("menu")
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and (e.keycode == KEY_F11 or (e.keycode == KEY_ENTER and e.alt_pressed)):

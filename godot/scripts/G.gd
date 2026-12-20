@@ -2,6 +2,16 @@ extends Node
 ## Стан пригоди: герой, армія, золото, що вже зроблено на карті. Зберігається у user://save.json.
 
 const SAVE := "user://zvytyaha_save.json"
+const SLOTS := ["user://zvytyaha_save.json", "user://zvytyaha_save2.json", "user://zvytyaha_save3.json", "user://zvytyaha_auto.json"]
+var slot := 0                 # 0..2 — ручні слоти, 3 — автозбереження
+var diff := 1                 # складність 0 легка, 1 звичайна, 2 важка
+var hclass := "warrior"       # клас героя
+var tut := {}                 # показані підказки навчання
+var captured := {}            # ключ будівлі -> true, захоплено суперником
+var book := {}                # заклинання, вивчені із сувоїв
+var story := 0                # етап сюжету
+var won := false
+var stats := {"wins": 0, "kills": 0}
 var land := 0
 var gold := 400
 var lvl := 1
@@ -82,6 +92,8 @@ func new_game() -> void:
 	for t in Db.START_ARMY:
 		army.append([t, int(Db.START_ARMY[t])])
 	hero = Vector2i(-1, -1); done = {}; play_t = 0.0; quest_spawns = {}; started = true; pos = {}; visited = {0: true}; from_land = -1; ux = {}; gar = {}; bag = []; eq = {}; alv = {}; found = {}; sk = {}; sp = SPL; hsp = 1; quests = {}; qn = 0; bld_t = {}; shops = {}; blessing = 0; well_mana = 0
+	tut = {}; captured = {}; book = {}; story = 0; won = false; stats = {"wins": 0, "kills": 0}
+	apply_class()
 	save()
 
 func exp_next() -> int:
@@ -98,19 +110,45 @@ func add_exp(v: int) -> String:
 	return msg
 
 func has_save() -> bool:
-	return FileAccess.file_exists(SAVE)
+	for p in SLOTS:
+		if FileAccess.file_exists(p): return true
+	return false
+
+## найсвіжіший слот збереження
+func latest_slot() -> int:
+	var best := -1; var bt := -1
+	for i in SLOTS.size():
+		if FileAccess.file_exists(SLOTS[i]):
+			var t := FileAccess.get_modified_time(SLOTS[i])
+			if t > bt: bt = t; best = i
+	return best
+
+func slot_info(i: int) -> String:
+	if not FileAccess.file_exists(SLOTS[i]): return ""
+	var j = JSON.parse_string(FileAccess.get_file_as_string(SLOTS[i]))
+	if typeof(j) != TYPE_DICTIONARY: return ""
+	var rn := ""
+	var li := int(j.get("land", 0))
+	if li >= 0 and li < Db.REGS.size(): rn = str(Db.REGS[li].name)
+	var dt := Time.get_datetime_dict_from_unix_time(FileAccess.get_modified_time(SLOTS[i]) + int(Time.get_time_zone_from_system().bias) * 60)
+	return "%s, рівень %d · %s · %s · %02d.%02d %02d:%02d" % [CLASSES.get(str(j.get("hclass", "warrior")), CLASSES.warrior).n, int(j.get("lvl", 1)), rn, clock_str(float(j.get("play_t", 0))), dt.day, dt.month, dt.hour, dt.minute]
+
+func autosave() -> void:
+	var s0 := slot; slot = 3; save(); slot = s0
 
 func save() -> void:
-	var f := FileAccess.open(SAVE, FileAccess.WRITE)
+	var f := FileAccess.open(SLOTS[slot], FileAccess.WRITE)
 	if f == null:
 		return
 	f.store_string(JSON.stringify({"land": land, "gold": gold, "lvl": lvl, "exp": exp, "lead": lead, "army": army,
-		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "sk": sk, "sp": sp, "hsp": hsp, "qlist": quests, "qn": qn, "bld_t": bld_t, "shops": shops, "blessing": blessing, "well_mana": well_mana, "v": 2}))
+		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "sk": sk, "sp": sp, "hsp": hsp, "qlist": quests, "qn": qn, "bld_t": bld_t, "shops": shops, "blessing": blessing, "well_mana": well_mana, "diff": diff, "hclass": hclass, "tut": tut, "captured": captured, "book": book, "story": story, "won": won, "stats": stats, "v": 2}))
 
-func load_game() -> bool:
-	if not has_save():
+func load_game(si := -1) -> bool:
+	if si < 0: si = latest_slot()
+	if si < 0 or not FileAccess.file_exists(SLOTS[si]):
 		return false
-	var j = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	slot = si if si < 3 else 0
+	var j = JSON.parse_string(FileAccess.get_file_as_string(SLOTS[si]))
 	if typeof(j) != TYPE_DICTIONARY:
 		return false
 	land = int(j.get("land", 0)); gold = int(j.get("gold", 400)); lvl = int(j.get("lvl", 1)); exp = int(j.get("exp", 0))
@@ -184,6 +222,8 @@ func load_game() -> bool:
 		for a in sh.get("units", []): un.append([str(a[0]), int(a[1])])
 		shops[int(k)] = {"t": float(sh.get("t", 0)), "arts": sh.get("arts", []), "units": un}
 	blessing = int(j.get("blessing", 0)); well_mana = int(j.get("well_mana", 0))
+	diff = int(j.get("diff", 1)); hclass = str(j.get("hclass", "warrior")); tut = j.get("tut", {}); captured = j.get("captured", {}); book = j.get("book", {})
+	story = int(j.get("story", 0)); won = bool(j.get("won", false)); stats = j.get("stats", {"wins": 0, "kills": 0})
 	started = true
 	return true
 
@@ -238,10 +278,86 @@ func bonus() -> Dictionary:
 		if id == "": continue
 		var fx := fx_of(id)
 		for k in fx: b[k] = float(b.get(k, 0.0)) + float(fx[k])
+	var sb := set_bonuses()
+	for k in sb: b[k] = float(b.get(k, 0.0)) + float(sb[k])
+	var cl: Dictionary = CLASSES.get(hclass, CLASSES.warrior)
+	b.gold += float(cl.get("gold", 0.0))
 	return b
 
+# ---------- набори артефактів: 3 і 5 речей з однаковою назвою-родом дають бонус ----------
+const SETS := {"fire": ["Полум'я", "atk", 2, 5], "ice": ["Криги", "def", 2, 5], "storm": ["Бурі", "spd", 1, 2], "shade": ["Тіні", "crit", 0.05, 0.12],
+	"kings": ["Королів", "lead", 40, 120], "light": ["Світла", "spell", 0.1, 0.25], "drake": ["Драконів", "atk", 2, 6], "wind": ["Вітрів", "spd", 1, 2],
+	"crit": ["Ката", "crit", 0.05, 0.12], "str": ["Сили", "atk", 2, 5], "fort": ["Твердині", "def", 2, 5], "lead": ["Вождя", "lead", 30, 90],
+	"wise": ["Мудреця", "int", 2, 6], "sage": ["Чародія", "mana", 8, 25], "mind": ["Розуму", "spell", 0.1, 0.25], "rich": ["Багатія", "gold", 0.1, 0.3],
+	"shot": ["Стрільця", "shots", 1, 2], "hero": ["Звитяжця", "hatk", 10, 30], "xp": ["Учня", "xp", 0.1, 0.3],
+	"swift": ["Вітрогона", "hspd", 1, 2], "vit": ["Життя", "hhp", 150, 450], "might": ["Могуті", "hdmg", 0.1, 0.3], "guard": ["Охоронця", "hdef", 10, 30], "rage": ["Люті", "hatk", 12, 35]}
+
+func set_counts() -> Dictionary:
+	var c := {}
+	for sl in eq:
+		var id: String = eq[sl]
+		var parts := id.split(".")
+		if parts.size() == 3 and SETS.has(parts[2]): c[parts[2]] = int(c.get(parts[2], 0)) + 1
+	return c
+
+func set_bonuses() -> Dictionary:
+	var b := {}
+	var c := set_counts()
+	for su in c:
+		var d: Array = SETS[su]
+		var n: int = c[su]
+		if n >= 3: b[d[1]] = float(b.get(d[1], 0.0)) + float(d[3] if n >= 5 else d[2])
+	return b
+
+func set_ds(su: String) -> String:
+	var d: Array = SETS[su]
+	var fxn: String = ("+" if d[1] in ["atk", "def"] else "") + str(FXN.get(d[1], d[1] + " %s"))
+	var v3: String = (str(roundi(float(d[2]) * 100)) if float(d[2]) < 1.0 else str(d[2])); var v5: String = (str(roundi(float(d[3]) * 100)) if float(d[3]) < 1.0 else str(d[3]))
+	return "Набір «%s»: 3 речі — %s, 5 речей — %s" % [d[0], fxn % v3, fxn % v5]
+
+# ---------- класи героя ----------
+const CLASSES := {
+	"warrior": {"n": "Воїн", "ds": "Герой міцніший у бою: здоров'я, атака й захист +30%. Старт із мечниками.", "hp": 0.3, "army": {"sword": 10}},
+	"mage": {"n": "Маг", "ds": "Інтелект +5, сила заклинань +20%, +10 мани. Знає «Крижану стрілу» від початку.", "int": 5, "spell": 0.2, "mana": 10, "book": ["frost"]},
+	"commander": {"n": "Полководець", "ds": "Лідерство +100, золото +20%, ще один загін в армії. Старт із лучниками.", "lead": 100, "gold": 0.2, "stack": 1, "army": {"archer": 15}}}
+
+func apply_class() -> void:
+	var cl: Dictionary = CLASSES.get(hclass, CLASSES.warrior)
+	for t in cl.get("army", {}):
+		var done_ := false
+		for a in army:
+			if a[0] == t: a[1] = int(a[1]) + int(cl.army[t]); done_ = true
+		if not done_: army.append([t, int(cl.army[t])])
+	for sp_ in cl.get("book", []): book[sp_] = true
+
+# ---------- складність: сила ворогів залежить від рівня героя ----------
+const DIFF_N := ["Легка", "Звичайна", "Важка"]
+func foe_mult() -> float:
+	return [0.7, 1.0, 1.35][clampi(diff, 0, 2)] * (1.0 + 0.06 * maxf(0.0, float(lvl - 1 - int(reg().get("t", 0)) * 2)))
+
+func scale_st(st: Array) -> Array:
+	var m := foe_mult()
+	var out := []
+	for a in st: out.append([a[0], maxi(1, roundi(int(a[1]) * m))])
+	return out
+
+# ---------- сюжет ----------
+const STORY := [
+	[0, "Король Ратибор кличе вас: з півночі сунуть орди, а в Мертвих землях прокинувся Повелитель безодні. Зберіть військо і пройдіть королівство від порталу до порталу."],
+	[6, "Гонець приніс вісті: темні лицарі-суперники шукають вас на кожній землі. Остерігайтеся їхніх стягів — вони захоплюють поселення."],
+	[12, "Старий друїд шепоче: «Брама безодні відкривається там, де земля горить». Шлях лежить на південний схід."],
+	[18, "Ви здобули славу по всьому королівству. Але темрява густішає — вороги сильнішають з кожною землею."],
+	[24, "Розвідники бачили Повелителя безодні: він збирає легіон біля останньої землі королівства."],
+	[35, "Перед вами — фортеця Повелителя безодні. Переможіть його, і королівство буде врятоване!"]]
+const BOSS_LAND := 35
+
+func story_text(land_i: int) -> String:
+	for s2 in STORY:
+		if int(s2[0]) == land_i: return str(s2[1])
+	return ""
+
 func lead_total() -> int:
-	return lead + int(bonus().lead) + 30 * skr("lead")
+	return lead + int(bonus().lead) + 30 * skr("lead") + int(CLASSES.get(hclass, {}).get("lead", 0))
 
 func price_of(id: String) -> int:
 	return int(Db.ITEMS.rar[int(item(id).tier)].p) * lv_of(id)
@@ -262,8 +378,9 @@ func roll_item(t: int, rng: RandomNumberGenerator) -> String:
 func hero_unit_stats() -> Dictionary:
 	var b := bonus()
 	var m := 1.0 + float(b.hdmg) + 0.12 * skr("hblade")
-	var hp := roundi((3 * (150 + 40 * lvl) + int(b.hhp)) * (1.0 + 0.15 * skr("hvit")))
-	return {"hp": hp, "a": 3 * (8 + lvl) + int(b.hatk) + 4 * skr("hstr"), "d": 3 * (8 + lvl) + int(b.hdef) + 4 * skr("harm"),
+	var cm := 1.0 + float(CLASSES.get(hclass, CLASSES.warrior).get("hp", 0.0))
+	var hp := roundi((3 * (150 + 40 * lvl) + int(b.hhp)) * (1.0 + 0.15 * skr("hvit")) * cm)
+	return {"hp": hp, "a": roundi((3 * (8 + lvl) + int(b.hatk) + 4 * skr("hstr")) * cm), "d": roundi((3 * (8 + lvl) + int(b.hdef) + 4 * skr("harm")) * cm),
 		"dmg": [roundi(3 * (12 + 3 * lvl) * m), roundi(3 * (18 + 4 * lvl) * m)], "sp": 4 + int(b.hspd) + skr("hswift")}
 
 # ---------- навички героя (дерево) ----------
@@ -386,13 +503,13 @@ func sk_learn(id: String) -> bool:
 	return true
 
 func max_stacks() -> int:
-	return mini(5 + skr("legion"), Db.SLOT.size())
+	return mini(5 + skr("legion") + int(CLASSES.get(hclass, {}).get("stack", 0)), Db.SLOT.size())
 
 func hero_int() -> int:
-	return 2 + lvl + int(bonus().int) + skr("wis") + 2 * skr("mind") + 5 * skr("genius")
+	return 2 + lvl + int(CLASSES.get(hclass, {}).get("int", 0)) + int(bonus().int) + skr("wis") + 2 * skr("mind") + 5 * skr("genius")
 
 func mana_max() -> int:
-	return 20 + 4 * (lvl - 1) + 2 * hero_int() + int(bonus().mana) + 5 * skr("wis") + 5 * skr("med")
+	return 20 + 4 * (lvl - 1) + 2 * hero_int() + int(bonus().mana) + 5 * skr("wis") + 5 * skr("med") + int(CLASSES.get(hclass, {}).get("mana", 0))
 
 # усі бойові бонуси пригоди: спорядження + навички
 func battle_bonus() -> Dictionary:
@@ -404,10 +521,14 @@ func battle_bonus() -> Dictionary:
 	b.start_mana = 3 * skr("source")
 	var locked := []
 	for pair in [["slow", "time"], ["fire", "fire"], ["vamp", "bloodmag"], ["armag", "armag"]]:
-		if skr(pair[1]) == 0: locked.append(pair[0])
+		if skr(pair[1]) == 0 and not book.has(pair[0]): locked.append(pair[0])
+	for xs in ["mshield", "frost", "rally"]:
+		if not book.has(xs): locked.append(xs)
 	b.locked = locked
 	if blessing > 0: b.atk += 2; b.def += 2
 	b.start_mana = float(b.get("start_mana", 0)) + well_mana
+	var cl: Dictionary = CLASSES.get(hclass, CLASSES.warrior)
+	b.spell += float(cl.get("spell", 0)); b.rng += float(cl.get("rng", 0))
 	b.hregen = 0.1 * skr("hregen"); b.hlife = skr("hlife") > 0; b.hcrit = 0.1 * skr("hcrit"); b.hduel = skr("hduel") > 0
 	return b
 

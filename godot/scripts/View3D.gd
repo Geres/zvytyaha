@@ -77,9 +77,10 @@ func _env() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, -35, 0)
 	sun.light_color = Color("#fff1d6"); sun.light_energy = 1.0
-	sun.shadow_enabled = true
+	sun.shadow_enabled = bool(Snd.cfg.shadows)
 	sun.directional_shadow_max_distance = 60.0
 	add_child(sun)
+	Snd.changed.connect(func(): if is_instance_valid(sun): sun.shadow_enabled = bool(Snd.cfg.shadows))
 
 func hex_pos(c: int, r: int) -> Vector3:
 	return Vector3((c + 0.5 * (r & 1)) * 2.0 - (C - 0.5), 0.0, r * 1.5 * HR - (RW - 1) * 0.75 * HR)
@@ -289,6 +290,11 @@ const MONSTERS := {
 	"lizmage": ["Frog", "", 1.15, 2], "swampwitch": ["Frog", "#c0e080", 1.15, 2],
 	"yeti": ["Yeti", "", 1.8, 1], "giant": ["Yeti", "#b0d8ff", 2.3, 1], "frostgiant": ["Yeti", "#90c0ff", 2.6, 1],
 	"imp": ["Fly_Demon", "", 0.9, 3, true], "dragonkin": ["Fly_Dragon_Evolved", "", 1.3, 2, true],
+	# дракони з анімацією крил (Quaternius Ultimate Monsters, CC0)
+	"drake": ["Fly_Dragon", "#ffb890", 1.15, 2, true], "wyvern": ["Fly_Dragon", "#c8e890", 1.45, 1, true],
+	"greendragon": ["Fly_Dragon_Evolved", "#a8f0a0", 1.9, 1, true], "reddragon": ["Fly_Dragon_Evolved", "#ff9a80", 1.9, 1, true],
+	"golddragon": ["Fly_Dragon_Evolved", "#ffe090", 1.9, 1, true], "dragon": ["Fly_Dragon_Evolved", "#8a8098", 1.9, 1, true],
+	"frostdragon": ["Fly_Dragon_Evolved", "#c8e4ff", 1.9, 1, true], "bonedragon": ["Fly_Dragon_Evolved", "#f0e8d8", 1.9, 1, true],
 }
 
 # привиди: скелети KayKit, напівпрозорі й світні
@@ -591,6 +597,44 @@ func add_unit(u) -> void:
 	squads[u] = {"root": root, "models": models, "spec": spec, "lbl": lbl, "hp": hpb, "flag": flag, "ring": ring, "dead": false, "face": face}
 	update_unit(u)
 
+var _terr_root: Node3D
+## місцевість бою: ліс, пагорби й каміння
+func set_terrain(terr: Dictionary, xr: Dictionary) -> void:
+	if _terr_root: _terr_root.queue_free()
+	_terr_root = Node3D.new(); add_child(_terr_root)
+	var i := 0
+	for v in xr:
+		var rk := _scene("nature/rock_single_%s.gltf" % ["A", "B", "C", "D"][i % 4]).instantiate() as Node3D
+		_crisp(rk); rk.position = hex_pos(v.x, v.y); rk.rotation.y = i * 1.3; rk.scale = Vector3.ONE * 2.4; _terr_root.add_child(rk); i += 1
+	for v in terr:
+		var p := hex_pos(v.x, v.y)
+		var disc := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = HR * 0.92; cm.bottom_radius = HR * 0.98; cm.height = 0.06; cm.radial_segments = 6
+		disc.mesh = cm; disc.rotation.y = PI / 6; disc.position = p + Vector3(0, 0.03, 0)
+		var mm := StandardMaterial3D.new(); mm.albedo_color = Color("#3f6a2a") if terr[v] == "f" else Color("#a08a5a"); mm.roughness = 1.0
+		disc.material_override = mm; disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _terr_root.add_child(disc)
+		if terr[v] == "f":
+			for k in 3:
+				var ang := TAU * k / 3.0 + 0.4
+				var t := _scene("nature/tree_single_%s.gltf" % ["A", "B"][k % 2]).instantiate() as Node3D; _crisp(t)
+				t.position = p + Vector3(cos(ang), 0, sin(ang)) * 0.78; t.scale = Vector3.ONE * 0.75; t.rotation.y = ang; _terr_root.add_child(t)
+		else:
+			var h := _scene("nature/hill_single_A.gltf").instantiate() as Node3D; _crisp(h)
+			h.position = p + Vector3(0.55, -0.05, -0.45); h.scale = Vector3.ONE * 0.35; _terr_root.add_child(h)
+			var fl := _scene("props/flag_yellow.gltf").instantiate() as Node3D; _crisp(fl)
+			fl.position = p + Vector3(-0.6, 0, 0.5); fl.scale = Vector3.ONE * 0.6; _terr_root.add_child(fl)
+
+## іскри від удару
+func sparks(u, col := Color("#ffd27a")) -> void:
+	if not squads.has(u): return
+	var pp := CPUParticles3D.new(); pp.one_shot = true; pp.emitting = false; pp.amount = 18; pp.lifetime = 0.45; pp.explosiveness = 0.95
+	pp.direction = Vector3.UP; pp.spread = 70.0; pp.initial_velocity_min = 2.5; pp.initial_velocity_max = 5.0; pp.gravity = Vector3(0, -9, 0)
+	pp.scale_amount_min = 0.05; pp.scale_amount_max = 0.1
+	var bm := BoxMesh.new(); bm.size = Vector3.ONE
+	var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.albedo_color = col; mt.emission_enabled = true; mt.emission = col
+	bm.material = mt; pp.mesh = bm
+	add_child(pp); pp.position = squads[u].root.position + Vector3(0, 0.8, 0); pp.emitting = true
+	get_tree().create_timer(1.0).timeout.connect(pp.queue_free)
+
 func clear_units() -> void:
 	for u in squads:
 		squads[u].root.queue_free()
@@ -710,6 +754,7 @@ func idle(u) -> void:
 func hit(u) -> void:
 	if not squads.has(u):
 		return
+	sparks(u)
 	var s: Dictionary = squads[u]
 	if s.spec.kind == "model":
 		for m in s.models:

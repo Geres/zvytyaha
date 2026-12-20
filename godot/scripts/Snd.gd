@@ -1,0 +1,127 @@
+extends Node
+## Звук, музика й налаштування гри (автозавантаження).
+
+const CFG := "user://zvytyaha_settings.json"
+const MUS := "res://assets/audio/music/"
+const SFX := "res://assets/audio/sfx/"
+
+signal changed
+var cfg := {"music": 0.6, "sfx": 0.8, "speed": 1.0, "fullscreen": true, "shadows": true, "minimap": true, "weather": true, "tips": true, "eco": false}
+var _a: AudioStreamPlayer
+var _b: AudioStreamPlayer
+var _cur := ""
+var _pool: Array = []
+var _cache := {}
+var _last := {}
+var _stinger: AudioStreamPlayer
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Steam Deck: за замовчуванням легша графіка
+	if OS.get_environment("SteamDeck") == "1" or OS.get_environment("SteamOS") != "":
+		cfg.shadows = false; cfg.eco = true
+	load_cfg()
+	_a = AudioStreamPlayer.new(); add_child(_a)
+	_b = AudioStreamPlayer.new(); add_child(_b)
+	_stinger = AudioStreamPlayer.new(); add_child(_stinger)
+	for i in 8:
+		var p := AudioStreamPlayer.new(); add_child(p); _pool.append(p)
+	_a.finished.connect(func(): if _cur != "": _a.play())
+	_b.finished.connect(func(): if _cur != "": _b.play())
+	apply()
+	get_tree().node_added.connect(_on_node)
+
+func _headless() -> bool:
+	return DisplayServer.get_name() == "headless"
+
+func load_cfg() -> void:
+	if not FileAccess.file_exists(CFG): return
+	var j = JSON.parse_string(FileAccess.get_file_as_string(CFG))
+	if typeof(j) != TYPE_DICTIONARY: return
+	for k in j:
+		if cfg.has(k): cfg[k] = j[k]
+
+func save_cfg() -> void:
+	var f := FileAccess.open(CFG, FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify(cfg))
+
+func apply() -> void:
+	if _a:
+		var v := _db(float(cfg.music))
+		_a.volume_db = v if _a == _active() else _a.volume_db
+		_b.volume_db = v if _b == _active() else _b.volume_db
+		_stinger.volume_db = _db(float(cfg.music))
+	Engine.max_fps = 30 if bool(cfg.eco) else 0
+	if not OS.get_cmdline_user_args().is_empty() or _headless(): return
+	var want := DisplayServer.WINDOW_MODE_FULLSCREEN if bool(cfg.fullscreen) else DisplayServer.WINDOW_MODE_WINDOWED
+	if DisplayServer.window_get_mode() != want and not (want == DisplayServer.WINDOW_MODE_FULLSCREEN and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN):
+		DisplayServer.window_set_mode(want)
+
+func _db(v: float) -> float:
+	return -80.0 if v <= 0.01 else linear_to_db(v)
+
+var _act_a := true
+func _active() -> AudioStreamPlayer:
+	return _a if _act_a else _b
+
+func _stream(path: String) -> AudioStream:
+	if not _cache.has(path):
+		_cache[path] = load(path) if ResourceLoader.exists(path) else null
+	return _cache[path]
+
+## Музика з плавним переходом. name — файл без розширення.
+func music(name: String) -> void:
+	if name == _cur: return
+	_cur = name
+	var st := _stream(MUS + name + ".ogg")
+	var old := _active(); _act_a = not _act_a
+	var nw := _active()
+	var tv := _db(float(cfg.music))
+	if st:
+		nw.stream = st; nw.volume_db = -40.0; nw.play()
+		var t1 := create_tween(); t1.tween_property(nw, "volume_db", tv, 1.5)
+	if old.playing:
+		var t2 := create_tween(); t2.tween_property(old, "volume_db", -60.0, 1.2); t2.tween_callback(old.stop)
+
+func stop_music() -> void:
+	_cur = ""
+	for p in [_a, _b]:
+		var t := create_tween(); t.tween_property(p, "volume_db", -60.0, 1.0); t.tween_callback(p.stop)
+
+## Коротка мелодія поверх (перемога): музика притихає.
+func jingle(name: String) -> void:
+	var st := _stream(MUS + name + ".ogg")
+	if st == null: return
+	_stinger.stream = st; _stinger.volume_db = _db(float(cfg.music)); _stinger.play()
+	var m := _active()
+	var tv := _db(float(cfg.music))
+	var t := create_tween(); t.tween_property(m, "volume_db", tv - 18.0, 0.3); t.tween_interval(5.0); t.tween_property(m, "volume_db", tv, 1.5)
+
+const GROUPS := {"hit": ["clash1", "clash2", "clash3", "blade1", "blade2", "blade3"], "hurt": ["hurt1", "hurt2"], "coin": ["coins", "coin2"]}
+
+## Звуковий ефект; name може бути групою (hit, hurt, coin).
+func sfx(name: String, vol := 1.0, pitch_var := 0.08) -> void:
+	if float(cfg.sfx) <= 0.01: return
+	var now := Time.get_ticks_msec()
+	if now - int(_last.get(name, 0)) < 45: return   # не накладати однакові звуки
+	_last[name] = now
+	var nm := name
+	if GROUPS.has(name):
+		var g: Array = GROUPS[name]; nm = g[randi() % g.size()]
+	var st := _stream(SFX + nm + ".ogg")
+	if st == null: return
+	var p: AudioStreamPlayer = null
+	for x in _pool:
+		if not x.playing: p = x; break
+	if p == null: p = _pool[randi() % _pool.size()]
+	p.stream = st; p.volume_db = _db(float(cfg.sfx) * vol); p.pitch_scale = 1.0 + randf_range(-pitch_var, pitch_var)
+	p.play()
+
+# клацання всіх кнопок гри
+func _on_node(n: Node) -> void:
+	if n is BaseButton:
+		(n as BaseButton).pressed.connect(func(): sfx("click", 0.5, 0.12))
+
+## Музика для біому карти.
+func map_music(biome: String) -> void:
+	music("dark" if biome in ["dead", "volcano", "swamp"] else ("map2" if biome in ["forest", "snow", "hills"] else "map1"))

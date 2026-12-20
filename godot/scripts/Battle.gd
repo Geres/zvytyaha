@@ -25,6 +25,11 @@ var mana_max := 30
 var hero_int := 5
 var hint := ""
 var rocks := {}
+var xrocks := {}            # каміння цього бою
+var terr := {}              # Vector2i -> "f" ліс (захист від стріл), "h" пагорб (сильніший удар)
+var act_used := {}          # BUnit -> true: вміння вже використано
+var act_on := {}            # BUnit -> діюче вміння (натиск, прицільний постріл)
+var b_act: Button
 var cursor := Vector2i(4, 3)
 var cursor_on := false
 var hover := Vector2i(-1, -1)
@@ -82,7 +87,9 @@ func _build_ui() -> void:
 	b_wait = _btn("Чекати  Y", acts, func(): _on_wait()); _ico(b_wait, "sands-of-time", "#8a6a30")
 	b_auto = _btn("Автобій  LT", acts, func(): _set_auto(not auto_b)); _ico(b_auto, "clockwork", "#5a7a4a")
 	b_run = _btn("Відступ", acts, func(): _end_battle("run")); _ico(b_run, "run", "#8a3a30")
-	var mv := VBoxContainer.new(); mv.add_theme_constant_override("separation", 2); acts.add_child(mv)
+	b_act = _btn("Вміння  R", acts, func(): use_active()); _ico(b_act, "crossed-swords", "#8a5ac8")
+	var mv := VBoxContainer.new(); mv.add_theme_constant_override("separation", 2); add_child(mv)
+	mv.position = Vector2(604, 750); mv.custom_minimum_size = Vector2(166, 0)
 	mana_lbl = Label.new(); mana_lbl.add_theme_font_size_override("font_size", 15)
 	mana_lbl.add_theme_color_override("font_color", Color("#bfe0ff")); mv.add_child(mana_lbl)
 	mana_bar = ProgressBar.new(); mana_bar.custom_minimum_size = Vector2(150, 14); mana_bar.show_percentage = false
@@ -181,7 +188,7 @@ func pos(u: BUnit) -> Vector2i:
 	return Vector2i(u.c, u.r)
 
 func is_rock(c: int, r: int) -> bool:
-	return rocks.has("%d,%d" % [c, r])
+	return rocks.has("%d,%d" % [c, r]) or xrocks.has(Vector2i(c, r))
 
 func at(c: int, r: int) -> BUnit:
 	for u in units:
@@ -313,11 +320,13 @@ func roll(a: BUnit, b: BUnit, mult: float, rg: bool) -> int:
 	if b.side == "me": mult *= 1.0 - float(hb.get("wall", 0))
 	if a.has("holy") and Db.align_of(b.t) == "evil": mult *= 1.5
 	if rg and a.side == "me": mult *= 1.0 + float(hb.get("rng", 0))
+	if rg and terr.get(pos(b), "") == "f": mult *= 0.7          # ліс прикриває від стріл
+	if terr.get(pos(a), "") == "h": mult *= 1.2                 # удар з пагорба сильніший
 	return maxi(1, roundi(base * mod * mult))
 
 func strike(a: BUnit, b: BUnit, mult: float, verb: String, rg := false) -> void:
 	fx_hit(a, b, rg)
-	if b.has("evade") and not a.has("sniper") and randf() < 0.2:   # снайпер ніколи не промахується
+	if b.has("evade") and not a.has("sniper") and act_on.get(a, "") != "aim" and randf() < 0.2:   # снайпер ніколи не промахується
 		float_txt(b, "Ухилення", Color("#e2e8ff"))
 		add_log("%s ухилилися від удару (%s)" % [b.name(), a.name().to_lower()], b.side)
 		return
@@ -330,6 +339,7 @@ func strike(a: BUnit, b: BUnit, mult: float, verb: String, rg := false) -> void:
 	var before := b.count
 	var real := mini(d, b.total())
 	a.dealt += real
+	Snd.sfx("arrowhit" if rg else "hit", 0.9)
 	float_txt(b, "−%d" % d, Color("#ffe0dc"))
 	b.set_total(b.total() - d)
 	if b.count == 0 and b.t == "captain" and b.side == "me" and hb.get("hlife", false) and not hlife_used:
@@ -338,6 +348,8 @@ func strike(a: BUnit, b: BUnit, mult: float, verb: String, rg := false) -> void:
 		float_txt(b, "Друге дихання!", Color("#ffe27a"), -14)
 		add_log("Герой отримує друге дихання і встає з 30% здоров’я!", "me")
 	add_log("%s %s %s: %d шкоди, загинуло %d%s%s" % [a.name(), verb, b.name().to_lower(), d, before - b.count, "" if b.count else ". Загін знищено!", cr], a.side)
+	if b.count == 0: Snd.sfx("die", 0.9)
+	elif before - b.count > 0: Snd.sfx("hurt", 0.5)
 	if b.count > 0 and a.has("poison"):
 		b.poison_d = maxi(1, roundi(real * 0.2)); b.poison_n = 3
 		add_log("%s отруєні" % b.name(), a.side)
@@ -361,7 +373,9 @@ func splash(a: BUnit, b: BUnit, verb: String) -> void:
 func melee(a: BUnit, b: BUnit, moved := 0) -> void:
 	var sh := a.shots > 0 or int(U(a).shots) > 0
 	var charge := a.has("charge")
-	strike(a, b, (0.5 if sh else 1.0) * (1.0 + 0.1 * moved if charge else 1.0), ("з розгону (%d) атакують" % moved) if (moved and charge) else "атакують")
+	var am := 1.5 if act_on.get(a, "") == "charge" else 1.0
+	act_on.erase(a)
+	strike(a, b, am * (0.5 if sh else 1.0) * (1.0 + 0.1 * moved if charge else 1.0), ("з розгону (%d) атакують" % moved) if (moved and charge) else "атакують")
 	if a.has("breath") and a.count > 0:
 		splash(a, b, "обпікають подихом")
 	if a.has("cleave") and a.count > 0:
@@ -379,7 +393,9 @@ func melee(a: BUnit, b: BUnit, moved := 0) -> void:
 func shoot(a: BUnit, b: BUnit) -> void:
 	a.shots -= 1
 	var m := 0.5 if dist(pos(a), pos(b)) > 6 and not me_b(a, "nodist", false) and not a.has("sniper") else 1.0
+	if act_on.get(a, "") == "aim": m = 1.6
 	strike(a, b, m, "обстрілюють", true)
+	act_on.erase(a)
 	if a.has("double") and b.count > 0:
 		strike(a, b, m, "вдруге стріляють у", true)
 	if a.has("breath") and a.count > 0:
@@ -407,6 +423,8 @@ func start(my_army: Array, foe_st: Array, title: String) -> void:
 	for st in foe_st:
 		units.append(BUnit.new(st[0], "foe", Db.FSLOT[i][0], Db.FSLOT[i][1], int(st[1])))
 		i += 1
+	_gen_terrain()
+	act_used = {}; act_on = {}
 	for u in units:
 		view.add_unit(u)
 	log_box.clear()
@@ -419,6 +437,74 @@ func start(my_army: Array, foe_st: Array, title: String) -> void:
 	add_log("[b]Бій: %s[/b]" % title, "")
 	new_round()
 	begin()
+
+func _gen_terrain() -> void:
+	xrocks = {}; terr = {}
+	var rng := RandomNumberGenerator.new(); rng.randomize()
+	var occ := {}
+	for u in units: occ[pos(u)] = true
+	var cand := []
+	for r in RW:
+		for c in range(2, C - 2):
+			var v := Vector2i(c, r)
+			if not occ.has(v) and not rocks.has("%d,%d" % [c, r]): cand.append(v)
+	cand.shuffle()
+	for i in rng.randi_range(1, 3):
+		if cand.size() > 0: xrocks[cand.pop_back()] = true
+	for i in rng.randi_range(2, 5):
+		if cand.size() > 0: terr[cand.pop_back()] = "f"
+	for i in rng.randi_range(1, 3):
+		if cand.size() > 0: terr[cand.pop_back()] = "h"
+	# кожна сторона може стояти на пагорбі чи в лісі біля свого краю
+	for c0 in [1, C - 2]:
+		if rng.randf() < 0.5:
+			var v2 := Vector2i(c0, rng.randi_range(0, RW - 1))
+			if not occ.has(v2) and not is_rock(v2.x, v2.y): terr[v2] = "f" if rng.randf() < 0.5 else "h"
+	if view.has_method("set_terrain"): view.set_terrain(terr, xrocks)
+
+# ---------- активні вміння загонів (раз за бій, не забирають хід) ----------
+const ACT := {"charge": ["Натиск", "Наступна атака ближнього бою ×1.5, +1 до швидкості до кінця бою.", "roar"],
+	"mheal": ["Масове зцілення", "Лікує всі ваші загони (повертає полеглих).", "heal"],
+	"mshield": ["Магічний щит", "+3 захисту всім вашим загонам до кінця бою.", "magic"],
+	"aim": ["Прицільний постріл", "Наступний постріл ×1.6, без штрафу за відстань і без ухилення.", "draw"],
+	"rally": ["Бойовий клич", "+1 до бойового духу цьому загону й сусідам.", "roar"]}
+
+func active_of(u: BUnit) -> String:
+	if u == null or u.side != "me" or u.t == "captain": return ""
+	if u.has("healer"): return "mheal"
+	if u.has("magic"): return "mshield"
+	if u.has("charge"): return "charge"
+	if int(U(u).shots) > 0: return "aim"
+	return "rally"
+
+func use_active() -> void:
+	var s := cur()
+	if busy or over != "" or s == null or s.side != "me" or auto_b: return
+	var a := active_of(s)
+	if a == "" or act_used.has(s): return
+	act_used[s] = true
+	Snd.sfx(ACT[a][2])
+	match a:
+		"charge":
+			act_on[s] = "charge"; s.b_sp += 1; float_txt(s, "Натиск!", Color("#ffd36b"))
+		"aim":
+			act_on[s] = "aim"; float_txt(s, "Приціл!", Color("#ffe27a"))
+		"mheal":
+			for x in units:
+				if x.side == "me" and x.count > 0:
+					var w := mini(x.n0 * x.hp_max() - x.total(), s.count * 5)
+					if w > 0: x.set_total(x.total() + w); float_txt(x, "+%d" % w, Color("#c9ffc0"), -14)
+			fx_boom(s, Color("#9affb0"))
+		"mshield":
+			for x in units:
+				if x.side == "me" and x.count > 0: x.b_d += 3; float_txt(x, "+3 зах.", Color("#bfe0ff"), -14)
+			fx_boom(s, Color("#7ab8ff"))
+		"rally":
+			for x in units:
+				if x.side == "me" and x.count > 0 and (x == s or dist(pos(x), pos(s)) == 1):
+					x.mor = mini(2, x.mor + 1); float_txt(x, "Дух +1", Color("#ffe27a"), -14)
+	add_log("%s: %s" % [s.name(), ACT[a][0]], "me")
+	refresh()
 
 func new_round() -> void:
 	order.clear()
@@ -598,6 +684,7 @@ func do_melee(s: BUnit, f: BUnit, spot: Vector2i) -> void:
 	view.idle(s)
 
 func do_shoot(s: BUnit, f: BUnit) -> void:
+	Snd.sfx("magic" if s.has("magic") else "arrow", 0.7)
 	await view.shoot(s, f, s.has("magic"))
 	shoot(s, f)
 	refresh()
@@ -620,6 +707,7 @@ func spell_locked(sp: Dictionary) -> bool:
 func _spell_ds(sp: Dictionary) -> String:
 	match sp.id:
 		"bolt": return "%d шкоди одному загону" % spv(sp)
+		"frost": return "%d шкоди загону і −1 швидкості" % spv(sp)
 		"fire": return "%d шкоди загону і сусідам" % spv(sp)
 		"armag": return "%d шкоди всім ворогам" % spv(sp)
 		"heal": return "+%d HP, повертає полеглих" % spv(sp)
@@ -638,6 +726,7 @@ func _pick_spell(id: String) -> void:
 
 func cast(sp: Dictionary, u: BUnit) -> void:
 	mana -= spc(sp); spell_used += 1; spell_mode = ""
+	Snd.sfx({"fire": "fire", "armag": "fire", "heal": "heal", "bolt": "spell", "frost": "spell"}.get(sp.id, "buff"))
 	var v := spv(sp)
 	match sp.id:
 		"bolt":
@@ -671,6 +760,18 @@ func cast(sp: Dictionary, u: BUnit) -> void:
 			u.b_d += 5; float_txt(u, "+5 зах.", Color("#e6e6e6")); add_log("%s отримали кам’яну шкіру" % u.name(), "me")
 		"slow":
 			u.b_sp -= 2; float_txt(u, "−2 шв.", Color("#cfe0ff")); add_log("%s уповільнені" % u.name(), "me")
+		"frost":
+			fx_boom(u, Color("#9ad8ff")); var bf: int = u.count
+			float_txt(u, "−%d" % v, Color("#bfe6ff")); u.set_total(u.total() - v); u.b_sp -= 1
+			add_log("Крижана стріла вражає %s: загинуло %d, швидкість −1" % [u.name().to_lower(), bf - u.count], "me")
+		"mshield":
+			for x in units:
+				if x.side == "me" and x.count > 0: x.b_d += 3; float_txt(x, "+3 зах.", Color("#bfe0ff"), -14)
+			add_log("Магічний щит огортає вашу армію (+3 захисту)", "me")
+		"rally":
+			for x in units:
+				if x.side == "me" and x.count > 0 and x.t != "captain": x.mor = mini(2, x.mor + 1)
+			add_log("Бойовий клич: бойовий дух усіх загонів +1", "me")
 		"vamp":
 			u.drain_b = true; float_txt(u, "Кривава жага", Color("#ff9a9a")); add_log("%s відчули кривавий голод" % u.name(), "me")
 	if not check_end():
@@ -724,6 +825,9 @@ func info(u: BUnit, extra := "") -> void:
 	hint = "[b]%s[/b] ×%d: атака %d, захист %d, шкода %d–%d, HP %d, швидкість %d, ініціатива %d%s%s. %s" % [
 		u.name(), u.count, atk_of(u), def_of(u), t.dmg[0], t.dmg[1], t.hp, spd(u), t.init,
 		(", постріли %d" % u.shots) if u.shots > 0 else "", (". Здібності (наведіть): " + ab) if ab != "" else "", extra]
+	var tt: String = terr.get(pos(u), "")
+	if tt == "f": hint += " [color=#8fe08a]Стоїть у лісі: −30% шкоди від стріл.[/color]"
+	elif tt == "h": hint += " [color=#e8c77a]Стоїть на пагорбі: +20% шкоди.[/color]"
 	refresh()
 
 func _on_def() -> void:
@@ -775,10 +879,10 @@ func _end_battle(res: String) -> void:
 	result_panel.visible = true
 	refresh()
 	if res == "win":
-		view.victory("me")
+		view.victory("me"); Snd.jingle("victory")
 	elif res == "lose":
 		view.victory("foe")
-	if "--autotest" in OS.get_cmdline_user_args() or "--mapshot" in OS.get_cmdline_user_args() or "--skshot" in OS.get_cmdline_user_args() or "--popshot" in OS.get_cmdline_user_args():
+	if "--autotest" in OS.get_cmdline_user_args() or "--mapshot" in OS.get_cmdline_user_args() or "--skshot" in OS.get_cmdline_user_args() or "--popshot" in OS.get_cmdline_user_args() or "--newshot" in OS.get_cmdline_user_args():
 		await _pause(0.2)
 		finished.emit(over)
 
@@ -879,6 +983,7 @@ func _key(e: InputEventKey) -> void:
 		KEY_D: if not e.echo: _on_def()
 		KEY_W: if not e.echo: _on_wait()
 		KEY_A: if not e.echo: _set_auto(not auto_b)
+		KEY_R: if not e.echo: use_active()
 		_:
 			var n := e.keycode - KEY_1
 			if n >= 0 and n < Db.SPELLS.size() and not e.echo:
@@ -929,6 +1034,10 @@ func refresh() -> void:
 	var rm := reach(s) if (mine and spell_mode == "") else {}
 	view.draw_highlights(rm, pos(s) if (s and over == "" and s.side == "me") else Vector2i(-1, -1), cursor, hover if over == "" else Vector2i(-1, -1), cursor_on and over == "")
 	b_def.disabled = not mine; b_wait.disabled = not mine; b_run.disabled = not mine
+	var ac := active_of(s) if s != null else ""
+	b_act.disabled = not mine or ac == "" or act_used.has(s)
+	b_act.text = ("%s  R" % ACT[ac][0]) if ac != "" else "Вміння  R"
+	b_act.tooltip_text = ("%s: %s Раз за бій, не забирає хід." % [ACT[ac][0], ACT[ac][1]]) if ac != "" else "У цього загону немає активного вміння."
 	b_auto.text = "Автобій: увімк." if auto_b else "Автобій  LT"
 	mana_lbl.text = "Мана %d / %d" % [mana, mana_max]
 	mana_bar.max_value = maxi(1, mana_max); mana_bar.value = mana
