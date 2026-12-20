@@ -81,7 +81,7 @@ func new_game() -> void:
 	army = []
 	for t in Db.START_ARMY:
 		army.append([t, int(Db.START_ARMY[t])])
-	hero = Vector2i(-1, -1); done = {}; play_t = 0.0; quest_spawns = {}; started = true; pos = {}; visited = {0: true}; from_land = -1; ux = {}; gar = {}; bag = []; eq = {}; alv = {}; found = {}; sk = {}; sp = SPL; hsp = 1
+	hero = Vector2i(-1, -1); done = {}; play_t = 0.0; quest_spawns = {}; started = true; pos = {}; visited = {0: true}; from_land = -1; ux = {}; gar = {}; bag = []; eq = {}; alv = {}; found = {}; sk = {}; sp = SPL; hsp = 1; quests = {}; qn = 0; bld_t = {}; shops = {}; blessing = 0; well_mana = 0
 	save()
 
 func exp_next() -> int:
@@ -105,7 +105,7 @@ func save() -> void:
 	if f == null:
 		return
 	f.store_string(JSON.stringify({"land": land, "gold": gold, "lvl": lvl, "exp": exp, "lead": lead, "army": army,
-		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "sk": sk, "sp": sp, "hsp": hsp, "v": 2}))
+		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "sk": sk, "sp": sp, "hsp": hsp, "qlist": quests, "qn": qn, "bld_t": bld_t, "shops": shops, "blessing": blessing, "well_mana": well_mana, "v": 2}))
 
 func load_game() -> bool:
 	if not has_save():
@@ -170,6 +170,20 @@ func load_game() -> bool:
 	var skd: Dictionary = j.get("sk", {})
 	for k in skd: sk[str(k)] = int(skd[k])
 	sp = int(j.get("sp", SPL * lvl)); hsp = int(j.get("hsp", lvl))
+	quests = j.get("qlist", {}); qn = int(j.get("qn", 0)); bld_t = j.get("bld_t", {})
+	for qk in quests:
+		var q: Dictionary = quests[qk]
+		q.land = int(q.land); q.need = int(q.need); q.prog = int(q.prog)
+		for rk in ["gold", "exp", "lead"]:
+			if q.reward.has(rk): q.reward[rk] = int(q.reward[rk])
+	shops = {}
+	var shd: Dictionary = j.get("shops", {})
+	for k in shd:
+		var sh: Dictionary = shd[k]
+		var un := []
+		for a in sh.get("units", []): un.append([str(a[0]), int(a[1])])
+		shops[int(k)] = {"t": float(sh.get("t", 0)), "arts": sh.get("arts", []), "units": un}
+	blessing = int(j.get("blessing", 0)); well_mana = int(j.get("well_mana", 0))
 	started = true
 	return true
 
@@ -392,5 +406,46 @@ func battle_bonus() -> Dictionary:
 	for pair in [["slow", "time"], ["fire", "fire"], ["vamp", "bloodmag"], ["armag", "armag"]]:
 		if skr(pair[1]) == 0: locked.append(pair[0])
 	b.locked = locked
+	if blessing > 0: b.atk += 2; b.def += 2
+	b.start_mana = float(b.get("start_mana", 0)) + well_mana
 	b.hregen = 0.1 * skr("hregen"); b.hlife = skr("hlife") > 0; b.hcrit = 0.1 * skr("hcrit"); b.hduel = skr("hduel") > 0
 	return b
+
+# ---------- квести, крамниці, будівлі ----------
+var quests := {}        # id -> {land, giver: [x,y], gname, type, title, desc, need, prog, target, reward, state: active|ready|done}
+var qn := 0             # лічильник квестів
+var bld_t := {}         # ключ будівлі -> час гри останнього використання (дохід, колодязь, нові квести)
+var shops := {}         # земля -> {t, arts: [id], units: [[тип, запас]]}
+var blessing := 0       # благословення на наступний бій
+var well_mana := 0      # мана від колодязя на наступний бій
+
+func quest_for_giver(land_i: int, cell: Vector2i) -> Dictionary:
+	for id in quests:
+		var q: Dictionary = quests[id]
+		if int(q.land) == land_i and Vector2i(int(q.giver[0]), int(q.giver[1])) == cell and q.state != "done": return q
+	return {}
+
+func active_quests() -> Array:
+	var out := []
+	for id in quests:
+		if quests[id].state in ["active", "ready"]: out.append(quests[id])
+	return out
+
+func quest_progress(type: String, land_i: int, key := "") -> Array:
+	# повертає квести, що стали виконаними
+	var done_now := []
+	for id in quests:
+		var q: Dictionary = quests[id]
+		if q.state != "active" or int(q.land) != land_i: continue
+		var hit := false
+		match q.type:
+			"kills": hit = type == "kill"
+			"chests": hit = type == "chest"
+			"flags": hit = type == "flag"
+			"guard": hit = type == "guard"
+			"hunt", "treasure": hit = key != "" and key == str(q.get("target", ""))
+		if hit:
+			q.prog = int(q.prog) + 1
+			if int(q.prog) >= int(q.need):
+				q.state = "ready"; done_now.append(q)
+	return done_now

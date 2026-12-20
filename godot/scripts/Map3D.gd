@@ -80,24 +80,25 @@ func _ready() -> void:
 	cursor = hero_pos
 	_spawn_hero()
 	_update_camera(true)
+	_refresh_markers()
 	refresh()
 
 # ---------- замки й села рас ----------
 const QR := "res://assets/quaternius/rts/"
 # kk — будівлі KayKit певного кольору; q — Quaternius RTS (дерев'яна «перша доба» або кам'яна «друга»)
 const FACTION := {
-	"meadow": {"kk": "blue", "castle": "castle", "flag": "blue", "v": ["home_A", "home_B", "tavern", "windmill", "church", "market", "well", "blacksmith", "home_A"]},
-	"forest": {"kk": "green", "castle": "castle", "flag": "green", "v": ["home_A", "home_B", "lumbermill", "archeryrange", "watermill", "tower_B", "well", "home_B", "market"]},
-	"hills": {"kk": "yellow", "castle": "castle", "flag": "yellow", "v": ["mine", "blacksmith", "tower_base", "tower_catapult", "barracks", "home_B", "mine", "well", "tower_A"]},
-	"snow": {"kk": "red", "castle": "castle", "flag": "red", "tint": "#d8e4f0", "v": ["home_A", "home_B", "tavern", "barracks", "tower_A", "lumbermill", "well", "blacksmith", "church"]},
-	"dead": {"kk": "blue", "castle": "castle", "flag": "blue", "tint": "#6a5878", "v": ["tower_B", "church", "tower_base", "home_B", "tower_A", "church", "tower_B", "well", "home_A"]},
-	"volcano": {"kk": "red", "castle": "castle", "flag": "red", "tint": "#7a5048", "v": ["tower_catapult", "barracks", "blacksmith", "mine", "tower_B", "tower_base", "barracks", "mine", "tower_A"]},
+	"meadow": {"kk": "blue", "castle": "castle", "flag": "blue", "v": ["tavern", "home_A", "home_B", "market", "barracks", "church", "windmill", "well", "blacksmith"]},
+	"forest": {"kk": "green", "castle": "castle", "flag": "green", "v": ["tavern", "home_A", "home_B", "market", "archeryrange", "watermill", "well", "tower_B", "lumbermill"]},
+	"hills": {"kk": "yellow", "castle": "castle", "flag": "yellow", "v": ["tavern", "home_B", "home_A", "market", "barracks", "mine", "blacksmith", "well", "tower_catapult"]},
+	"snow": {"kk": "red", "castle": "castle", "flag": "red", "tint": "#d8e4f0", "v": ["tavern", "home_A", "home_B", "market", "barracks", "church", "lumbermill", "well", "blacksmith"]},
+	"dead": {"kk": "blue", "castle": "castle", "flag": "blue", "tint": "#6a5878", "v": ["tavern", "home_B", "home_A", "market", "barracks", "church", "tower_B", "well", "mine"]},
+	"volcano": {"kk": "red", "castle": "castle", "flag": "red", "tint": "#7a5048", "v": ["tavern", "home_B", "home_A", "market", "barracks", "blacksmith", "mine", "well", "tower_catapult"]},
 	"steppe": {"q": true, "castle": "TownCenter_FirstAge_Level3", "flag": "red", "mat": {"Green": "#b03a28"},
-		"v": ["Houses_FirstAge_1_Level1", "Houses_FirstAge_2_Level1", "Barracks_FirstAge_Level2", "WatchTower_FirstAge_Level2", "Houses_FirstAge_3_Level1", "Storage_FirstAge_Level1", "Archery_FirstAge_Level2", "Houses_FirstAge_1_Level1", "Market_FirstAge_Level2"]},
+		"v": ["Houses_FirstAge_1_Level1", "Houses_FirstAge_2_Level1", "Houses_FirstAge_3_Level1", "Market_FirstAge_Level2", "Barracks_FirstAge_Level2", "WatchTower_FirstAge_Level2", "Storage_FirstAge_Level1", "Archery_FirstAge_Level2", "Farm_FirstAge_Level1_Wheat"]},
 	"swamp": {"q": true, "castle": "Temple_FirstAge_Level3", "flag": "green", "mat": {"Green": "#3a8a5a", "Wood": "#7a7a50", "Wood_Light": "#9a9a68"},
-		"v": ["Houses_FirstAge_2_Level1", "Houses_FirstAge_3_Level1", "WatchTower_FirstAge_Level2", "Houses_FirstAge_1_Level1", "Storage_FirstAge_Level1", "Farm_FirstAge_Level1_Wheat", "Houses_FirstAge_2_Level1", "Market_FirstAge_Level2", "Archery_FirstAge_Level2"]},
+		"v": ["Houses_FirstAge_2_Level1", "Houses_FirstAge_3_Level1", "Houses_FirstAge_1_Level1", "Market_FirstAge_Level2", "Barracks_FirstAge_Level2", "WatchTower_FirstAge_Level2", "Storage_FirstAge_Level1", "Farm_FirstAge_Level1_Wheat", "Archery_FirstAge_Level2"]},
 	"desert": {"q": true, "castle": "Wonder_SecondAge_Level3", "flag": "yellow", "mat": {"Stone": "#e6cc98", "Green": "#2a9a9a"},
-		"v": ["Houses_SecondAge_1_Level1", "Houses_SecondAge_2_Level1", "Temple_SecondAge_Level3", "Market_SecondAge_Level2", "Houses_SecondAge_3_Level1", "WatchTower_SecondAge_Level2", "Barracks_SecondAge_Level2", "Houses_SecondAge_1_Level1", "Windmill_FirstAge"]},
+		"v": ["Houses_SecondAge_1_Level1", "Houses_SecondAge_2_Level1", "Houses_SecondAge_3_Level1", "Market_SecondAge_Level2", "Barracks_SecondAge_Level2", "Temple_SecondAge_Level3", "WatchTower_SecondAge_Level2", "Windmill_FirstAge", "Storage_FirstAge_Level1"]},
 }
 
 func _fac() -> Dictionary:
@@ -262,7 +263,7 @@ func _generate() -> void:
 	for d in [Vector2i(-1, -2), Vector2i(1, -2), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(2, 2), Vector2i(-1, 2), Vector2i(2, -2), Vector2i(-2, 1), Vector2i(-2, -1)]:
 		var v: Vector2i = castle + d
 		if inside(v) and ter.get(v) == "g" and not road.has(v) and vi < village.size():
-			ter[v] = "b"; objs[v] = {"kind": "bld", "file": village[vi]}; vi += 1
+			ter[v] = "b"; objs[v] = {"kind": "bld", "file": village[vi], "role": bld_role(village[vi])}; vi += 1
 	# вороги, скрині, прапорці
 	var free := []
 	for v in ter.keys():
@@ -305,6 +306,12 @@ func _generate() -> void:
 		objs[v] = {"kind": "flag", "key": "%d:flag:%d,%d" % [G.land, v.x, v.y], "lead": 10 + 5 * (rng.randi() % 3)}
 	for p in portals:
 		objs[p] = {"kind": "portal", "to": portal_to[p]}
+	# загублені скрині активних квестів
+	for qk in G.quests:
+		var qq: Dictionary = G.quests[qk]
+		if qq.type == "treasure" and qq.state == "active" and int(qq.land) == G.land:
+			var qc2 := Vector2i(int(qq.cell[0]), int(qq.cell[1]))
+			if not objs.has(qc2): objs[qc2] = {"kind": "qchest", "key": qq.target}
 	# квестові загони цієї землі (реєструє система квестів через G.add_quest_spawn)
 	for q in G.quest_spawns.get(G.land, []):
 		var qv := Vector2i(-1, -1)
@@ -537,6 +544,7 @@ func respawn_tick(animate: bool) -> int:
 	return n
 
 var _tick := 0.0
+var _mk_tick := 0
 var last_losses := {}
 var last_killed := 0
 
@@ -565,6 +573,9 @@ func _spawn_obj(v: Vector2i) -> void:
 			orb.scale = Vector3.ONE * 1.4
 			_glow(root, Color("#ffd24a"))
 			_beacon(root, Color("#ffc830"), 8.0, "★ " + str(G.item(o.item).n))
+		"qchest":
+			var qc := _scene("props/crate_A_small.gltf").instantiate() as Node3D; bview._crisp(qc); qc.scale = Vector3.ONE * 2.4; root.add_child(qc)
+			_beacon(root, Color("#7ad0ff"), 5.0, "Загублена скриня")
 		"flag":
 			var f := _scene("props/flag_yellow.gltf").instantiate() as Node3D; bview._crisp(f); f.scale = Vector3.ONE * 2.4; root.add_child(f)
 			var ft := f.create_tween().set_loops(); ft.tween_property(f, "rotation:y", TAU, 5.0).from(0.0)
@@ -659,6 +670,8 @@ func _process(delta: float) -> void:
 				_hint("На карті знову з'явились вороги чи скарби (%d)." % n)
 				_preview(hover); _draw_hl()
 		_top_text()
+		_mk_tick += 1
+		if _mk_tick % 10 == 0: _refresh_markers()
 	var target := hero.position + Vector3(0, 0.5, 0)
 	var p := deg_to_rad(pitch); var y := deg_to_rad(yaw)
 	var want := target + Vector3(sin(y) * cos(p), sin(p), cos(y) * cos(p)) * dist
@@ -728,7 +741,7 @@ func _preview(v: Vector2i) -> void:
 	path_preview = find_path(hero_pos, v) if inside(v) and not busy else []
 
 func go_to(v: Vector2i) -> void:
-	if busy or panel.visible or castle_open() or hero_open() or overview_open() or panels_open() or popup_open():
+	if busy or panel.visible or castle_open() or hero_open() or overview_open() or panels_open() or popup_open() or shop_open():
 		return
 	var pth := find_path(hero_pos, v)
 	if pth.is_empty():
@@ -758,6 +771,7 @@ func go_to(v: Vector2i) -> void:
 				if o.has("item"):
 					G.give_item(o.item); msg2 += " Знайдено: %s!" % G.item(o.item).n
 					item_popup(o.item, "Знахідка в скрині")
+				_quest_note(G.quest_progress("chest", G.land))
 				_hint(msg2)
 			elif o.kind == "art":
 				G.give_item(o.item); G.clear(o.key); _remove_obj(step)
@@ -766,6 +780,11 @@ func go_to(v: Vector2i) -> void:
 			elif o.kind == "flag":
 				G.lead += int(o.lead); G.clear(o.key); _remove_obj(step)
 				_hint("Знак лідерства: +%d до лідерства." % int(o.lead))
+				_quest_note(G.quest_progress("flag", G.land))
+			elif o.kind == "qchest":
+				G.clear(o.key); _remove_obj(step)
+				_hint("Ви знайшли загублену скриню! Поверніться до того, хто дав завдання.")
+				_quest_note(G.quest_progress("treasure", G.land, o.key))
 		refresh()
 	bview.play(m, "Idle", true)
 	busy = false
@@ -813,9 +832,299 @@ func _interact(v: Vector2i) -> void:
 					if G.skr("tax") > 0: G.gold += 40 * G.skr("tax") * (int(Db.REGS[to].get("t", 0)) + 1)
 					G.save(); travel.emit(to)], ["Залишитись (B)", _hide_panel]])
 		"bld":
-			var VN := {"meadow": "Село", "forest": "Ельфійське поселення", "hills": "Гномське поселення", "steppe": "Орче стійбище", "desert": "Місто в оазі",
-				"snow": "Північне селище", "swamp": "Поселення ящерів", "dead": "Мертве селище", "volcano": "Пекельне поселення"}
-			_show_panel("[b][color=#e8c77a]%s[/color][/b]\nМешканці вітають героя." % VN.get(biome, "Село"), [["Гаразд (A)", _hide_panel]])
+			bld_interact(v)
+
+# ---------- будівлі поселення: ролі й дії ----------
+const ROLE_N := {"quest": "Житло", "tavern": "Таверна", "artshop": "Крамниця артефактів", "unitshop": "Найманці", "bless": "Храм", "income": "Господарство",
+	"well": "Колодязь", "smith": "Кузня", "tower": "Вежа"}
+
+func bld_role(f: String) -> String:
+	var l := f.to_lower()
+	if l.find("tavern") >= 0: return "tavern"
+	if l.find("market") >= 0: return "artshop"
+	if l.find("barracks") >= 0 or l.find("archery") >= 0: return "unitshop"
+	if l.find("church") >= 0 or l.find("temple") >= 0: return "bless"
+	if l.find("well") >= 0: return "well"
+	if l.find("blacksmith") >= 0: return "smith"
+	if l.find("tower") >= 0: return "tower"
+	if l.find("mill") >= 0 or l.find("mine") >= 0 or l.find("farm") >= 0 or l.find("storage") >= 0: return "income"
+	return "quest"
+
+func _bkey(v: Vector2i) -> String:
+	return "%d:%d,%d" % [G.land, v.x, v.y]
+
+func _bld_name(o: Dictionary) -> String:
+	var f: String = String(o.file).to_lower()
+	var named := {"windmill": "Вітряк", "watermill": "Водяний млин", "lumbermill": "Лісопилка", "mine": "Шахта", "farm": "Ферма", "storage": "Комора",
+		"archery": "Стрільбище", "barracks": "Казарма", "home": "Будинок", "houses": "Будинок"}
+	for k in named:
+		if f.find(k) >= 0 and o.role in ["income", "unitshop", "quest"]: return named[k]
+	return ROLE_N.get(o.role, "Будівля")
+
+func _tval() -> int:
+	return int(R.get("t", 0)) + 1
+
+func bld_interact(v: Vector2i) -> void:
+	var o: Dictionary = objs[v]
+	var nm := _bld_name(o)
+	var head := "[b][color=#e8c77a]%s[/color][/b]\n" % nm
+	# спершу — доставка листа сюди
+	for q in G.active_quests():
+		if q.type == "letter" and q.state == "active" and int(q.land) == G.land and Vector2i(int(q.target[0]), int(q.target[1])) == v:
+			q.state = "ready"; q.prog = 1
+			_claim(q, head + "Ви передали лист. Адресат щиро дякує і передає нагороду від себе.\n")
+			return
+	match o.role:
+		"quest", "tavern": _quest_dialog(v, head)
+		"artshop": open_shop("arts")
+		"unitshop": open_shop("units")
+		"bless":
+			var cost := 80 * _tval()
+			if G.blessing > 0:
+				_show_panel(head + "Благословення вже на вас: у наступному бою всі війська матимуть +2 до атаки й захисту.", [["Гаразд (A)", _hide_panel]])
+			else:
+				_show_panel(head + "Жерці можуть благословити ваше військо: [b]+2 до атаки й захисту всіх загонів[/b] у наступному бою.\nПожертва: [b]%d[/b] золота." % cost,
+					[["Благословити · %d" % cost, func():
+						if G.gold < cost: _hint("Не вистачає золота."); _hide_panel(); return
+						G.gold -= cost; G.blessing = 1; G.save(); _hide_panel(); refresh(); _hint("Військо благословенне на наступний бій.")], ["Пізніше (B)", _hide_panel]])
+		"income":
+			var k := _bkey(v); var cd := 600.0
+			var left := cd - (G.play_t - float(G.bld_t.get(k, -9999.0)))
+			var gold := 60 * _tval()
+			if left <= 0:
+				G.bld_t[k] = G.play_t; G.gold += gold; G.save(); refresh()
+				_show_panel(head + "Господарі віддають вашу частку: [b]+%d золота[/b].\nНаступний раз — через 10 хвилин часу гри." % gold, [["Гаразд (A)", _hide_panel]])
+			else:
+				_show_panel(head + "Частку вже зібрано. Наступний дохід ([b]%d[/b] золота) — через %s часу гри." % [gold, G.clock_str(left)], [["Гаразд (A)", _hide_panel]])
+		"well":
+			var k2 := _bkey(v); var left2 := 900.0 - (G.play_t - float(G.bld_t.get(k2, -9999.0)))
+			if left2 <= 0:
+				G.bld_t[k2] = G.play_t; G.well_mana = 10; G.save()
+				_show_panel(head + "Чиста вода сповнює героя силою: [b]+10 мани[/b] на початку наступного бою.", [["Гаразд (A)", _hide_panel]])
+			else:
+				_show_panel(head + "Вода ще не набралась сили. Знову можна буде напитись через %s часу гри." % G.clock_str(left2), [["Гаразд (A)", _hide_panel]])
+		"smith":
+			var junk := []; var sum := 0
+			for id in G.bag:
+				if int(G.item(id).tier) == 1: junk.append(id); sum += G.price_of(id)
+			_show_panel(head + "Коваль купує непотрібні речі і може покращити ваше спорядження.\nЗвичайних речей у сумці: [b]%d[/b] — разом [b]%d[/b] золота." % [junk.size(), sum],
+				[["Продати звичайні · %d" % sum, func():
+					for id in junk: G.bag.erase(id)
+					G.gold += sum; G.save(); _hide_panel(); refresh(); _hint("Продано речей: %d, +%d золота." % [junk.size(), sum])],
+				 ["Покращити спорядження", func(): _hide_panel(); open_hero()], ["Пізніше (B)", _hide_panel]])
+		"tower":
+			_show_panel(head + "З вежі видно всю землю: ворогів, скарби й портали.", [["Подивитись (A)", func(): _hide_panel(); open_overview()], ["Пізніше (B)", _hide_panel]])
+
+# ---------- квести ----------
+const QTYPES := ["hunt", "treasure", "letter", "kills", "chests", "flags", "guard"]
+
+func _quest_dialog(v: Vector2i, head: String) -> void:
+	var q := G.quest_for_giver(G.land, v)
+	if not q.is_empty():
+		if q.state == "ready":
+			_claim(q, head + "«Ви впорались! Ось обіцяна нагорода.»\n"); return
+		_show_panel(head + "[b]%s[/b]\n%s\nПрогрес: %d / %d\n%s" % [q.title, q.desc, int(q.prog), int(q.need), _reward_txt(q.reward)],
+			[["Гаразд (A)", _hide_panel], ["Відмовитись", func(): _abandon(q); _hide_panel()]])
+		return
+	var k := "q:" + _bkey(v)
+	var left := 300.0 - (G.play_t - float(G.bld_t.get(k, -9999.0)))
+	if left > 0:
+		_show_panel(head + "«Дякуємо за допомогу! Зайдіть пізніше, можливо, знову знадобитеся.»\nНове завдання — через %s часу гри." % G.clock_str(left), [["Гаразд (A)", _hide_panel]])
+		return
+	var nq := _make_quest(v)
+	if nq.is_empty():
+		_show_panel(head + "«Поки що все спокійно, допомога не потрібна.»", [["Гаразд (A)", _hide_panel]]); return
+	_show_panel(head + "[b]%s[/b]\n%s\n%s" % [nq.title, nq.desc, _reward_txt(nq.reward)],
+		[["Взяти завдання (A)", func(): _accept(nq); _hide_panel()], ["Пізніше (B)", _hide_panel]])
+
+func _reward_txt(r: Dictionary) -> String:
+	var parts := ["[color=#ffd86a]%d золота[/color]" % int(r.gold), "[color=#c8a0ff]%d досвіду[/color]" % int(r.exp)]
+	if r.has("item"): parts.append("артефакт [color=#e8c77a]«%s»[/color]" % G.item(r.item).n)
+	if r.has("lead"): parts.append("[color=#8fe08a]+%d лідерства[/color]" % int(r.lead))
+	return "Нагорода: " + ", ".join(parts)
+
+func _make_quest(giver: Vector2i) -> Dictionary:
+	var rng := RandomNumberGenerator.new(); rng.seed = hash("%d|%d|%d" % [G.land, giver.x * 100 + giver.y, G.qn])
+	var t := _tval()
+	var reward := {"gold": 120 * t + 10 * rng.randi_range(0, 10), "exp": 70 * t + 5 * rng.randi_range(0, 10)}
+	if rng.randf() < 0.5: reward.item = G.roll_item(t, rng)
+	else: reward.lead = 10 + 5 * t
+	var free_c := []
+	for v2 in ter.keys():
+		if passable(v2) and not objs.has(v2) and not road.has(v2) and cube_dist(v2, castle) > 5 and v2 != hero_pos: free_c.append(v2)
+	var guards_alive := []
+	for v3 in objs:
+		if objs[v3].get("guard", false) and not G.done.has(objs[v3].key): guards_alive.append(v3)
+	var blds := []
+	for v4 in objs:
+		if objs[v4].kind == "bld" and v4 != giver: blds.append(v4)
+	var types := ["hunt", "treasure", "letter", "kills", "chests", "flags"]
+	if guards_alive.size() > 0: types.append("guard")
+	var ty: String = types[rng.randi() % types.size()]
+	var id := "Q%d" % G.qn
+	var q := {"id": id, "land": G.land, "giver": [giver.x, giver.y], "type": ty, "need": 1, "prog": 0, "reward": reward, "state": "active"}
+	var gk: Array = R.groups.keys()
+	match ty:
+		"hunt":
+			if free_c.is_empty(): return {}
+			var g: Dictionary = R.groups[gk[rng.randi() % maxi(1, gk.size() - 1)]]
+			var st := []
+			for a in g.st: st.append([a[0], int(ceil(int(a[1]) * 1.3))])
+			var cell: Vector2i = free_c[rng.randi() % free_c.size()]
+			var names := ["Розбійницька зграя", "Мародери", "Нічні грабіжники", "Звірі-людожери", "Дезертири", "Банда з лісу"]
+			var nm: String = names[rng.randi() % names.size()]
+			q.title = "Полювання: %s" % nm; q.desc = "На землі розбійничає загін «%s». Знайдіть і розбийте його (позначено ★ на карті)." % nm
+			q.target = "q:%s" % id; q.spawn = {"key": q.target, "st": st, "cell": [cell.x, cell.y], "resp": 0, "name": nm}
+		"treasure":
+			if free_c.is_empty(): return {}
+			var cell2: Vector2i = free_c[rng.randi() % free_c.size()]
+			q.title = "Загублена скриня"; q.desc = "Мешканець загубив родинну скриню десь на цій землі. Знайдіть її (світиться блакитним) і поверніться."
+			q.target = "qc:%s" % id; q.cell = [cell2.x, cell2.y]
+		"letter":
+			if blds.is_empty(): return {}
+			var tv: Vector2i = blds[rng.randi() % blds.size()]
+			q.title = "Лист"; q.desc = "Віднесіть лист до будівлі «%s» (позначено ✉)." % _bld_name(objs[tv]); q.target = [tv.x, tv.y]
+		"kills":
+			q.need = 2 + rng.randi() % 2; q.title = "Очистити шляхи"; q.desc = "Переможіть %d ворожі загони на цій землі." % q.need
+		"chests":
+			q.need = 2; q.title = "Скарбошукач"; q.desc = "Відкрийте 2 скрині на цій землі (нові скрині з'являються з часом)."
+		"flags":
+			q.need = 1; q.title = "Знак доблесті"; q.desc = "Підберіть знак лідерства на цій землі (нові з'являються з часом)."
+		"guard":
+			q.title = "Відкрити шлях"; q.desc = "Переможіть сторожу порталу, щоб відкрити дорогу в інші землі."; reward.gold = int(reward.gold * 1.5)
+	return q
+
+func _accept(q: Dictionary) -> void:
+	G.qn += 1
+	G.quests[q.id] = q
+	if q.type == "hunt":
+		G.add_quest_spawn(G.land, q.spawn)
+		var c := Vector2i(int(q.spawn.cell[0]), int(q.spawn.cell[1]))
+		if objs.has(c) or not passable(c):
+			for v2 in ter.keys():
+				if passable(v2) and not objs.has(v2) and cube_dist(v2, castle) > 5: c = v2; break
+		objs[c] = {"kind": "foe", "quest": true, "key": q.target, "resp": 0, "qname": q.spawn.name, "st": q.spawn.st}
+		_spawn_obj(c)
+	elif q.type == "treasure":
+		_place_qchest(q)
+	G.save(); _refresh_markers(); refresh()
+	_hint("Нове завдання: %s." % q.title)
+
+func _place_qchest(q: Dictionary) -> void:
+	var c := Vector2i(int(q.cell[0]), int(q.cell[1]))
+	if objs.has(c) and objs[c].get("key", "") != q.target:
+		for v2 in ter.keys():
+			if passable(v2) and not objs.has(v2) and cube_dist(v2, castle) > 5: c = v2; q.cell = [c.x, c.y]; break
+	objs[c] = {"kind": "qchest", "key": q.target}
+	_spawn_obj(c)
+
+func _abandon(q: Dictionary) -> void:
+	q.state = "done"
+	if q.type == "hunt":
+		G.set_quest_active(q.target, false)
+		for v in objs:
+			if objs[v].get("key", "") == q.target: _remove_obj(v)
+	if q.type == "treasure":
+		for v in objs:
+			if objs[v].get("key", "") == q.target: _remove_obj(v)
+	G.save(); _refresh_markers(); refresh()
+
+func _claim(q: Dictionary, head: String) -> void:
+	var r: Dictionary = q.reward
+	G.gold += int(r.gold)
+	var lv := G.add_exp(int(r.exp))
+	if r.has("lead"): G.lead += int(r.lead)
+	if r.has("item"): G.give_item(r.item)
+	q.state = "done"
+	G.bld_t["q:%d:%d,%d" % [int(q.land), int(q.giver[0]), int(q.giver[1])]] = G.play_t
+	G.save(); _refresh_markers(); refresh()
+	_show_panel(head + "[b]Завдання «%s» виконано![/b]\n%s%s" % [q.title, _reward_txt(r), ("\n" + lv.strip_edges()) if lv != "" else ""], [["Чудово (A)", _hide_panel]])
+	if r.has("item"): item_popup(r.item, "Нагорода за завдання")
+
+func _quest_note(done_now: Array) -> void:
+	for q in done_now:
+		_hint("Завдання «%s» виконано! Поверніться за нагородою (позначено «?»)." % q.title)
+	if done_now.size() > 0:
+		G.save(); _refresh_markers(); refresh()
+
+# позначки над будівлями: ! — є завдання, ? — можна здати, ✉ — адресат листа
+var _markers := {}
+func _refresh_markers() -> void:
+	for k in _markers: if is_instance_valid(_markers[k]): _markers[k].queue_free()
+	_markers.clear()
+	for v in objs:
+		var o: Dictionary = objs[v]
+		if o.kind != "bld": continue
+		var sym := ""; var col := Color("#ffd84a")
+		if o.role in ["quest", "tavern"]:
+			var q := G.quest_for_giver(G.land, v)
+			if not q.is_empty():
+				if q.state == "ready": sym = "?"
+				else: sym = "…"; col = Color("#bfb39a")
+			elif 300.0 - (G.play_t - float(G.bld_t.get("q:" + _bkey(v), -9999.0))) <= 0: sym = "!"
+		for q2 in G.active_quests():
+			if q2.type == "letter" and q2.state == "active" and int(q2.land) == G.land and Vector2i(int(q2.target[0]), int(q2.target[1])) == v: sym = "✉"; col = Color("#8ad0ff")
+		if o.role in ["artshop", "unitshop"] and sym == "": sym = "$"; col = Color("#ffc860")
+		if sym == "": continue
+		var l := Label3D.new(); l.text = sym; l.font = Db.font(true); l.font_size = 96; l.pixel_size = 0.01; l.modulate = col
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.outline_size = 18; l.outline_modulate = Color(0, 0, 0, 0.9); l.no_depth_test = true
+		l.position = hex_pos(v) + Vector3(0, 2.6, 0); world.add_child(l)
+		var tw := l.create_tween().set_loops(); tw.tween_property(l, "position:y", 2.9, 0.8).set_trans(Tween.TRANS_SINE); tw.tween_property(l, "position:y", 2.6, 0.8).set_trans(Tween.TRANS_SINE)
+		_markers[v] = l
+
+# ---------- крамниці землі ----------
+var shop_pc: Control
+func shop_data() -> Dictionary:
+	var sh: Dictionary = G.shops.get(G.land, {})
+	if sh.is_empty() or G.play_t - float(sh.get("t", 0)) >= 1800.0:
+		var rng := RandomNumberGenerator.new(); rng.randomize()
+		var t := _tval()
+		var arts := []
+		for i in 5:
+			var tier := 3 if rng.randf() < 0.35 + 0.05 * t else 2
+			var pool: Array = Db.GEN[tier]
+			arts.append(pool[rng.randi() % pool.size()])
+		if rng.randf() < 0.25:   # іноді — легендарний
+			var legs := []
+			for id in Db.ITEMS.items:
+				if int(Db.ITEMS.items[id].tier) == 4 and not G.found.has(id): legs.append(id)
+			if legs.size() > 0: arts.append(legs[rng.randi() % legs.size()])
+		var shop_units: Array = R.get("shop", [])
+		var cand := []
+		for tt in Db.U:
+			var u: Dictionary = Db.U[tt]
+			if int(u.get("price", 0)) <= 0 or tt in shop_units or tt == "boneshot": continue
+			var pw := int(u.hp) * (int(u.dmg[0]) + int(u.dmg[1]))
+			if pw >= 200 and pw <= 900 * t * t: cand.append(tt)
+		cand.shuffle()
+		var units := []
+		for i in mini(4, cand.size()):
+			var uu: Dictionary = Db.U[cand[i]]
+			units.append([cand[i], maxi(2, int(G.lead_total() / maxi(1, int(uu.get("lead", 1)))) / 2 + rng.randi_range(0, 6))])
+		sh = {"t": G.play_t, "arts": arts, "units": units}
+		G.shops[G.land] = sh
+	return sh
+
+func open_shop(mode: String) -> void:
+	if shop_pc: shop_pc.queue_free()
+	shop_pc = preload("res://scripts/ShopPanel.gd").new(self, mode)
+	shop_pc.closed.connect(func(): shop_pc.visible = false; refresh())
+	add_child(shop_pc)
+
+func shop_open() -> bool:
+	return shop_pc != null and is_instance_valid(shop_pc) and shop_pc.visible
+
+# ---------- список завдань праворуч ----------
+var quest_lbl: RichTextLabel
+func _quest_tracker() -> void:
+	if quest_lbl == null: return
+	var qs := G.active_quests().filter(func(q): return int(q.land) == G.land)
+	if qs.is_empty():
+		quest_lbl.text = "[color=#9c917c]Немає завдань. Будівлі з «!» мають роботу для героя.[/color]"; return
+	var t := ""
+	for q in qs:
+		t += ("[color=#ffd84a]✔ %s — здати[/color]\n" % q.title) if q.state == "ready" else "• %s [color=#9c917c](%d/%d)[/color]\n" % [q.title, int(q.prog), int(q.need)]
+	quest_lbl.text = t
 
 # ---------- сповіщення про новий предмет ----------
 var _pop_queue: Array = []
@@ -886,6 +1195,22 @@ func _next_popup() -> void:
 	var it2 := ic.create_tween().set_loops(); it2.tween_property(ic, "rotation", 0.08, 0.8).set_trans(Tween.TRANS_SINE); it2.tween_property(ic, "rotation", -0.08, 0.8).set_trans(Tween.TRANS_SINE)
 	eqb.grab_focus.call_deferred()
 
+# ---------- портрет героя (жива 3D-картинка для меню) ----------
+var _port_vp: SubViewport
+func hero_portrait() -> Texture2D:
+	if _port_vp == null:
+		_port_vp = SubViewport.new(); _port_vp.own_world_3d = true; _port_vp.transparent_bg = true; _port_vp.size = Vector2i(128, 128)
+		_port_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		add_child(_port_vp)
+		var w := Node3D.new(); _port_vp.add_child(w)
+		var cam := Camera3D.new(); cam.fov = 26; cam.position = Vector3(0.25, 1.0, 1.9); w.add_child(cam); cam.look_at(Vector3(0, 0.78, 0))
+		var l := DirectionalLight3D.new(); l.rotation_degrees = Vector3(-30, 35, 0); l.light_energy = 1.3; w.add_child(l)
+		var env := WorldEnvironment.new(); var e := Environment.new(); e.background_mode = Environment.BG_CLEAR_COLOR
+		e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(0.5, 0.5, 0.55); env.environment = e; w.add_child(env)
+		var hm: Node3D = bview._make_model(bview._model("captain")); hm.scale = Vector3.ONE * 0.62; hm.rotation.y = 0.35; w.add_child(hm)
+		bview.play(hm, "Idle", true)
+	return _port_vp.get_texture()
+
 # ---------- армія і навички ----------
 var army_pc: Control
 var skills_pc: Control
@@ -893,6 +1218,7 @@ var skills_btn: Button
 func open_army() -> void:
 	if army_pc == null:
 		army_pc = preload("res://scripts/ArmyPanel.gd").new()
+		army_pc.hero_tex = hero_portrait()
 		army_pc.closed.connect(func(): army_pc.visible = false; refresh())
 		army_pc.changed.connect(refresh)
 		add_child(army_pc)
@@ -1151,6 +1477,10 @@ func battle_done(key: String, res: String, survivors: Array) -> void:
 		var wg := int(int(g.gold) * (1.0 + bb.gold + 0.15 * G.skr("loot"))); var wx := int(int(g.exp) * (1.0 + bb.xp + (0.5 if G.skr("fame") > 0 else 0.0)))
 		G.clear(key); G.gold += wg
 		msg = "Перемога! +%d золота, +%d досвіду.%s" % [wg, wx, G.add_exp(wx)]
+		var fo: Dictionary = objs[o_v]
+		if fo.get("guard", false): _quest_note(G.quest_progress("guard", G.land))
+		elif not fo.get("quest", false): _quest_note(G.quest_progress("kill", G.land))
+		_quest_note(G.quest_progress("hunt", G.land, key))
 		var drng := RandomNumberGenerator.new(); drng.randomize()
 		# перша допомога: частина полеглих повертається
 		if G.skr("aid") > 0:
@@ -1232,6 +1562,12 @@ func _build_ui() -> void:
 		if tb[0].begins_with("Навички"): skills_btn = b
 	var t := Label.new(); t.text = "Армія"; t.position = Vector2(1014, 74); t.add_theme_font_override("font", Db.font(true)); t.add_theme_font_size_override("font_size", 22)
 	t.add_theme_color_override("font_color", Color("#e8c77a")); add_child(t)
+	var qpc := PanelContainer.new(); qpc.position = Vector2(996, 488); qpc.size = Vector2(276, 150); qpc.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(qpc)
+	var qvb := VBoxContainer.new(); qvb.mouse_filter = Control.MOUSE_FILTER_IGNORE; qpc.add_child(qvb)
+	var qt := Label.new(); qt.text = "Завдання"; qt.add_theme_font_override("font", Db.font(true)); qt.add_theme_font_size_override("font_size", 20)
+	qt.add_theme_color_override("font_color", Color("#e8c77a")); qvb.add_child(qt)
+	quest_lbl = RichTextLabel.new(); quest_lbl.bbcode_enabled = true; quest_lbl.fit_content = true; quest_lbl.custom_minimum_size = Vector2(250, 0)
+	quest_lbl.add_theme_font_size_override("normal_font_size", 14); quest_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE; qvb.add_child(quest_lbl)
 	army_list = VBoxContainer.new(); army_list.position = Vector2(1010, 106); army_list.size = Vector2(252, 360); army_list.add_theme_constant_override("separation", 4)
 	army_list.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(army_list)
 	army_box = RichTextLabel.new(); army_box.visible = false; add_child(army_box)
@@ -1288,6 +1624,7 @@ func _top_text() -> void:
 
 func refresh() -> void:
 	_top_text()
+	_quest_tracker()
 	for c in army_list.get_children(): c.queue_free()
 	var rows := [["__hero", 1]] + G.army
 	for a in rows:
@@ -1300,7 +1637,7 @@ func refresh() -> void:
 		var lb := RichTextLabel.new(); lb.bbcode_enabled = true; lb.fit_content = true; lb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lb.size_flags_vertical = Control.SIZE_SHRINK_CENTER; lb.mouse_filter = Control.MOUSE_FILTER_IGNORE; lb.add_theme_font_size_override("normal_font_size", 15); row.add_child(lb)
 		if a[0] == "__hero":
-			ic.texture = Db.skill_icon("breastplate", Color("#3a6ad0"), Color.WHITE)
+			ic.texture = hero_portrait()
 			lb.text = "[b][color=#a8c8ff]Герой[/color][/b]  [color=#9c917c]рівень %d[/color]" % G.lvl
 		else:
 			ic.texture = Db.fig_tex(a[0], "me")
@@ -1342,7 +1679,7 @@ func pick(screen: Vector2) -> Vector2i:
 	return best if bd < HR else Vector2i(-1, -1)
 
 func _gui_input(e: InputEvent) -> void:
-	if not visible or castle_open() or hero_open() or overview_open() or panels_open() or popup_open(): return
+	if not visible or castle_open() or hero_open() or overview_open() or panels_open() or popup_open() or shop_open(): return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		accept_event(); cursor_on = false
 		var v := pick(e.position)
@@ -1364,7 +1701,7 @@ func _gui_input(e: InputEvent) -> void:
 					_hint("Тут знову з'являться %s через %s часу гри." % [what, G.clock_str(G.time_left(objs[v].key, r2))])
 
 func _input(e: InputEvent) -> void:
-	if not visible or hero_open() or overview_open() or panels_open(): return
+	if not visible or hero_open() or overview_open() or panels_open() or shop_open(): return
 	if popup_open():
 		if (e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE) or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_B):
 			_next_popup(); get_viewport().set_input_as_handled()

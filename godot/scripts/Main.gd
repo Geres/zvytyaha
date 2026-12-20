@@ -97,6 +97,7 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 	battle.hero_int = G.hero_int()
 	battle.mana_max = G.mana_max()
 	battle.hb = G.battle_bonus()
+	G.blessing = 0; G.well_mana = 0   # благословення і мана колодязя діють лише на один бій
 	var hs := G.hero_unit_stats()
 	var c: Dictionary = Db.U.captain
 	c.hp = hs.hp; c.a = hs.a; c.d = hs.d; c.dmg = hs.dmg; c.sp = hs.sp
@@ -212,6 +213,8 @@ func _build_setup() -> void:
 		_shot.call_deferred()
 	if "--lineup" in OS.get_cmdline_user_args():
 		_lineup.call_deferred()
+	if "--qshot" in OS.get_cmdline_user_args():
+		_qshot.call_deferred()
 	if "--popshot" in OS.get_cmdline_user_args():
 		_popshot.call_deferred()
 	if "--skshot" in OS.get_cmdline_user_args():
@@ -245,6 +248,45 @@ func _lineup() -> void:
 	v.dist = 9.0; v.pitch = 28.0; v.target = v.hex_pos(2, 2) + Vector3(3.2, 0.6, 2.2); v.cam.h_offset = 0.0; v.cam.v_offset = 0.0; v.update_camera()
 	await get_tree().create_timer(1.5).timeout
 	get_viewport().get_texture().get_image().save_png("/tmp/zv_lineup.png")
+	get_tree().quit()
+
+func _qshot() -> void:
+	await get_tree().create_timer(0.5).timeout
+	G.new_game(); G.gold = 5000; _make_map()
+	await get_tree().create_timer(1.2).timeout
+	var tav := Vector2i(-1, -1); var mk := Vector2i(-1, -1); var bar := Vector2i(-1, -1)
+	for v in map.objs:
+		var o: Dictionary = map.objs[v]
+		if o.kind == "bld":
+			print("BLD ", v, " ", o.file, " ", o.role)
+			if o.role == "tavern": tav = v
+			if o.role == "artshop": mk = v
+			if o.role == "unitshop": bar = v
+	map.hero.position = map.hex_pos(tav) + Vector3(2, 0, 2)
+	map.dist = 13.0
+	await get_tree().create_timer(1.2).timeout
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_q0.png")
+	map.bld_interact(tav)
+	await get_tree().create_timer(0.5).timeout
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_q1.png")
+	map.panel_btns.get_child(0).pressed.emit()
+	await get_tree().create_timer(0.5).timeout
+	print("QUESTS ", G.active_quests())
+	# усі типи квестів: прогнати кілька
+	for i in 6:
+		var nq: Dictionary = map._make_quest(Vector2i(map.castle.x + 1, map.castle.y - 2)); G.qn += 1
+		print("TYPE ", nq.get("type"), " ", nq.get("title"), " ", nq.get("reward"))
+	map.bld_interact(mk)
+	await get_tree().create_timer(0.6).timeout
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_shop1.png")
+	map.shop_pc.closed.emit()
+	map.bld_interact(bar)
+	await get_tree().create_timer(0.6).timeout
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_shop2.png")
+	map.shop_pc.closed.emit()
+	map.open_army()
+	await get_tree().create_timer(0.8).timeout
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_army2.png")
 	get_tree().quit()
 
 func _popshot() -> void:

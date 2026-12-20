@@ -5,6 +5,7 @@ signal closed
 signal changed
 
 var list: VBoxContainer
+var hero_tex: Texture2D
 var head_lbl: RichTextLabel
 
 func _ready() -> void:
@@ -50,7 +51,7 @@ func refresh() -> void:
 	if bb.hcrit > 0: hbits.append("крит %d%%" % roundi(bb.hcrit * 100))
 	if bb.hlife: hbits.append("друге дихання")
 	if bb.hduel: hbits.append("дуелянт")
-	_row(Db.skill_icon("breastplate", Color("#3a6ad0"), Color.WHITE), "[font_size=20][b][color=#a8c8ff]Герой[/color][/b][/font_size]  рівень %d\n[color=#d8ccb0]здоров’я [b]%d[/b] · атака [b]%d[/b] · захист [b]%d[/b] · шкода [b]%d–%d[/b] · швидкість [b]%d[/b][/color]%s\n%s" % [
+	_row(hero_tex if hero_tex else Db.skill_icon("breastplate", Color("#3a6ad0"), Color.WHITE), "[font_size=20][b][color=#a8c8ff]Герой[/color][/b][/font_size]  рівень %d\n[color=#d8ccb0]здоров’я [b]%d[/b] · атака [b]%d[/b] · захист [b]%d[/b] · шкода [b]%d–%d[/b] · швидкість [b]%d[/b][/color]%s\n%s" % [
 		G.lvl, hs.hp, hs.a, hs.d, hs.dmg[0], hs.dmg[1], hs.sp, ("  [color=#ffc860]%s[/color]" % ", ".join(hbits)) if hbits.size() else "", Db.abl_bb("captain")], [])
 	for i in G.army.size():
 		var t: String = G.army[i][0]; var n: int = G.army[i][1]
