@@ -2,3 +2,4 @@
 Пакети: Ultimate Animated Animals, Easy Enemy Pack, Animated Dinosaur Pack.
 https://creativecommons.org/publicdomain/zero/1.0/
 Файли .glb узято з https://github.com/trebeljahr/quaternius-showcase (public/glb), де зазначено ліцензію CC0-1.0 для цих пакетів.
+Ultimate Fantasy RTS (Quaternius, CC0 1.0): будівлі для орків, ящерів і пустелі.

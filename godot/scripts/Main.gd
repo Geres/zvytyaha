@@ -219,10 +219,10 @@ func _beastshot() -> void:
 func _landshot() -> void:
 	await get_tree().create_timer(0.5).timeout
 	G.new_game()
-	for l in [0, 2, 4, 5, 11, 17, 23, 29, 34]:
+	for l in ([11] if "--one" in OS.get_cmdline_user_args() else [0, 2, 4, 5, 11, 17, 23, 29, 34]):
 		G.land = l; G.from_land = -1
 		_make_map()
-		map.dist = 26.0; map.pitch = 60.0
+		map.dist = 15.0; map.pitch = 48.0; map.yaw = 35.0
 		await get_tree().create_timer(2.5).timeout
 		get_viewport().get_texture().get_image().save_png("/tmp/zv_land%d.png" % l)
 		print("LAND ", l, " ", map.R.name, " portals ", map.portal_to, " hero ", map.hero_pos)

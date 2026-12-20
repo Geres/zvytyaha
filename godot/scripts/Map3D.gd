@@ -81,6 +81,65 @@ func _ready() -> void:
 	_update_camera(true)
 	refresh()
 
+# ---------- замки й села рас ----------
+const QR := "res://assets/quaternius/rts/"
+# kk — будівлі KayKit певного кольору; q — Quaternius RTS (дерев'яна «перша доба» або кам'яна «друга»)
+const FACTION := {
+	"meadow": {"kk": "blue", "castle": "castle", "flag": "blue", "v": ["home_A", "home_B", "tavern", "windmill", "church", "market", "well", "blacksmith", "home_A"]},
+	"forest": {"kk": "green", "castle": "castle", "flag": "green", "v": ["home_A", "home_B", "lumbermill", "archeryrange", "watermill", "tower_B", "well", "home_B", "market"]},
+	"hills": {"kk": "yellow", "castle": "castle", "flag": "yellow", "v": ["mine", "blacksmith", "tower_base", "tower_catapult", "barracks", "home_B", "mine", "well", "tower_A"]},
+	"snow": {"kk": "red", "castle": "castle", "flag": "red", "tint": "#d8e4f0", "v": ["home_A", "home_B", "tavern", "barracks", "tower_A", "lumbermill", "well", "blacksmith", "church"]},
+	"dead": {"kk": "blue", "castle": "castle", "flag": "blue", "tint": "#6a5878", "v": ["tower_B", "church", "tower_base", "home_B", "tower_A", "church", "tower_B", "well", "home_A"]},
+	"volcano": {"kk": "red", "castle": "castle", "flag": "red", "tint": "#7a5048", "v": ["tower_catapult", "barracks", "blacksmith", "mine", "tower_B", "tower_base", "barracks", "mine", "tower_A"]},
+	"steppe": {"q": true, "castle": "TownCenter_FirstAge_Level3", "flag": "red", "mat": {"Green": "#b03a28"},
+		"v": ["Houses_FirstAge_1_Level1", "Houses_FirstAge_2_Level1", "Barracks_FirstAge_Level2", "WatchTower_FirstAge_Level2", "Houses_FirstAge_3_Level1", "Storage_FirstAge_Level1", "Archery_FirstAge_Level2", "Houses_FirstAge_1_Level1", "Market_FirstAge_Level2"]},
+	"swamp": {"q": true, "castle": "Temple_FirstAge_Level3", "flag": "green", "mat": {"Green": "#3a8a5a", "Wood": "#7a7a50", "Wood_Light": "#9a9a68"},
+		"v": ["Houses_FirstAge_2_Level1", "Houses_FirstAge_3_Level1", "WatchTower_FirstAge_Level2", "Houses_FirstAge_1_Level1", "Storage_FirstAge_Level1", "Farm_FirstAge_Level1_Wheat", "Houses_FirstAge_2_Level1", "Market_FirstAge_Level2", "Archery_FirstAge_Level2"]},
+	"desert": {"q": true, "castle": "Wonder_SecondAge_Level3", "flag": "yellow", "mat": {"Stone": "#e6cc98", "Green": "#2a9a9a"},
+		"v": ["Houses_SecondAge_1_Level1", "Houses_SecondAge_2_Level1", "Temple_SecondAge_Level3", "Market_SecondAge_Level2", "Houses_SecondAge_3_Level1", "WatchTower_SecondAge_Level2", "Barracks_SecondAge_Level2", "Houses_SecondAge_1_Level1", "Windmill_FirstAge"]},
+}
+
+func _fac() -> Dictionary:
+	return FACTION.get(biome, FACTION.meadow)
+
+func _bld_path(name: String) -> String:
+	var f := _fac()
+	if f.get("q", false):
+		return QR + name + ".glb"
+	return "bld/building_%s_%s.gltf" % [name, f.kk]
+
+# будівля фракції: розмір, відтінок і кольори за назвами матеріалів
+func _bld(name: String, castle_size := false) -> Node3D:
+	var f := _fac()
+	var n := _scene(_bld_path(name)).instantiate() as Node3D
+	bview._crisp(n)
+	if biome != "meadow" and not f.get("q", false): Db.apply_biome(n, biome)
+	var ms: Array = n.find_children("*", "MeshInstance3D", true, false)
+	if f.get("q", false):
+		# моделі Quaternius мають власний масштаб: вписуємо в клітинку
+		var box := AABB(); var first := true
+		for mi in ms:
+			var xf := Transform3D(); var p: Node = mi
+			while p != null and p != n:
+				if p is Node3D: xf = (p as Node3D).transform * xf
+				p = p.get_parent()
+			box = (xf * mi.get_aabb()) if first else box.merge(xf * mi.get_aabb()); first = false
+		var want := 2.2 if castle_size else 1.45
+		n.scale = Vector3.ONE * (want / maxf(0.01, maxf(box.size.x, box.size.z)))
+	var mat: Dictionary = f.get("mat", {})
+	var tint: Color = Color(f.tint) if f.has("tint") else Color.WHITE
+	for mi in ms:
+		for si in mi.mesh.get_surface_count():
+			var m = mi.get_active_material(si)
+			if not (m is StandardMaterial3D): continue
+			var nm := String(m.resource_name)
+			if mat.has(nm) or tint != Color.WHITE:
+				var m2: StandardMaterial3D = m.duplicate()
+				if mat.has(nm): m2.albedo_color = Color(mat[nm])
+				else: m2.albedo_color = m2.albedo_color * tint
+				mi.set_surface_override_material(si, m2)
+	return n
+
 func set_world(on: bool) -> void:
 	if on and world.get_parent() == null:
 		add_child(world); move_child(world, 0); cam.current = true
@@ -89,7 +148,7 @@ func set_world(on: bool) -> void:
 
 func _scene(path: String) -> PackedScene:
 	if not _scenes.has(path):
-		_scenes[path] = load(KK + path)
+		_scenes[path] = load(path if path.begins_with("res://") else KK + path)
 	return _scenes[path]
 
 func _inst(path: String, p: Vector3, rot := 0.0, sc := 1.0) -> Node3D:
@@ -197,8 +256,7 @@ func _generate() -> void:
 			road[v] = true
 	# броди, які проклали дороги: напрям уже записаний у _road_path
 	# село біля замку
-	var village := ["bld/building_home_A_blue.gltf", "bld/building_home_B_blue.gltf", "bld/building_tavern_blue.gltf", "bld/building_windmill_blue.gltf",
-		"bld/building_church_blue.gltf", "bld/building_market_blue.gltf", "bld/building_well_blue.gltf", "bld/building_blacksmith_blue.gltf", "bld/building_home_A_blue.gltf"]
+	var village: Array = _fac().v
 	var vi := 0
 	for d in [Vector2i(-1, -2), Vector2i(1, -2), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(2, 2), Vector2i(-1, 2), Vector2i(2, -2), Vector2i(-2, 1), Vector2i(-2, -1)]:
 		var v: Vector2i = castle + d
@@ -393,7 +451,10 @@ func _build_world() -> void:
 		bview.play(an, "Eating" if wrng.randf() < 0.5 else "Idle", true, wrng.randf_range(0.8, 1.1))
 
 	# будівлі, мости, об'єкти
-	_inst("bld/building_castle_blue.gltf", hex_pos(castle), -PI / 2)
+	var cn := _bld(_fac().castle, true); cn.position = hex_pos(castle); cn.rotation.y = -PI / 2; world.add_child(cn)
+	for d in [Vector2(-0.9, 0.7), Vector2(0.9, 0.7)]:
+		var fl := _scene("props/flag_%s.gltf" % _fac().flag).instantiate() as Node3D; bview._crisp(fl)
+		fl.position = hex_pos(castle) + Vector3(d.x, 0, d.y); fl.scale = Vector3.ONE * 1.3; world.add_child(fl)
 	for v in cross.keys():
 		_inst("bld/building_bridge_A.gltf", hex_pos(v), deg_to_rad(-60 * cross[v]) - PI / 2)
 	for v in objs.keys():
@@ -413,7 +474,7 @@ func _spawn_obj(v: Vector2i) -> void:
 	var root := Node3D.new(); root.position = p; world.add_child(root)
 	match o.kind:
 		"bld":
-			var b := _scene(o.file).instantiate() as Node3D; bview._crisp(b); b.rotation.y = randf() * TAU; root.add_child(b)
+			var b := _bld(o.file); b.rotation.y = randf() * TAU; root.add_child(b)
 		"chest":
 			var c := _scene("props/crate_open.gltf").instantiate() as Node3D; bview._crisp(c); c.scale = Vector3.ONE * 2.2; root.add_child(c)
 			var s := _scene("props/sack.gltf").instantiate() as Node3D; bview._crisp(s); s.position = Vector3(0.6, 0, 0.3); s.scale = Vector3.ONE * 1.6; root.add_child(s)
@@ -625,7 +686,9 @@ func _interact(v: Vector2i) -> void:
 			else:
 				_show_panel(info, [["Перейти (A)", func(): _hide_panel(); G.from_land = G.land; G.land = to; G.save(); travel.emit(to)], ["Залишитись (B)", _hide_panel]])
 		"bld":
-			_show_panel("[b][color=#e8c77a]Село[/color][/b]\nМешканці вітають героя.", [["Гаразд (A)", _hide_panel]])
+			var VN := {"meadow": "Село", "forest": "Ельфійське поселення", "hills": "Гномське поселення", "steppe": "Орче стійбище", "desert": "Місто в оазі",
+				"snow": "Північне селище", "swamp": "Поселення ящерів", "dead": "Мертве селище", "volcano": "Пекельне поселення"}
+			_show_panel("[b][color=#e8c77a]%s[/color][/b]\nМешканці вітають героя." % VN.get(biome, "Село"), [["Гаразд (A)", _hide_panel]])
 
 # ---------- замок: найм військ ----------
 const MAX_STACKS := 5
