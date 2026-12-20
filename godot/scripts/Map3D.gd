@@ -728,7 +728,7 @@ func _preview(v: Vector2i) -> void:
 	path_preview = find_path(hero_pos, v) if inside(v) and not busy else []
 
 func go_to(v: Vector2i) -> void:
-	if busy or panel.visible or castle_open() or hero_open() or overview_open() or panels_open():
+	if busy or panel.visible or castle_open() or hero_open() or overview_open() or panels_open() or popup_open():
 		return
 	var pth := find_path(hero_pos, v)
 	if pth.is_empty():
@@ -757,9 +757,11 @@ func go_to(v: Vector2i) -> void:
 				var msg2 := "Скриня: +%d золота." % cg
 				if o.has("item"):
 					G.give_item(o.item); msg2 += " Знайдено: %s!" % G.item(o.item).n
+					item_popup(o.item, "Знахідка в скрині")
 				_hint(msg2)
 			elif o.kind == "art":
 				G.give_item(o.item); G.clear(o.key); _remove_obj(step)
+				item_popup(o.item, "Легендарний артефакт!")
 				_hint("Легендарний артефакт: %s! Відкрийте вікно героя (I), щоб вдягнути." % G.item(o.item).n)
 			elif o.kind == "flag":
 				G.lead += int(o.lead); G.clear(o.key); _remove_obj(step)
@@ -814,6 +816,75 @@ func _interact(v: Vector2i) -> void:
 			var VN := {"meadow": "Село", "forest": "Ельфійське поселення", "hills": "Гномське поселення", "steppe": "Орче стійбище", "desert": "Місто в оазі",
 				"snow": "Північне селище", "swamp": "Поселення ящерів", "dead": "Мертве селище", "volcano": "Пекельне поселення"}
 			_show_panel("[b][color=#e8c77a]%s[/color][/b]\nМешканці вітають героя." % VN.get(biome, "Село"), [["Гаразд (A)", _hide_panel]])
+
+# ---------- сповіщення про новий предмет ----------
+var _pop_queue: Array = []
+var _pop_sched := false
+var pop_pc: PanelContainer
+
+func item_popup(id: String, title: String) -> void:
+	_pop_queue.append([id, title])
+	if (pop_pc == null or not pop_pc.visible) and not _pop_sched:
+		_pop_sched = true
+		_next_popup.call_deferred()
+
+func popup_open() -> bool:
+	return pop_pc != null and pop_pc.visible
+
+func _next_popup() -> void:
+	_pop_sched = false
+	if _pop_queue.is_empty():
+		if pop_pc: pop_pc.visible = false
+		return
+	var it: Array = _pop_queue.pop_front()
+	var id: String = it[0]; var title: String = it[1]
+	if not G.bag.has(id):   # уже вдягнуто чи продано
+		_next_popup(); return
+	if pop_pc: pop_pc.queue_free()
+	var r: Dictionary = Db.ITEMS.rar[int(G.item(id).tier)]
+	var col := Color(r.c)
+	pop_pc = PanelContainer.new(); pop_pc.position = Vector2(340, 170); pop_pc.size = Vector2(600, 0)
+	var st := StyleBoxFlat.new(); st.bg_color = Color(0.08, 0.06, 0.04, 0.97); st.border_color = col; st.set_border_width_all(4); st.set_corner_radius_all(12)
+	st.content_margin_left = 22; st.content_margin_right = 22; st.content_margin_top = 16; st.content_margin_bottom = 16; st.shadow_color = Color(col, 0.45); st.shadow_size = 18
+	pop_pc.add_theme_stylebox_override("panel", st)
+	add_child(pop_pc)
+	var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 10); pop_pc.add_child(vb)
+	var tl := Label.new(); tl.text = title; tl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; tl.add_theme_font_override("font", Db.font(true))
+	tl.add_theme_font_size_override("font_size", 30); tl.add_theme_color_override("font_color", col.lightened(0.3)); vb.add_child(tl)
+	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 16); vb.add_child(hb)
+	var ic := TextureRect.new(); ic.texture = Db.item_icon(id); ic.custom_minimum_size = Vector2(120, 120); ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; ic.pivot_offset = Vector2(60, 60); hb.add_child(ic)
+	var tx := RichTextLabel.new(); tx.bbcode_enabled = true; tx.fit_content = true; tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tx.add_theme_font_size_override("normal_font_size", 17); tx.mouse_filter = Control.MOUSE_FILTER_IGNORE; hb.add_child(tx)
+	var sl: String = G.item(id).slot
+	var sname := sl
+	for s3 in Db.ITEMS.slots: if s3[0] == sl: sname = s3[1]
+	var cur: String = G.eq.get(sl, "")
+	tx.text = "[font_size=22][b]%s[/b][/font_size]\n[color=%s]%s[/color] · %s\n%s%s" % [G.item(id).n, r.c, r.n, sname, G.ds_of(id),
+		("\n[color=#9c917c]Зараз у слоті: %s — %s[/color]" % [G.item(cur).n, G.ds_of(cur)]) if cur != "" else "\n[color=#8fe08a]Слот порожній — варто вдягнути![/color]"]
+	var bh := HBoxContainer.new(); bh.alignment = BoxContainer.ALIGNMENT_CENTER; bh.add_theme_constant_override("separation", 12); vb.add_child(bh)
+	var eqb := Button.new(); eqb.text = "Вдягнути (A)"; eqb.custom_minimum_size = Vector2(170, 50)
+	eqb.pressed.connect(func():
+		var i := G.bag.find(id)
+		if i >= 0:
+			G.bag.remove_at(i)
+			if G.eq.get(sl, "") != "": G.bag.append(G.eq[sl])
+			G.eq[sl] = id
+			_hint("Вдягнуто: %s." % G.item(id).n); G.save(); refresh()
+		_next_popup())
+	bh.add_child(eqb)
+	var bagb := Button.new(); bagb.text = "У сумку (B)"; bagb.custom_minimum_size = Vector2(170, 50); bagb.pressed.connect(_next_popup); bh.add_child(bagb)
+	var heb := Button.new(); heb.text = "Вікно героя"; heb.custom_minimum_size = Vector2(170, 50)
+	heb.pressed.connect(func(): _pop_queue.clear(); pop_pc.visible = false; open_hero()); bh.add_child(heb)
+	if _pop_queue.size() > 0:
+		var more := Label.new(); more.text = "Ще предметів: %d" % _pop_queue.size(); more.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; more.modulate = Color(1, 1, 1, 0.6); vb.add_child(more)
+	# поява з ефектом
+	pop_pc.pivot_offset = Vector2(300, 120); pop_pc.scale = Vector2(0.6, 0.6); pop_pc.modulate.a = 0.0
+	var tw := pop_pc.create_tween().set_parallel()
+	tw.tween_property(pop_pc, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(pop_pc, "modulate:a", 1.0, 0.25)
+	var it2 := ic.create_tween().set_loops(); it2.tween_property(ic, "rotation", 0.08, 0.8).set_trans(Tween.TRANS_SINE); it2.tween_property(ic, "rotation", -0.08, 0.8).set_trans(Tween.TRANS_SINE)
+	eqb.grab_focus.call_deferred()
 
 # ---------- армія і навички ----------
 var army_pc: Control
@@ -1105,6 +1176,7 @@ func battle_done(key: String, res: String, survivors: Array) -> void:
 		if objs[o_v].get("guard", false) or drng.randf() < 0.35 + 0.1 * G.skr("loot"):
 			var did := G.roll_item(int(R.get("t", 0)) + (2 if objs[o_v].get("guard", false) else 0), drng)
 			G.give_item(did); msg += " Трофей: %s!" % G.item(did).n
+			item_popup(did, "Трофей з бою")
 		var types := []
 		for a in survivors: types.append(a[0])
 		var ups := G.give_ux(types, maxi(20, int(g.exp) / 2))
@@ -1220,7 +1292,7 @@ func pick(screen: Vector2) -> Vector2i:
 	return best if bd < HR else Vector2i(-1, -1)
 
 func _gui_input(e: InputEvent) -> void:
-	if not visible or castle_open() or hero_open() or overview_open() or panels_open(): return
+	if not visible or castle_open() or hero_open() or overview_open() or panels_open() or popup_open(): return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		accept_event(); cursor_on = false
 		var v := pick(e.position)
@@ -1243,6 +1315,10 @@ func _gui_input(e: InputEvent) -> void:
 
 func _input(e: InputEvent) -> void:
 	if not visible or hero_open() or overview_open() or panels_open(): return
+	if popup_open():
+		if (e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE) or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_B):
+			_next_popup(); get_viewport().set_input_as_handled()
+		return
 	if e is InputEventKey and e.pressed and e.keycode in [KEY_U, KEY_K] and not castle_open() and not panel.visible:
 		if e.keycode == KEY_U: open_army()
 		else: open_skills()

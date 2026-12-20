@@ -212,6 +212,8 @@ func _build_setup() -> void:
 		_shot.call_deferred()
 	if "--lineup" in OS.get_cmdline_user_args():
 		_lineup.call_deferred()
+	if "--popshot" in OS.get_cmdline_user_args():
+		_popshot.call_deferred()
 	if "--skshot" in OS.get_cmdline_user_args():
 		_skshot.call_deferred()
 	if "--ovshot" in OS.get_cmdline_user_args():
@@ -243,6 +245,32 @@ func _lineup() -> void:
 	v.dist = 9.0; v.pitch = 28.0; v.target = v.hex_pos(2, 2) + Vector3(3.2, 0.6, 2.2); v.cam.h_offset = 0.0; v.cam.v_offset = 0.0; v.update_camera()
 	await get_tree().create_timer(1.5).timeout
 	get_viewport().get_texture().get_image().save_png("/tmp/zv_lineup.png")
+	get_tree().quit()
+
+func _popshot() -> void:
+	await get_tree().create_timer(0.5).timeout
+	G.new_game(); _make_map()
+	await get_tree().create_timer(1.0).timeout
+	# справжній бій із трофеєм
+	var fv := Vector2i(-1, -1)
+	for v in map.objs:
+		if map.objs[v].kind == "foe" and map.objs[v].get("guard", false): fv = v; break
+	G.army = [["knight", 30], ["archer", 60]]; G.lead = 3000
+	var o: Dictionary = map.objs[fv]
+	map.start_battle.emit(o.key, map.foe_group(o).st, "трофей")
+	battle._set_auto(true)
+	await battle.finished
+	G.give_item("excal"); map.item_popup("excal", "Легендарний артефакт!")
+	await get_tree().create_timer(1.0).timeout
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_pop.png")
+	print("POP open ", map.popup_open(), " queue ", map._pop_queue.size(), " bag ", G.bag)
+	map.pop_pc.find_children("*", "Button", true, false)[0].pressed.emit()
+	await get_tree().create_timer(0.6).timeout
+	print("second popup ", map.popup_open())
+	if map.popup_open(): map.pop_pc.find_children("*", "Button", true, false)[0].pressed.emit()
+	await get_tree().create_timer(0.6).timeout
+	print("after equip eq ", G.eq, " open ", map.popup_open())
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_pop2.png")
 	get_tree().quit()
 
 func _skshot() -> void:
