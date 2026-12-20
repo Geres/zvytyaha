@@ -213,6 +213,8 @@ func _build_setup() -> void:
 		_shot.call_deferred()
 	if "--lineup" in OS.get_cmdline_user_args():
 		_lineup.call_deferred()
+	if "--pathtest" in OS.get_cmdline_user_args():
+		_pathtest.call_deferred()
 	if "--qshot" in OS.get_cmdline_user_args():
 		_qshot.call_deferred()
 	if "--popshot" in OS.get_cmdline_user_args():
@@ -248,6 +250,37 @@ func _lineup() -> void:
 	v.dist = 9.0; v.pitch = 28.0; v.target = v.hex_pos(2, 2) + Vector3(3.2, 0.6, 2.2); v.cam.h_offset = 0.0; v.cam.v_offset = 0.0; v.update_camera()
 	await get_tree().create_timer(1.5).timeout
 	get_viewport().get_texture().get_image().save_png("/tmp/zv_lineup.png")
+	get_tree().quit()
+
+# перевірка прохідності всіх земель: від героя й від кожного порталу до всіх об'єктів
+func _pathtest() -> void:
+	await get_tree().create_timer(0.3).timeout
+	G.new_game()
+	var bad_total := 0
+	for l in Db.REGS.size():
+		G.land = l; G.from_land = -1; G.pos = {}
+		var mp = preload("res://scripts/Map3D.gd").new()
+		add_child(mp)
+		var starts := [mp.hero_pos]
+		for p in mp.portal_to: starts.append(p)
+		var bad := []
+		for st in starts:
+			var reach: Dictionary = mp.reach_from(st)
+			for v in mp.objs:
+				var o: Dictionary = mp.objs[v]
+				var ok := false
+				if o.kind in ["bld", "castle", "portal", "foe"]:
+					for i in 6:
+						if reach.has(mp.nbr(v, i)): ok = true
+					if reach.has(v): ok = true
+				else:
+					ok = reach.has(v)
+				if not ok: bad.append("%s %s з %s" % [o.kind, v, st])
+		if bad.size() or l % 6 == 0: print("LAND %d %s: об'єктів %d, недосяжних %d %s" % [l, Db.REGS[l].name, mp.objs.size(), bad.size(), str(bad.slice(0, 6)) if bad.size() else ""])
+		bad_total += bad.size()
+		mp.queue_free()
+		await get_tree().process_frame
+	print("PATHTEST TOTAL BAD ", bad_total)
 	get_tree().quit()
 
 func _qshot() -> void:

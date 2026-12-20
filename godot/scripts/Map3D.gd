@@ -250,6 +250,9 @@ func _generate() -> void:
 		ter[nbr(p, 3) if p.x > 4 else nbr(p, 0)] = "g"
 	var gate := nbr(castle, 0)
 	road[gate] = true
+	# гарантований прохід до кожного порталу: прорубуємо ліс, обходимо гори, річку — лише бродом
+	for p in portals:
+		_carve(gate, nbr(p, 3) if p.x > 4 else nbr(p, 0))   # до клітинки сторожі перед порталом
 	for p in portals:
 		var pth := _road_path(gate, p)
 		for v in pth:
@@ -266,8 +269,9 @@ func _generate() -> void:
 			ter[v] = "b"; objs[v] = {"kind": "bld", "file": village[vi], "role": bld_role(village[vi])}; vi += 1
 	# вороги, скрині, прапорці
 	var free := []
+	var reach := reach_from(gate)   # лише туди, куди можна дійти
 	for v in ter.keys():
-		if passable(v) and not road.has(v) and cube_dist(v, castle) > 4 and not objs.has(v) and not (v in portals):
+		if reach.has(v) and passable(v) and not road.has(v) and cube_dist(v, castle) > 4 and not objs.has(v) and not (v in portals):
 			free.append(v)
 	free.sort()
 	var gkeys: Array = R.groups.keys()
@@ -369,6 +373,42 @@ func _road_path(a: Vector2i, b: Vector2i) -> Array:
 			out.append(info[1]); cross[info[1]] = info[2]
 		c = info[0]
 	return out
+
+# найдешевший шлях з розчищенням перешкод (ліс → луки, гори → пагорби, вода → луки)
+func _carve(a: Vector2i, b: Vector2i) -> void:
+	var COST := {"g": 1, "h": 1, "b": 99, "f": 4, "m": 7, "w": 9}
+	var dist := {a: 0}; var came := {}; var open := {a: 0}
+	while open.size() > 0:
+		var cur: Vector2i = open.keys()[0]
+		for k in open.keys():
+			if open[k] < open[cur]: cur = k
+		open.erase(cur)
+		if cur == b: break
+		for i in 6:
+			var n := nbr(cur, i)
+			if not inside(n): continue
+			var e := mini(mini(n.x, MW - 1 - n.x), mini(n.y, MH - 1 - n.y))
+			if e == 0 and n != b: continue
+			var t: String = ter.get(n, "m")
+			if t == "r":
+				var n2 := nbr(n, i); var rm := _river_mask(n); var dir := i % 3
+				if not (inside(n2) and ter.get(n2, "m") != "r" and ter.get(n2, "m") != "b" and rm[dir] == 0 and rm[(dir + 3) % 6] == 0 and _straight(rm)): continue
+				var c2: int = dist[cur] + 5 + int(COST.get(ter.get(n2, "m"), 5))
+				if c2 < int(dist.get(n2, 1 << 30)):
+					dist[n2] = c2; came[n2] = [cur, n, dir]; open[n2] = c2 + cube_dist(n2, b)
+				continue
+			var c: int = dist[cur] + int(COST.get(t, 5))
+			if c < int(dist.get(n, 1 << 30)):
+				dist[n] = c; came[n] = [cur, null, -1]; open[n] = c + cube_dist(n, b)
+	if not came.has(b): return
+	var c3 := b
+	while c3 != a:
+		var info: Array = came[c3]
+		var t2: String = ter.get(c3, "g")
+		if t2 in ["f", "w"]: ter[c3] = "g"
+		elif t2 == "m": ter[c3] = "h"
+		if info[1] != null: cross[info[1]] = info[2]
+		c3 = info[0]
 
 func _river_mask(v: Vector2i) -> Array:
 	var m := []
@@ -737,6 +777,18 @@ func find_path(a: Vector2i, b: Vector2i) -> Array:
 		out.push_front(c); c = came[c]
 	return out
 
+# усі клітинки, куди герой може дійти пішки (вороги не враховуються — їх можна перемогти)
+func reach_from(st: Vector2i) -> Dictionary:
+	var seen := {st: true}; var q := [st]
+	while q.size() > 0:
+		var c: Vector2i = q.pop_back()
+		for i in 6:
+			var n := nbr(c, i)
+			if seen.has(n) or not passable(n): continue
+			if objs.has(n) and objs[n].kind in ["bld", "castle", "portal"]: continue
+			seen[n] = true; q.append(n)
+	return seen
+
 func _preview(v: Vector2i) -> void:
 	path_preview = find_path(hero_pos, v) if inside(v) and not busy else []
 
@@ -950,8 +1002,9 @@ func _make_quest(giver: Vector2i) -> Dictionary:
 	if rng.randf() < 0.5: reward.item = G.roll_item(t, rng)
 	else: reward.lead = 10 + 5 * t
 	var free_c := []
+	var rch := reach_from(nbr(castle, 0))
 	for v2 in ter.keys():
-		if passable(v2) and not objs.has(v2) and not road.has(v2) and cube_dist(v2, castle) > 5 and v2 != hero_pos: free_c.append(v2)
+		if rch.has(v2) and passable(v2) and not objs.has(v2) and not road.has(v2) and cube_dist(v2, castle) > 5 and v2 != hero_pos: free_c.append(v2)
 	var guards_alive := []
 	for v3 in objs:
 		if objs[v3].get("guard", false) and not G.done.has(objs[v3].key): guards_alive.append(v3)
