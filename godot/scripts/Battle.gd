@@ -29,6 +29,7 @@ var cursor := Vector2i(4, 3)
 var cursor_on := false
 var hover := Vector2i(-1, -1)
 
+var view
 var board: Node2D
 var unit_layer: Node2D
 var fx_layer: Node2D
@@ -51,35 +52,30 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for s in Db.ROCKS:
 		rocks[s] = true
-	var bg := TextureRect.new(); bg.texture = Db.tex("bg_battle")
-	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	add_child(bg); bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for r in [Rect2(8, 4, 812, 98), Rect2(822, 4, 450, 792), Rect2(8, 662, 812, 134)]:
+	view = preload("res://scripts/View3D.gd").new()
+	add_child(view)
+	view.setup(rocks)
+	for r in [Rect2(8, 4, 980, 84), Rect2(996, 4, 276, 600), Rect2(8, 600, 780, 196), Rect2(796, 612, 476, 184)]:
 		var pc := PanelContainer.new(); pc.position = r.position; pc.size = r.size
 		pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(pc)
-	board = Node2D.new(); add_child(board)
-	board.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-	board.draw.connect(_draw_board)
-	unit_layer = Node2D.new(); add_child(unit_layer)
-	unit_layer.y_sort_enabled = true
 	fx_layer = Node2D.new(); add_child(fx_layer)
 	_build_ui()
 
 func _build_ui() -> void:
 	var top := HBoxContainer.new()
-	top.position = Vector2(30, 14); top.size = Vector2(800, 40)
+	top.position = Vector2(26, 12); top.size = Vector2(800, 40)
 	add_child(top)
 	var lt := Label.new(); lt.text = "Черга ходів:"; top.add_child(lt)
 	order_box = HBoxContainer.new(); top.add_child(order_box)
 	hint_lbl = Label.new()
-	hint_lbl.position = Vector2(30, 58); hint_lbl.size = Vector2(770, 40)
+	hint_lbl.position = Vector2(26, 54); hint_lbl.size = Vector2(950, 30)
 	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint_lbl.add_theme_font_size_override("font_size", 16)
 	add_child(hint_lbl)
 
 	var acts := HBoxContainer.new()
-	acts.position = Vector2(16, 536); acts.add_theme_constant_override("separation", 8)
+	acts.position = Vector2(26, 618); acts.add_theme_constant_override("separation", 8)
 	add_child(acts)
 	b_def = _btn("Захист (X / D)", acts, func(): _on_def())
 	b_wait = _btn("Чекати (Y / W)", acts, func(): _on_wait())
@@ -89,7 +85,7 @@ func _build_ui() -> void:
 	mana_lbl.add_theme_color_override("font_color", Color("#9cd0ff")); mana_lbl.add_theme_color_override("font_outline_color", Color("#05080f")); mana_lbl.add_theme_constant_override("outline_size", 6)
 	acts.add_child(mana_lbl)
 	spell_box = GridContainer.new(); spell_box.columns = 4
-	spell_box.position = Vector2(16, 586); spell_box.size = Vector2(796, 70)
+	spell_box.position = Vector2(26, 672); spell_box.size = Vector2(746, 70)
 	spell_box.add_theme_constant_override("h_separation", 4); spell_box.add_theme_constant_override("v_separation", 4)
 	add_child(spell_box)
 	for sp in Db.SPELLS:
@@ -100,29 +96,29 @@ func _build_ui() -> void:
 		b.tooltip_text = _spell_ds(sp)
 		b.pressed.connect(func(): _pick_spell(sp.id))
 		b.add_theme_font_size_override("font_size", 13)
-		b.custom_minimum_size = Vector2(195, 34)
+		b.custom_minimum_size = Vector2(183, 34)
 		spell_box.add_child(b)
 
 	log_box = RichTextLabel.new()
-	log_box.position = Vector2(34, 678); log_box.size = Vector2(760, 104)
+	log_box.position = Vector2(818, 628); log_box.size = Vector2(436, 154)
 	log_box.bbcode_enabled = true; log_box.scroll_following = true
 	log_box.add_theme_font_size_override("normal_font_size", 14)
 	add_child(log_box)
 
 	var side := VBoxContainer.new()
-	side.position = Vector2(848, 22); side.size = Vector2(400, 760)
+	side.position = Vector2(1014, 18); side.size = Vector2(244, 580)
 	add_child(side)
 	var l1 := Label.new(); l1.text = "Ваша армія"; l1.add_theme_font_size_override("font_size", 24); l1.add_theme_color_override("font_color", Color("#e8c77a")); l1.add_theme_font_override("font", Db.font(true)); side.add_child(l1)
 	me_box = RichTextLabel.new(); me_box.bbcode_enabled = true; me_box.fit_content = true
-	me_box.custom_minimum_size = Vector2(400, 10); me_box.add_theme_font_size_override("normal_font_size", 15)
+	me_box.custom_minimum_size = Vector2(244, 10); me_box.add_theme_font_size_override("normal_font_size", 14)
 	side.add_child(me_box)
 	var l2 := Label.new(); l2.text = "Суперник"; l2.add_theme_font_size_override("font_size", 24); l2.add_theme_color_override("font_color", Color("#e8c77a")); l2.add_theme_font_override("font", Db.font(true)); side.add_child(l2)
 	foe_box = RichTextLabel.new(); foe_box.bbcode_enabled = true; foe_box.fit_content = true
-	foe_box.custom_minimum_size = Vector2(400, 10); foe_box.add_theme_font_size_override("normal_font_size", 15)
+	foe_box.custom_minimum_size = Vector2(244, 10); foe_box.add_theme_font_size_override("normal_font_size", 14)
 	side.add_child(foe_box)
 
 	result_panel = PanelContainer.new()
-	result_panel.position = Vector2(240, 220); result_panel.size = Vector2(560, 300)
+	result_panel.position = Vector2(220, 200); result_panel.size = Vector2(560, 300)
 	result_panel.visible = false
 	add_child(result_panel)
 	var rv := VBoxContainer.new(); result_panel.add_child(rv)
@@ -184,6 +180,9 @@ func at(c: int, r: int) -> BUnit:
 	return null
 
 func pick_hex(p: Vector2) -> Vector2i:
+	return view.pick(p)
+
+func _old_pick_hex(p: Vector2) -> Vector2i:
 	var best := Vector2i(-1, -1); var bd := 1e9
 	for r in RW:
 		for c in C:
@@ -359,8 +358,7 @@ func shoot(a: BUnit, b: BUnit) -> void:
 # ---------- хід бою ----------
 func start(my_army: Array, foe_st: Array, title: String) -> void:
 	units.clear()
-	for ch in unit_layer.get_children():
-		ch.queue_free()
+	view.clear_units()
 	var types := []
 	for st in my_army:
 		if not types.has(st[0]):
@@ -377,11 +375,7 @@ func start(my_army: Array, foe_st: Array, title: String) -> void:
 		units.append(BUnit.new(st[0], "foe", Db.FSLOT[i][0], Db.FSLOT[i][1], int(st[1])))
 		i += 1
 	for u in units:
-		var n := preload("res://scripts/UnitNode.gd").new()
-		n.setup(u)
-		n.position = ctr(u.c, u.r)
-		u.node = n
-		unit_layer.add_child(n)
+		view.add_unit(u)
 	log_box.clear()
 	over = ""; round_n = 1; busy = false; auto_b = false; spell_mode = ""
 	mana = mana_max
@@ -515,40 +509,25 @@ func _shoot_cmp(a: BUnit, b: BUnit) -> bool:
 
 func move_to(s: BUnit, v: Vector2i) -> void:
 	s.c = v.x; s.r = v.y
-	var tw := create_tween()
-	tw.tween_property(s.node, "position", ctr(v.x, v.y), 0.32).set_trans(Tween.TRANS_SINE)
-	await tw.finished
+	await view.move_unit(s, v)
 	refresh()
 
 func do_melee(s: BUnit, f: BUnit, spot: Vector2i) -> void:
 	var mvd := dist(pos(s), spot) + s.mv
 	if spot != pos(s):
 		await move_to(s, spot)
-	var dir := (ctr(f.c, f.r) - ctr(s.c, s.r)).normalized() * 18
-	var tw := create_tween()
-	tw.tween_property(s.node, "position", ctr(s.c, s.r) + dir, 0.12)
-	tw.tween_property(s.node, "position", ctr(s.c, s.r), 0.18)
+	await view.attack(s, f)
 	melee(s, f, mvd)
 	refresh()
-	await _pause(0.45)
+	await _pause(0.6)
+	view.idle(s)
 
 func do_shoot(s: BUnit, f: BUnit) -> void:
-	var p := Node2D.new()
-	var line := Line2D.new()
-	line.points = PackedVector2Array([Vector2(-10, 0), Vector2(10, 0)])
-	line.width = 4; line.default_color = Color("#5a3a1a") if not s.has("magic") else Color("#9ad8ff")
-	p.add_child(line)
-	var a := ctr(s.c, s.r) + Vector2(0, -50)
-	var b := ctr(f.c, f.r) + Vector2(0, -40)
-	p.position = a; p.rotation = (b - a).angle()
-	fx_layer.add_child(p)
-	var tw := create_tween()
-	tw.tween_property(p, "position", b, 0.28)
-	await tw.finished
-	p.queue_free()
+	await view.shoot(s, f, s.has("magic"))
 	shoot(s, f)
 	refresh()
-	await _pause(0.4)
+	await _pause(0.5)
+	view.idle(s)
 
 func _pause(t: float) -> void:
 	await get_tree().create_timer(t).timeout
@@ -716,6 +695,10 @@ func _end_battle(res: String) -> void:
 	result_lbl.text = "%s\nРаундів: %d.\nВтрати: %s." % [head, round_n, ", ".join(lost) if lost.size() else "немає"]
 	result_panel.visible = true
 	refresh()
+	if res == "win":
+		view.victory("me")
+	elif res == "lose":
+		view.victory("foe")
 	if "--autotest" in OS.get_cmdline_user_args():
 		await _pause(0.2)
 		finished.emit(over)
@@ -729,6 +712,12 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventScreenTouch and e.pressed:
 		cursor_on = false
 		click_hex(pick_hex(e.position))
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_UP:
+		view.orbit(0, 0, -1.2)
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		view.orbit(0, 0, 1.2)
+	elif e is InputEventMouseMotion and (e.button_mask & MOUSE_BUTTON_MASK_MIDDLE):
+		view.orbit(-e.relative.x * 0.3, e.relative.y * 0.2)
 	elif e is InputEventMouseMotion:
 		var h := pick_hex(e.position)
 		if h != hover:
@@ -749,6 +738,9 @@ func _process(delta: float) -> void:
 		"d": Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_DOWN) or Input.get_joy_axis(0, JOY_AXIS_LEFT_Y) > 0.5,
 		"l": Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_LEFT) or Input.get_joy_axis(0, JOY_AXIS_LEFT_X) < -0.5,
 		"r": Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_RIGHT) or Input.get_joy_axis(0, JOY_AXIS_LEFT_X) > 0.5}
+	var rx := Input.get_joy_axis(0, JOY_AXIS_RIGHT_X); var ry := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
+	if absf(rx) > 0.25 or absf(ry) > 0.25:
+		view.orbit(-rx * 110.0 * delta, 0, ry * 12.0 * delta)
 	for k in dirs:
 		if not dirs[k]:
 			_rep.erase(k); continue
@@ -802,6 +794,10 @@ func _key(e: InputEventKey) -> void:
 			if not e.echo: click_hex(cursor)
 		KEY_ESCAPE:
 			spell_mode = ""; hint = ""; refresh()
+		KEY_Q: view.orbit(-15)
+		KEY_E: view.orbit(15)
+		KEY_PAGEUP: view.orbit(0, 0, -1.5)
+		KEY_PAGEDOWN: view.orbit(0, 0, 1.5)
 		KEY_D: if not e.echo: _on_def()
 		KEY_W: if not e.echo: _on_wait()
 		KEY_A: if not e.echo: _set_auto(not auto_b)
@@ -838,51 +834,22 @@ func add_log(t: String, side: String) -> void:
 	log_box.append_text("[color=%s]%s[/color]\n" % [col, t])
 
 func float_txt(u: BUnit, txt: String, col: Color, dy := 0.0) -> void:
-	var l := Label.new()
-	l.text = txt
-	l.add_theme_font_size_override("font_size", 22)
-	l.add_theme_color_override("font_color", col)
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	l.add_theme_constant_override("outline_size", 6)
-	var p := ctr(u.c, u.r) + Vector2(-30, -float(Db.U[u.t].h) * 1.55 - 70 + dy)
-	l.position = p
-	fx_layer.add_child(l)
-	var tw := create_tween().set_parallel()
-	tw.tween_property(l, "position", p + Vector2(0, -40), 1.0)
-	tw.tween_property(l, "modulate:a", 0.0, 1.0).set_delay(0.3)
-	tw.chain().tween_callback(l.queue_free)
+	view.float_text(u, txt, col, dy)
 
 func fx_hit(a: BUnit, b: BUnit, rg: bool) -> void:
-	if b.node:
-		var tw := create_tween()
-		tw.tween_property(b.node, "modulate", Color(1.6, 0.7, 0.7), 0.08)
-		tw.tween_property(b.node, "modulate", Color.WHITE, 0.2)
+	view.hit(b)
 
 func fx_boom(u: BUnit, col: Color) -> void:
-	var p := Polygon2D.new()
-	var pts := PackedVector2Array()
-	for i in 24:
-		pts.append(Vector2(cos(TAU * i / 24.0), sin(TAU * i / 24.0) * 0.6) * 20)
-	p.polygon = pts; p.color = col
-	p.position = ctr(u.c, u.r) + Vector2(0, -30)
-	fx_layer.add_child(p)
-	var tw := create_tween().set_parallel()
-	tw.tween_property(p, "scale", Vector2(3, 3), 0.45)
-	tw.tween_property(p, "modulate:a", 0.0, 0.45)
-	tw.chain().tween_callback(p.queue_free)
+	view.boom(u, col)
 
 func refresh() -> void:
 	var s := cur()
 	var mine := over == "" and s != null and s.side == "me" and not busy and not auto_b
 	for u in units:
-		if u.node:
-			u.node.visible = u.count > 0
-			u.node.active = s == u and over == ""
-			u.node.target = false
-	if mine and spell_mode == "":
-		for u in units:
-			if u.side == "foe" and u.count > 0 and (can_shoot(s) or melee_spot(s, u) != null):
-				u.node.target = true
+		view.update_unit(u)
+	view.set_active(s if over == "" else null)
+	var rm := reach(s) if (mine and spell_mode == "") else {}
+	view.draw_highlights(rm, pos(s) if (s and over == "" and s.side == "me") else Vector2i(-1, -1), cursor, hover if over == "" else Vector2i(-1, -1), cursor_on and over == "")
 	b_def.disabled = not mine; b_wait.disabled = not mine; b_run.disabled = not mine
 	b_auto.text = "Автобій: увімк. (LT / A)" if auto_b else "Автобій (LT / A)"
 	mana_lbl.text = "  Мана: %d / %d" % [mana, mana_max]
@@ -928,7 +895,6 @@ func refresh() -> void:
 		order_box.add_child(pc)
 	me_box.text = _army_text("me")
 	foe_box.text = _army_text("foe")
-	board.queue_redraw()
 
 func _army_text(side: String) -> String:
 	var out := ""
@@ -948,83 +914,3 @@ func _army_text(side: String) -> String:
 			out += "   [color=#ff8a7a][font_size=13]⚕ полягло %d, поранений %d/%d HP[/font_size][/color]\n" % [u.n0 - u.count, u.top, u.hp_max()]
 	return out
 
-func _edge_key(a: Vector2, b: Vector2) -> String:
-	var p := a.round(); var q := b.round()
-	return ("%d,%d,%d,%d" % [p.x, p.y, q.x, q.y]) if (p.x < q.x or (p.x == q.x and p.y < q.y)) else ("%d,%d,%d,%d" % [q.x, q.y, p.x, p.y])
-
-func _region_outline(cells: Dictionary, col: Color, w: float) -> void:
-	# обвідка межі групи клітинок: ребра, що належать лише одній клітинці групи
-	var cnt := {}; var seg := {}
-	for v in cells.keys():
-		var pts := hex_pts(v.x, v.y)
-		for i in 6:
-			var a := pts[i]; var b := pts[(i + 1) % 6]
-			var k := _edge_key(a, b)
-			cnt[k] = cnt.get(k, 0) + 1; seg[k] = [a, b]
-	for k in cnt:
-		if cnt[k] == 1:
-			board.draw_line(seg[k][0], seg[k][1], Color(col, 0.35), w * 2.6, true)
-			board.draw_line(seg[k][0], seg[k][1], col, w, true)
-
-func _spark(p: Vector2, r: float, col: Color) -> void:
-	board.draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r), p + Vector2(r * 0.28, -r * 0.28), p + Vector2(r * 1.4, 0), p + Vector2(r * 0.28, r * 0.28), p + Vector2(0, r), p + Vector2(-r * 0.28, r * 0.28), p + Vector2(-r * 1.4, 0), p + Vector2(-r * 0.28, -r * 0.28)]), col)
-
-func _draw_board() -> void:
-	var s := cur()
-	var mine := over == "" and s != null and s.side == "me" and not busy and not auto_b and spell_mode == ""
-	var m := reach(s) if mine else {}
-	var ground := Db.tex("ground"); var dirt := Db.tex("dirt"); var rock := Db.tex("rock")
-	var o := ctr(0, 0) - Vector2(W, R); var sz := Vector2(W * (C + 1), (R + 1.5 * R * RW) * SQ + R)
-	var uvg := func(pts: PackedVector2Array) -> PackedVector2Array:
-		var a := PackedVector2Array()
-		for p in pts:
-			a.append((p - o) / sz)
-		return a
-	# урвище під полем
-	for r in RW:
-		for c in C:
-			var sp := PackedVector2Array()
-			for p in hex_pts(c, r):
-				sp.append(p + Vector2(0, 14))
-			var a := PackedVector2Array()
-			for p in sp:
-				a.append(p / 260.0)
-			board.draw_polygon(sp, PackedColorArray([Color(0.55, 0.5, 0.46)]), a, dirt)
-	# суцільна місцевість
-	for r in RW:
-		for c in C:
-			var pts := hex_pts(c, r)
-			board.draw_polygon(pts, PackedColorArray([Color.WHITE]), uvg.call(pts), ground)
-	# зона ходу
-	for v in m.keys():
-		board.draw_colored_polygon(hex_pts(v.x, v.y), Color(1.0, 0.9, 0.45, 0.16))
-	if hover.x >= 0 and over == "":
-		board.draw_colored_polygon(hex_pts(hover.x, hover.y), Color(1, 1, 1, 0.12))
-	if s and over == "" and s.side == "me":
-		board.draw_colored_polygon(hex_pts(s.c, s.r), Color(0.75, 1.0, 0.25, 0.28))
-	# тонкі межі клітинок і золоті іскри на кутах
-	var verts := {}
-	for r in RW:
-		for c in C:
-			var pts := hex_pts(c, r)
-			var ol := pts.duplicate(); ol.append(pts[0])
-			board.draw_polyline(ol, Color(0.06, 0.05, 0.02, 0.42), 1.3, true)
-			for p in pts:
-				verts[p.round()] = true
-	for p in verts.keys():
-		_spark(p, 4.2, Color(1.0, 0.86, 0.35, 0.85))
-	# камені
-	for r in RW:
-		for c in C:
-			if is_rock(c, r):
-				var p := ctr(c, r)
-				board.draw_texture_rect(rock, Rect2(p + Vector2(-44, -50), Vector2(88, 68)), false)
-	# золота обвідка доступної зони і активного загону
-	if m.size() > 0:
-		var cells := m.duplicate(); cells[pos(s)] = 0
-		_region_outline(cells, Color("#ffd54a"), 3.0)
-	elif s and over == "":
-		_region_outline({pos(s): 0}, Color("#ffd54a"), 3.0)
-	if cursor_on and over == "":
-		var cp := hex_pts(cursor.x, cursor.y, 0.94); cp.append(cp[0])
-		board.draw_polyline(cp, Color("#9cd0ff"), 4, true)

@@ -1,0 +1,568 @@
+extends Node3D
+## 3D-сцена бою: поле з шестикутних клітинок, пейзаж, світло, загони з анімованих моделей KayKit (CC0),
+## штандарти, виділення ходу, камера. Логіка бою лишається в Battle.gd.
+
+const C := 9
+const RW := 7
+const HR := 1.1547          # радіус клітинки (вершина), ширина клітинки = 2
+const KK := "res://assets/kaykit/"
+
+var cam: Camera3D
+var yaw := 0.0
+var pitch := 54.0
+var dist := 21.0
+var target := Vector3.ZERO
+var hl: MeshInstance3D       # виділення клітинок
+var hl_mesh: ImmediateMesh
+var squads := {}             # BUnit -> Dictionary
+var rocks := {}
+var _scenes := {}
+var _pennant: Array = []
+
+# ---------- побудова сцени ----------
+func setup(rock_cells: Dictionary) -> void:
+	rocks = rock_cells
+	_env()
+	_board()
+	_scenery()
+	cam = Camera3D.new(); cam.fov = 40; cam.h_offset = 2.6; cam.v_offset = -0.6; add_child(cam); cam.current = true
+	hl_mesh = ImmediateMesh.new()
+	hl = MeshInstance3D.new(); hl.mesh = hl_mesh
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.render_priority = 1
+	hl.material_override = m
+	hl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(hl)
+	_pennant = [_make_pennant(Color("#8ec5f0")), _make_pennant(Color("#f0a0a8")), _make_pennant(Color("#c7a0f0"))]
+	update_camera()
+
+func _scene(path: String) -> PackedScene:
+	if not _scenes.has(path):
+		_scenes[path] = load(KK + path)
+	return _scenes[path]
+
+func _crisp(n: Node) -> void:
+	# палітрові текстури KayKit: без розмиття, щоб кольори не змішувались
+	var ms := []; _find_all(n, "MeshInstance3D", ms)
+	for mi in ms:
+		if mi.mesh == null:
+			continue
+		for i in mi.mesh.get_surface_count():
+			var m = mi.get_active_material(i)
+			if m is BaseMaterial3D:
+				m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+
+func _env() -> void:
+	var we := WorldEnvironment.new()
+	var env := Environment.new()
+	var sky := Sky.new()
+	var sm := ProceduralSkyMaterial.new()
+	sm.sky_top_color = Color("#5d8ac4"); sm.sky_horizon_color = Color("#f1dcb4")
+	sm.ground_bottom_color = Color("#3c4a2e"); sm.ground_horizon_color = Color("#d8c8a0")
+	sm.sun_angle_max = 30.0
+	sky.sky_material = sm
+	env.background_mode = Environment.BG_SKY; env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.36, 0.39, 0.46); env.ambient_light_energy = 1.0
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR; env.tonemap_exposure = 1.0
+	env.fog_enabled = true; env.fog_light_color = Color("#b8c8d8"); env.fog_density = 0.0025; env.fog_sky_affect = 0.0
+	env.glow_enabled = false
+	if "--plainenv" in OS.get_cmdline_user_args():
+		env.tonemap_mode = Environment.TONE_MAPPER_LINEAR; env.fog_enabled = false; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.3,0.3,0.3)
+	we.environment = env
+	add_child(we)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-50, -35, 0)
+	sun.light_color = Color("#fff1d6"); sun.light_energy = 1.0
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 60.0
+	add_child(sun)
+
+func hex_pos(c: int, r: int) -> Vector3:
+	return Vector3((c + 0.5 * (r & 1)) * 2.0 - (C - 0.5), 0.0, r * 1.5 * HR - (RW - 1) * 0.75 * HR)
+
+func _board() -> void:
+	var tile := _scene("hex/hex_grass.gltf")
+	for r in range(-4, RW + 4):
+		for c in range(-5, C + 5):
+			var inside := c >= 0 and r >= 0 and c < C and r < RW
+			var p := hex_pos(c, r)
+			var t := tile.instantiate() as Node3D
+			_crisp(t)
+			t.position = p + Vector3(0, 0 if inside else -0.12 + 0.0, 0)
+			add_child(t)
+			if inside and rocks.has("%d,%d" % [c, r]):
+				var rk := _scene("nature/rock_single_%s.gltf" % ["A", "B", "C", "D"][(c * 7 + r * 3) % 4]).instantiate() as Node3D
+				_crisp(rk)
+				rk.position = p; rk.rotation.y = (c * 1.7 + r); rk.scale = Vector3.ONE * 2.6
+				add_child(rk)
+
+func _scenery() -> void:
+	# кільце пейзажу довкола поля: ліс, пагорби, гори, табір
+	var rng := RandomNumberGenerator.new(); rng.seed = 12345
+	var trees := ["trees_A_medium", "trees_B_medium", "trees_A_large", "trees_B_large", "tree_single_A", "tree_single_B"]
+	for r in range(-4, RW + 4):
+		for c in range(-5, C + 5):
+			if c >= -1 and r >= -1 and c <= C and r <= RW:
+				continue
+			var p := hex_pos(c, r) + Vector3(0, -0.12, 0)
+			var edge := c < -3 or c > C + 2 or r < -2 or r > RW + 1
+			var roll := rng.randf()
+			var n := ""
+			if r < -2 and roll < 0.6:
+				n = ["mountain_A_grass_trees", "mountain_B_grass", "mountain_C_grass_trees", "hills_A_trees", "hills_B_trees"][rng.randi() % 5]
+			elif edge and roll < 0.75:
+				n = trees[rng.randi() % trees.size()]
+			elif roll < 0.35:
+				n = trees[rng.randi() % trees.size()]
+			elif roll < 0.45:
+				n = ["hill_single_A", "hill_single_B", "hills_C"][rng.randi() % 3]
+			if n != "":
+				var d := _scene("nature/%s.gltf" % n).instantiate() as Node3D
+				_crisp(d)
+				d.position = p; d.rotation.y = rng.randf() * TAU
+				add_child(d)
+	for pr in [["props/tent.gltf", Vector2i(-3, 2)], ["props/weaponrack.gltf", Vector2i(-2, 4)], ["props/flag_blue.gltf", Vector2i(-2, 1)],
+			["props/tent.gltf", Vector2i(C + 2, 4)], ["props/flag_red.gltf", Vector2i(C + 1, 2)], ["props/barrel.gltf", Vector2i(C + 1, 5)], ["props/crate_A_big.gltf", Vector2i(-2, 6)]]:
+		var o := _scene(pr[0]).instantiate() as Node3D
+		_crisp(o)
+		o.position = hex_pos(pr[1].x, pr[1].y) + Vector3(0, -0.12, 0)
+		o.rotation.y = PI * 0.5 if pr[1].x < 0 else -PI * 0.5
+		add_child(o)
+	var ground := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(220, 220); ground.mesh = pm
+	var gm := StandardMaterial3D.new(); gm.albedo_color = Color("#5f8f3a"); ground.material_override = gm
+	ground.position = Vector3(0, -0.2, 0); add_child(ground)
+
+# ---------- камера ----------
+func update_camera() -> void:
+	var p := deg_to_rad(pitch); var y := deg_to_rad(yaw)
+	cam.position = target + Vector3(sin(y) * cos(p), sin(p), cos(y) * cos(p)) * dist
+	cam.look_at(target, Vector3.UP)
+
+func orbit(dy: float, dp := 0.0, dz := 0.0) -> void:
+	yaw = fmod(yaw + dy, 360.0)
+	pitch = clampf(pitch + dp, 30.0, 80.0)
+	dist = clampf(dist + dz, 10.0, 36.0)
+	update_camera()
+
+func pick(screen: Vector2) -> Vector2i:
+	var o := cam.project_ray_origin(screen); var d := cam.project_ray_normal(screen)
+	if absf(d.y) < 1e-4:
+		return Vector2i(-1, -1)
+	var t := -o.y / d.y
+	var w := o + d * t
+	var best := Vector2i(-1, -1); var bd := 1e9
+	for r in RW:
+		for c in C:
+			var dd := Vector2(w.x, w.z).distance_to(Vector2(hex_pos(c, r).x, hex_pos(c, r).z))
+			if dd < bd:
+				bd = dd; best = Vector2i(c, r)
+	return best if bd < HR else Vector2i(-1, -1)
+
+# ---------- вибір моделі для виду військ ----------
+func _model(t: String) -> Dictionary:
+	var u: Dictionary = Db.U[t]
+	var arch: String = u.get("arch", "man")
+	var opt: Dictionary = u.get("opt", {})
+	var wpn: String = u.get("wpn", "")
+	var ab: Array = u.ab
+	var res := {"kind": "sprite"}
+	if t == "captain":
+		return {"kind": "model", "file": "Knight", "keep": ["1H_Sword", "Badge_Shield"], "idle": "Idle", "atk": "1H_Melee_Attack_Slice_Diagonal", "n": 1, "scale": 0.72, "tint": Color(0.75, 0.55, 0.85)}
+	if arch != "man" and arch != "rider":
+		return res
+	var tint := Color.WHITE.lerp(Color(u.get("col", "#888888")), 0.38)
+	var sc := 0.52
+	if opt.get("short", false) or opt.get("small", false): sc = 0.42
+	if opt.get("big", false): sc = 0.6
+	if opt.get("huge", false): sc = 0.8
+	if arch == "rider": sc = 0.6
+	var n := 1 if opt.get("huge", false) else (2 if opt.get("big", false) or arch == "rider" else 3)
+	var shots := int(u.shots) > 0
+	var magic := ab.has("magic") or ab.has("healer") or wpn == "staff"
+	if u.race == "undead":
+		if magic:
+			res = {"file": "Skeleton_Mage", "weapon": "Skeleton_Staff", "atk": "Spellcast_Shoot"}
+		elif shots:
+			res = {"file": "Skeleton_Rogue", "weapon": "Skeleton_Crossbow", "atk": "2H_Ranged_Shoot"}
+		elif int(u.hp) >= 40:
+			res = {"file": "Skeleton_Warrior", "weapon": "Skeleton_Axe", "atk": "1H_Melee_Attack_Chop"}
+		else:
+			res = {"file": "Skeleton_Minion", "weapon": "Skeleton_Blade", "atk": "1H_Melee_Attack_Slice_Diagonal"}
+		res.keep = []; res.idle = "Idle"
+	elif magic:
+		var staff := wpn == "staff" or ab.has("healer")
+		res = {"file": "Mage", "keep": ["2H_Staff"] if staff else ["1H_Wand", "Spellbook"], "idle": "Idle", "atk": "Spellcast_Shoot"}
+	elif shots:
+		res = {"file": "Rogue_Hooded", "keep": ["2H_Crossbow"], "idle": "2H_Ranged_Aiming", "atk": "2H_Ranged_Shoot"}
+	elif wpn in ["axe", "club", "hammer"] or ab.has("rage") or ab.has("cleave"):
+		if ab.has("twice"):
+			res = {"file": "Barbarian", "keep": ["1H_Axe", "1H_Axe_Offhand"], "idle": "Idle", "atk": "Dualwield_Melee_Attack_Chop"}
+		elif ab.has("cleave") or opt.get("huge", false) or opt.get("big", false):
+			res = {"file": "Barbarian", "keep": ["2H_Axe"], "idle": "2H_Melee_Idle", "atk": "2H_Melee_Attack_Chop"}
+		else:
+			res = {"file": "Barbarian", "keep": ["1H_Axe", "Barbarian_Round_Shield"], "idle": "Idle", "atk": "1H_Melee_Attack_Chop"}
+	elif wpn == "dagger" or ab.has("evade"):
+		res = {"file": "Rogue", "keep": ["Knife", "Knife_Offhand"], "idle": "Idle", "atk": "Dualwield_Melee_Attack_Stab"}
+	else:
+		var sh := "Round_Shield" if not opt.get("gold", false) else "Badge_Shield"
+		if ab.has("shieldwall"): sh = "Rectangle_Shield"
+		res = {"file": "Knight", "keep": ["1H_Sword", sh], "idle": "Idle", "atk": "1H_Melee_Attack_Slice_Diagonal"}
+	res.kind = "model"; res.n = n; res.scale = sc; res.tint = tint
+	return res
+
+const WEAPON_MESHES := ["1H_Sword_Offhand", "Badge_Shield", "Rectangle_Shield", "Round_Shield", "Spike_Shield", "1H_Sword", "2H_Sword",
+	"1H_Axe_Offhand", "Barbarian_Round_Shield", "1H_Axe", "2H_Axe", "Mug", "Spellbook", "Spellbook_open", "1H_Wand", "2H_Staff",
+	"Knife_Offhand", "1H_Crossbow", "2H_Crossbow", "Knife", "Throwable"]
+
+func _find_all(n: Node, cls: String, out: Array) -> void:
+	if n.is_class(cls):
+		out.append(n)
+	for ch in n.get_children():
+		_find_all(ch, cls, out)
+
+func _make_model(spec: Dictionary) -> Node3D:
+	var inst := _scene("chars/%s.glb" % spec.file).instantiate() as Node3D
+	_crisp(inst)
+	var meshes := []; _find_all(inst, "MeshInstance3D", meshes)
+	for mi in meshes:
+		if mi.name in WEAPON_MESHES and not (mi.name in spec.keep):
+			mi.visible = false
+		if spec.tint != Color.WHITE:
+			for s in mi.mesh.get_surface_count():
+				var mat = mi.get_active_material(s)
+				if mat is StandardMaterial3D:
+					var m2: StandardMaterial3D = mat.duplicate()
+					m2.albedo_color = spec.tint
+					mi.set_surface_override_material(s, m2)
+	if spec.has("weapon"):
+		var sk := []; _find_all(inst, "Skeleton3D", sk)
+		if sk.size() > 0:
+			var ba := BoneAttachment3D.new(); ba.bone_name = "handslot.r"
+			sk[0].add_child(ba)
+			ba.add_child(_scene("chars/%s.gltf" % spec.weapon).instantiate())
+	inst.scale = Vector3.ONE * spec.scale
+	return inst
+
+func _anim(m: Node3D) -> AnimationPlayer:
+	var a := []; _find_all(m, "AnimationPlayer", a)
+	return a[0] if a.size() > 0 else null
+
+func play(m: Node3D, name: String, loop := false, speed := 1.0) -> void:
+	var ap := _anim(m)
+	if ap == null or not ap.has_animation(name):
+		return
+	var an := ap.get_animation(name)
+	an.loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
+	ap.play(name, 0.15, speed)
+
+# ---------- загони ----------
+const OFFS := [Vector3(0.36, 0, -0.42), Vector3(-0.44, 0, 0.0), Vector3(0.36, 0, 0.42)]
+const OFFS2 := [Vector3(0.0, 0, -0.42), Vector3(0.0, 0, 0.42)]
+
+func add_unit(u) -> void:
+	var root := Node3D.new(); add_child(root)
+	root.position = hex_pos(u.c, u.r)
+	var spec := _model(u.t)
+	var models := []
+	var face := PI * 0.5 if u.side == "me" else -PI * 0.5
+	if spec.kind == "model":
+		var offs: Array = [Vector3.ZERO] if spec.n == 1 else (OFFS2 if spec.n == 2 else OFFS)
+		for i in spec.n:
+			var m := _make_model(spec)
+			m.position = offs[i]; m.rotation.y = face
+			root.add_child(m)
+			models.append(m)
+			play(m, spec.idle, true, randf_range(0.9, 1.1))
+	else:
+		var sp := Sprite3D.new()
+		sp.texture = Db.fig_tex(u.t, u.side)
+		sp.pixel_size = 0.022
+		var o := Db.fig_origin(u.t, u.side) * Db.FIG_SCALE
+		sp.centered = false
+		sp.offset = Vector2(o.x, -o.y - sp.texture.get_height())
+		sp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		sp.shaded = false
+		sp.flip_h = false
+		root.add_child(sp)
+		models.append(sp)
+	# підставка в кольорі сторони
+	var base := MeshInstance3D.new(); var cm := CylinderMesh.new()
+	cm.top_radius = 0.86; cm.bottom_radius = 0.9; cm.height = 0.05; base.mesh = cm
+	var bm := StandardMaterial3D.new()
+	bm.albedo_color = Color("#2a4fb0") if u.side == "me" else Color("#a02a20")
+	if u.t == "captain": bm.albedo_color = Color("#6a2ab0")
+	bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; bm.albedo_color.a = 0.55
+	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	base.material_override = bm; base.position.y = 0.03; base.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(base)
+	# штандарт
+	var top := 2.0 if spec.kind == "model" else maxf(1.6, float(Db.U[u.t].h) * 0.044 + 0.6)
+	if spec.kind == "model": top = 2.4 * spec.scale + 0.8
+	var ban := Node3D.new(); ban.position = Vector3(0, top, 0); root.add_child(ban)
+	var flag := Sprite3D.new(); flag.texture = _pennant[2 if u.t == "captain" else (0 if u.side == "me" else 1)]
+	flag.pixel_size = 0.012; flag.billboard = BaseMaterial3D.BILLBOARD_ENABLED; flag.no_depth_test = true; flag.render_priority = 5
+	flag.shaded = false
+	ban.add_child(flag)
+	var lbl := Label3D.new(); lbl.font = Db.font(true); lbl.font_size = 64; lbl.pixel_size = 0.0055
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; lbl.no_depth_test = true; lbl.render_priority = 6
+	lbl.modulate = Color("#1a2230"); lbl.outline_size = 0; lbl.position = Vector3(0, 0.08, 0)
+	ban.add_child(lbl)
+	var hpb := Sprite3D.new(); hpb.texture = _white(); hpb.pixel_size = 0.01; hpb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	hpb.no_depth_test = true; hpb.render_priority = 6; hpb.shaded = false; hpb.position = Vector3(0, -0.36, 0); hpb.centered = true
+	ban.add_child(hpb)
+	var ring := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.86; tm.outer_radius = 0.98; ring.mesh = tm
+	var rm := StandardMaterial3D.new(); rm.albedo_color = Color("#ffd54a"); rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rm.emission_enabled = true; rm.emission = Color("#ffb000"); ring.material_override = rm
+	ring.scale = Vector3(1, 0.25, 1); ring.position.y = 0.06; ring.visible = false; ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(ring)
+	squads[u] = {"root": root, "models": models, "spec": spec, "lbl": lbl, "hp": hpb, "flag": flag, "ring": ring, "dead": false, "face": face}
+	update_unit(u)
+
+func clear_units() -> void:
+	for u in squads:
+		squads[u].root.queue_free()
+	squads.clear()
+
+var _wt: Texture2D
+func _white() -> Texture2D:
+	if _wt == null:
+		var im := Image.create(48, 6, false, Image.FORMAT_RGBA8); im.fill(Color.WHITE)
+		_wt = ImageTexture.create_from_image(im)
+	return _wt
+
+func _make_pennant(col: Color) -> Texture2D:
+	var w := 64; var h := 84
+	var im := Image.create(w, h, false, Image.FORMAT_RGBA8); im.fill(Color(0, 0, 0, 0))
+	for y in h:
+		for x in w:
+			var inside := y < 66 or absf(x - w / 2.0) < (h - y) * 1.6
+			if not inside:
+				continue
+			var edge := x < 3 or x >= w - 3 or y < 3 or (y >= 63 and absf(absf(x - w / 2.0) - (h - y) * 1.6) < 3.0)
+			im.set_pixel(x, y, Color("#c9a040") if edge else col)
+	return ImageTexture.create_from_image(im)
+
+func update_unit(u) -> void:
+	var s: Dictionary = squads[u]
+	s.lbl.text = str(u.count)
+	var lost: bool = u.side == "me" and u.count < u.n0
+	s.lbl.modulate = Color("#fff0e0") if lost else Color("#1a2230")
+	s.flag.modulate = Color(0.6, 0.6, 0.6) if lost else Color.WHITE
+	var f := clampf(float(u.total()) / float(u.n0 * u.hp_max()), 0.0, 1.0)
+	s.hp.scale = Vector3(maxf(0.01, f), 1, 1)
+	s.hp.modulate = Color("#e8c77a") if f > 0.5 else (Color("#e8902a") if f > 0.25 else Color("#e0402a"))
+	# скільки фігур видно — за часткою живих
+	if s.spec.kind == "model" and not s.dead:
+		var vis := clampi(int(ceil(s.models.size() * float(u.count) / float(u.n0))), 1 if u.count > 0 else 0, s.models.size())
+		for i in s.models.size():
+			if i >= vis and s.models[i].visible and not s.models[i].has_meta("dying"):
+				_kill_model(s.models[i])
+	if u.count <= 0 and not s.dead:
+		s.dead = true
+		for m in s.models:
+			if s.spec.kind == "model":
+				if not m.has_meta("dying"):
+					_kill_model(m)
+			else:
+				var tw: Tween = m.create_tween(); tw.tween_property(m, "modulate:a", 0.0, 0.6)
+		var root: Node3D = s.root
+		var tw2 := root.create_tween(); tw2.tween_interval(1.4); tw2.tween_callback(func(): root.visible = false)
+
+func _kill_model(m: Node3D) -> void:
+	m.set_meta("dying", true)
+	play(m, "Death_A")
+	var tw: Tween = m.create_tween(); tw.tween_interval(1.3); tw.tween_callback(func(): m.visible = false)
+
+func set_active(u) -> void:
+	for k in squads:
+		squads[k].ring.visible = k == u and not squads[k].dead
+
+func move_unit(u, path_to: Vector2i) -> void:
+	var s: Dictionary = squads[u]
+	var dst := hex_pos(path_to.x, path_to.y)
+	var dir: Vector3 = dst - s.root.position
+	for m in s.models:
+		if m is Node3D and s.spec.kind == "model" and m.visible:
+			m.rotation.y = atan2(dir.x, dir.z)
+			play(m, "Running_A", true)
+	var tw := create_tween()
+	tw.tween_property(s.root, "position", dst, clampf(dir.length() * 0.16, 0.3, 0.9)).set_trans(Tween.TRANS_SINE)
+	await tw.finished
+	for m in s.models:
+		if s.spec.kind == "model" and m.visible:
+			m.rotation.y = s.face
+			play(m, s.spec.idle, true)
+
+func face_to(u, v) -> void:
+	var s: Dictionary = squads[u]
+	var d: Vector3 = squads[v].root.position - s.root.position
+	if s.spec.kind == "model":
+		for m in s.models:
+			m.rotation.y = atan2(d.x, d.z)
+
+func attack(a, b) -> void:
+	var s: Dictionary = squads[a]
+	face_to(a, b)
+	if s.spec.kind == "model":
+		for m in s.models:
+			if m.visible: play(m, s.spec.atk, false, 1.25)
+		await get_tree().create_timer(0.45).timeout
+	else:
+		var d: Vector3 = (squads[b].root.position - s.root.position).normalized() * 0.5
+		var p0: Vector3 = s.root.position
+		var tw := create_tween(); tw.tween_property(s.root, "position", p0 + d, 0.12); tw.tween_property(s.root, "position", p0, 0.18)
+		await tw.finished
+
+func idle(u) -> void:
+	if not squads.has(u):
+		return
+	var s: Dictionary = squads[u]
+	if s.spec.kind == "model" and not s.dead:
+		for m in s.models:
+			if m.visible and not m.has_meta("dying"):
+				m.rotation.y = s.face
+				play(m, s.spec.idle, true)
+
+func hit(u) -> void:
+	if not squads.has(u):
+		return
+	var s: Dictionary = squads[u]
+	if s.spec.kind == "model":
+		for m in s.models:
+			if m.visible and not m.has_meta("dying"):
+				play(m, "Hit_A", false, 1.3)
+		var tw: Tween = s.root.create_tween(); tw.tween_interval(0.6); tw.tween_callback(func(): idle(u))
+	else:
+		for m in s.models:
+			var tw: Tween = m.create_tween(); tw.tween_property(m, "modulate", Color(1.8, 0.6, 0.6), 0.08); tw.tween_property(m, "modulate", Color.WHITE, 0.2)
+
+func shoot(a, b, magic: bool) -> void:
+	var s: Dictionary = squads[a]
+	face_to(a, b)
+	if s.spec.kind == "model":
+		for m in s.models:
+			if m.visible: play(m, s.spec.atk, false, 1.2)
+	await get_tree().create_timer(0.3).timeout
+	var p0: Vector3 = s.root.position + Vector3(0, 0.8, 0)
+	var p1: Vector3 = squads[b].root.position + Vector3(0, 0.6, 0)
+	var pr := MeshInstance3D.new()
+	var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	if magic:
+		var sm := SphereMesh.new(); sm.radius = 0.16; sm.height = 0.32; pr.mesh = sm
+		mat.albedo_color = Color("#9ad8ff"); mat.emission_enabled = true; mat.emission = Color("#4aa8ff")
+	else:
+		var bx := BoxMesh.new(); bx.size = Vector3(0.05, 0.05, 0.6); pr.mesh = bx
+		mat.albedo_color = Color("#5a3a1a")
+	pr.material_override = mat
+	add_child(pr); pr.position = p0
+	pr.look_at_from_position(p0, p1, Vector3.UP)
+	var tw := create_tween()
+	tw.tween_method(func(t: float):
+		pr.position = p0.lerp(p1, t) + Vector3(0, sin(t * PI) * 1.4, 0), 0.0, 1.0, 0.45)
+	await tw.finished
+	pr.queue_free()
+
+func boom(u, col: Color) -> void:
+	var s: Dictionary = squads[u]
+	var sp := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.5; sm.height = 1.0; sp.mesh = sm
+	var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.albedo_color = Color(col, 0.7); m.emission_enabled = true; m.emission = col
+	sp.material_override = m; add_child(sp); sp.position = s.root.position + Vector3(0, 0.6, 0)
+	var light := OmniLight3D.new(); light.light_color = col; light.light_energy = 4.0; light.omni_range = 5.0
+	sp.add_child(light)
+	var tw := create_tween().set_parallel()
+	tw.tween_property(sp, "scale", Vector3.ONE * 3.0, 0.5)
+	tw.tween_property(m, "albedo_color:a", 0.0, 0.5)
+	tw.tween_property(light, "light_energy", 0.0, 0.5)
+	tw.chain().tween_callback(sp.queue_free)
+
+func float_text(u, txt: String, col: Color, dy := 0.0) -> void:
+	var s: Dictionary = squads[u]
+	var l := Label3D.new(); l.text = txt; l.font = Db.font(true); l.font_size = 72; l.pixel_size = 0.006
+	l.modulate = col; l.outline_modulate = Color(0, 0, 0, 0.85); l.outline_size = 14
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true; l.render_priority = 8
+	add_child(l)
+	var p: Vector3 = s.root.position + Vector3(0, 2.6 - dy * 0.01, 0)
+	l.position = p
+	var tw := create_tween().set_parallel()
+	tw.tween_property(l, "position", p + Vector3(0, 1.0, 0), 1.1)
+	tw.tween_property(l, "modulate:a", 0.0, 0.8).set_delay(0.35)
+	tw.tween_property(l, "outline_modulate:a", 0.0, 0.8).set_delay(0.35)
+	tw.chain().tween_callback(l.queue_free)
+
+func victory(side: String) -> void:
+	for u in squads:
+		var s: Dictionary = squads[u]
+		if u.side == side and not s.dead and s.spec.kind == "model":
+			for m in s.models:
+				if m.visible and not m.has_meta("dying"):
+					play(m, "Cheer", true)
+
+# ---------- виділення клітинок ----------
+func _hex_pts(c: int, r: int, k := 1.0) -> Array:
+	var p := hex_pos(c, r); var a := []
+	for i in 6:
+		var ang := deg_to_rad(60 * i + 30)
+		a.append(p + Vector3(cos(ang) * HR * k, 0.04, sin(ang) * HR * k))
+	return a
+
+func _tri_fan(pts: Array, col: Color) -> void:
+	var cen := Vector3.ZERO
+	for p in pts: cen += p
+	cen /= pts.size()
+	for i in pts.size():
+		hl_mesh.surface_set_color(col); hl_mesh.surface_add_vertex(cen)
+		hl_mesh.surface_set_color(col); hl_mesh.surface_add_vertex(pts[i])
+		hl_mesh.surface_set_color(col); hl_mesh.surface_add_vertex(pts[(i + 1) % pts.size()])
+
+func _seg(a: Vector3, b: Vector3, w: float, col: Color) -> void:
+	var d := (b - a); d.y = 0; d = d.normalized()
+	var n := Vector3(-d.z, 0, d.x) * w * 0.5
+	var q := [a + n, b + n, b - n, a - n]
+	for i in [0, 1, 2, 0, 2, 3]:
+		hl_mesh.surface_set_color(col); hl_mesh.surface_add_vertex(q[i] + Vector3(0, 0.005, 0))
+
+func draw_highlights(reach: Dictionary, active: Vector2i, cursor: Vector2i, hover: Vector2i, show_cursor: bool) -> void:
+	hl_mesh.clear_surfaces()
+	hl_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	# тонка сітка
+	for r in RW:
+		for c in C:
+			var pts := _hex_pts(c, r)
+			for i in 6:
+				_seg(pts[i], pts[(i + 1) % 6], 0.03, Color(0.08, 0.06, 0.02, 0.35))
+	for v in reach.keys():
+		_tri_fan(_hex_pts(v.x, v.y, 0.98), Color(1.0, 0.9, 0.4, 0.22))
+	if active.x >= 0:
+		_tri_fan(_hex_pts(active.x, active.y, 0.98), Color(0.75, 1.0, 0.25, 0.3))
+	if hover.x >= 0:
+		_tri_fan(_hex_pts(hover.x, hover.y, 0.98), Color(1, 1, 1, 0.16))
+	# золота межа доступної зони
+	var cells := reach.duplicate()
+	if active.x >= 0:
+		cells[active] = 0
+	var cnt := {}; var seg := {}
+	for v in cells.keys():
+		var pts := _hex_pts(v.x, v.y)
+		for i in 6:
+			var a: Vector3 = pts[i]; var b: Vector3 = pts[(i + 1) % 6]
+			var k := "%d,%d,%d,%d" % [roundi(a.x * 100), roundi(a.z * 100), roundi(b.x * 100), roundi(b.z * 100)]
+			var k2 := "%d,%d,%d,%d" % [roundi(b.x * 100), roundi(b.z * 100), roundi(a.x * 100), roundi(a.z * 100)]
+			if cnt.has(k2):
+				cnt[k2] += 1
+			else:
+				cnt[k] = 1; seg[k] = [a, b]
+	for k in cnt:
+		if cnt[k] == 1:
+			_seg(seg[k][0], seg[k][1], 0.24, Color(1.0, 0.8, 0.2, 0.35))
+			_seg(seg[k][0], seg[k][1], 0.09, Color(1.0, 0.86, 0.3, 1.0))
+	if show_cursor and cursor.x >= 0:
+		var cp := _hex_pts(cursor.x, cursor.y, 0.92)
+		for i in 6:
+			_seg(cp[i], cp[(i + 1) % 6], 0.1, Color("#9cd0ff"))
+	hl_mesh.surface_end()

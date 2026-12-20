@@ -9,6 +9,7 @@ var lvl_spin: SpinBox
 var preview: RichTextLabel
 var battle: Control
 var races: Array = []
+var menu_bg: TextureRect
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -61,7 +62,7 @@ static func make_theme() -> Theme:
 	return th
 
 func _build_setup() -> void:
-	var bg := TextureRect.new(); bg.texture = Db.tex("bg_menu")
+	var bg := TextureRect.new(); bg.texture = Db.tex("bg_menu"); menu_bg = bg
 	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	add_child(bg); bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -111,7 +112,7 @@ func _build_setup() -> void:
 	go.pressed.connect(_start)
 	setup_box.add_child(go)
 	var help := Label.new()
-	help.text = "Миша: ліва кнопка — хід, атака, вибір; права — скасувати заклинання; наведення показує характеристики. Клавіатура: стрілки — курсор, Enter/пробіл — дія, D — захист, W — чекати, A — автобій, 1–8 — заклинання, Esc — скасувати, F11 або Alt+Enter — повний екран. Геймпад: хрестовина — курсор, A — дія, B — скасувати, X — захист, Y — чекати, LB/RB — заклинання, LT/RT — автобій. F11 — повний екран."
+	help.text = "Камера: Q/E або середня кнопка миші — обертати, коліщатко — наближати, правий стік на геймпаді. Миша: ліва кнопка — хід, атака, вибір; права — скасувати заклинання; наведення показує характеристики. Клавіатура: стрілки — курсор, Enter/пробіл — дія, D — захист, W — чекати, A — автобій, 1–8 — заклинання, Esc — скасувати, F11 або Alt+Enter — повний екран. Геймпад: хрестовина — курсор, A — дія, B — скасувати, X — захист, Y — чекати, LB/RB — заклинання, LT/RT — автобій. F11 — повний екран."
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	help.add_theme_font_size_override("font_size", 15)
 	setup_box.add_child(help)
@@ -127,11 +128,14 @@ func _shot() -> void:
 	get_viewport().get_texture().get_image().save_png("/tmp/zv_setup.png")
 	land_opt.select(3); _fill_groups(); grp_opt.select(2); army_opt.select(1)
 	_start()
-	await get_tree().create_timer(3.5).timeout
+	await get_tree().create_timer(6.0).timeout
 	get_viewport().get_texture().get_image().save_png("/tmp/zv_battle.png")
 	battle.click_hex(Vector2i(3, 3))
-	await get_tree().create_timer(1.5).timeout
+	await get_tree().create_timer(2.5).timeout
 	get_viewport().get_texture().get_image().save_png("/tmp/zv_battle2.png")
+	battle.view.orbit(25, -14, -9)
+	await get_tree().create_timer(1.0).timeout
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_battle3.png")
 	get_tree().quit()
 
 var _tests := 0
@@ -209,6 +213,7 @@ func _start() -> void:
 	battle.hero_int = 2 + lv
 	battle.mana_max = 20 + 4 * (lv - 1) + 2 * battle.hero_int
 	setup_box.get_parent().get_parent().visible = false
+	menu_bg.visible = false
 	battle.visible = true
 	var R: Dictionary = Db.REGS[land_opt.selected]
 	battle.start(_army(), _foe().st, "%s — %s" % [R.name, _foe().n])
@@ -221,6 +226,7 @@ func _on_finished(_res: String) -> void:
 			get_tree().quit(); return
 		_autotest(); return
 	battle.visible = false
+	menu_bg.visible = true
 	setup_box.get_parent().get_parent().visible = true
 
 func _unhandled_input(e: InputEvent) -> void:
