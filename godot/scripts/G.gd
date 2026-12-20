@@ -87,12 +87,14 @@ func new_game() -> void:
 func exp_next() -> int:
 	return 300 * lvl * lvl
 
+const LVL_LEAD := 120   # нагорода за рівень (утричі більша)
+
 func add_exp(v: int) -> String:
 	exp += v
 	var msg := ""
 	while exp >= exp_next():
-		exp -= exp_next(); lvl += 1; lead += 40
-		msg += " Новий рівень %d! Лідерство +40." % lvl
+		exp -= exp_next(); lvl += 1; lead += LVL_LEAD
+		msg += " Новий рівень %d! Лідерство +%d." % [lvl, LVL_LEAD]
 	return msg
 
 func has_save() -> bool:

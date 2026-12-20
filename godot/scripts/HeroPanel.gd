@@ -122,9 +122,9 @@ func refresh() -> void:
 		btn.tooltip_text = ("%s: %s" % [G.item(id).n, G.ds_of(id)]) if id != "" else "Слот «%s» порожній" % _slot_name(sl)
 		_paint(btn, Color(_rar(id).c) if id != "" else Color("#6a5a40"), sel == "eq:" + sl or tab == sl)
 	# характеристики
-	var hp := 150 + 40 * G.lvl
+	var hp := 3 * (150 + 40 * G.lvl)
 	stats_lbl.text = "[color=#bfb39a]Особисто:[/color] здоров’я [b]%d[/b], атака [b]%d[/b], захист [b]%d[/b]\n[color=#bfb39a]Усім військам:[/color] атака [b]+%d[/b], захист [b]+%d[/b], швидкість [b]+%d[/b], крит [b]+%d%%[/b]\n[color=#bfb39a]Лідерство[/color] [b]%d[/b]   [color=#bfb39a]Інтелект[/color] [b]%d[/b]   [color=#bfb39a]Мана[/color] [b]%d[/b]   [color=#bfb39a]Заклинання[/color] [b]+%d%%[/b]" % [
-		hp, 8 + G.lvl, 8 + G.lvl, int(b.atk), int(b.def), int(b.spd), roundi(b.crit * 100), G.lead_total(), 2 + G.lvl + int(b.int), 20 + 4 * (G.lvl - 1) + 2 * (2 + G.lvl + int(b.int)) + int(b.mana), roundi(b.spell * 100)]
+		hp, 3 * (8 + G.lvl), 3 * (8 + G.lvl), int(b.atk), int(b.def), int(b.spd), roundi(b.crit * 100), G.lead_total(), 2 + G.lvl + int(b.int), 20 + 4 * (G.lvl - 1) + 2 * (2 + G.lvl + int(b.int)) + int(b.mana), roundi(b.spell * 100)]
 	# вкладки
 	for c in tabs_box.get_children(): c.queue_free()
 	var cnt := {}

@@ -85,7 +85,8 @@ func _make_map() -> void:
 
 func _hero_stats(lv: int) -> void:
 	var c: Dictionary = Db.U.captain
-	c.hp = 150 + 40 * lv; c.a = 8 + lv; c.d = 8 + lv; c.dmg = [12 + 3 * lv, 18 + 4 * lv]
+	# характеристики героя потроєні
+	c.hp = 3 * (150 + 40 * lv); c.a = 3 * (8 + lv); c.d = 3 * (8 + lv); c.dmg = [3 * (12 + 3 * lv), 3 * (18 + 4 * lv)]
 	battle.hero_int = 2 + lv
 	battle.mana_max = 20 + 4 * (lv - 1) + 2 * battle.hero_int
 
@@ -208,6 +209,8 @@ func _build_setup() -> void:
 		_shot.call_deferred()
 	if "--lineup" in OS.get_cmdline_user_args():
 		_lineup.call_deferred()
+	if "--tipshot" in OS.get_cmdline_user_args():
+		_tipshot.call_deferred()
 	if "--beastshot" in OS.get_cmdline_user_args():
 		_beastshot.call_deferred()
 	if "--resptest" in OS.get_cmdline_user_args():
@@ -232,6 +235,29 @@ func _lineup() -> void:
 	v.dist = 20.0; v.update_camera()
 	await get_tree().create_timer(1.5).timeout
 	get_viewport().get_texture().get_image().save_png("/tmp/zv_lineup.png")
+	get_tree().quit()
+
+func _tipshot() -> void:
+	await get_tree().create_timer(0.5).timeout
+	_hero_stats(3)
+	setup_box.get_parent().get_parent().visible = false; menu_bg.visible = false
+	battle.visible = true; battle.set_world(true)
+	battle.start([["vampire", 5], ["archer", 10]], [["wolf", 8]], "tip")
+	await get_tree().create_timer(1.0).timeout
+	battle.info(battle.units[0])
+	await get_tree().create_timer(0.3).timeout
+	var cap: BUnit = null
+	for u in battle.units: if u.t == "captain": cap = u
+	print("HERO hp ", Db.U.captain.hp, " a ", Db.U.captain.a, " dmg ", Db.U.captain.dmg)
+	# шукаємо слово здібності в рядку підказки і наводимо мишу
+	for x in range(400, 980, 12):
+		var ev := InputEventMouseMotion.new(); ev.position = Vector2(x, 61); ev.global_position = ev.position
+		get_viewport().push_input(ev)
+		await get_tree().process_frame
+		if battle.hint_lbl.get_tooltip(Vector2(x, 61) - battle.hint_lbl.global_position) != "":
+			print("TIP at ", x, ": ", battle.hint_lbl.get_tooltip(Vector2(x, 61) - battle.hint_lbl.global_position)); break
+	await get_tree().create_timer(1.6).timeout
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_tip.png")
 	get_tree().quit()
 
 func _beastshot() -> void:

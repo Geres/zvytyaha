@@ -872,13 +872,12 @@ func _fill_castle(focus_t := "") -> void:
 		var ic := TextureRect.new(); ic.texture = Db.fig_tex(t, "me"); ic.custom_minimum_size = Vector2(56, 56)
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; row.add_child(ic)
 		var info := RichTextLabel.new(); info.bbcode_enabled = true; info.fit_content = true; info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info.add_theme_font_size_override("normal_font_size", 15); info.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var abl := []
-		for a in Db.abl_list(t): abl.append(str(a[0]) if a is Array else str(a))
+		info.add_theme_font_size_override("normal_font_size", 15); info.mouse_filter = Control.MOUSE_FILTER_PASS
+		var abl_s := Db.abl_bb(t, "#c8b888")
 		var have := have_of(t); var mx := max_of(t)
 		var full := have == 0 and G.army.size() >= MAX_STACKS
-		info.text = "[b]%s[/b]  %d/%d\n[color=#bfb39a]%s · здоров’я %d, атака %d, захист %d · шкода %d–%d · %d зол.%s[/color]\n[color=#9c917c]%s[/color]" % [u.n, have, mx, Db.race_name(u.race), int(u.hp), int(u.a), int(u.d), int(u.dmg[0]), int(u.dmg[1]), int(u.price),
-			" · немає вільного загону" if full else "", ", ".join(abl) if abl.size() else "без здібностей"]
+		info.text = "[b]%s[/b]  %d/%d\n[color=#bfb39a]%s · здоров’я %d, атака %d, захист %d · шкода %d–%d · %d зол.%s[/color]\n%s" % [u.n, have, mx, Db.race_name(u.race), int(u.hp), int(u.a), int(u.d), int(u.dmg[0]), int(u.dmg[1]), int(u.price),
+			" · немає вільного загону" if full else "", abl_s if abl_s != "" else "без здібностей"]
 		row.add_child(info)
 		var can := can_hire(t)
 		for opt in [["+1", 1], ["+5", 5], ["Макс", 999999]]:

@@ -70,6 +70,15 @@ func align_of(t: String) -> String:
 func has_ab(t: String, a: String) -> bool:
 	return U[t].ab.has(a)
 
+# назви здібностей із підказкою при наведенні (BBCode для RichTextLabel)
+func abl_bb(t: String, col := "#d8c48a") -> String:
+	var out := []
+	for a in U[t].ab:
+		if ABL.has(a):
+			var desc := String(ABL[a][1]).replace("[", "(").replace("]", ")")
+			out.append("[hint=%s: %s][color=%s][u]%s[/u][/color][/hint]" % [ABL[a][0], desc, col, ABL[a][0]])
+	return ", ".join(out)
+
 func abl_list(t: String) -> Array:
 	var out := []
 	for a in U[t].ab:

@@ -34,7 +34,7 @@ var board: Node2D
 var unit_layer: Node2D
 var fx_layer: Node2D
 var log_box: RichTextLabel
-var hint_lbl: Label
+var hint_lbl: RichTextLabel
 var me_box: RichTextLabel
 var foe_box: RichTextLabel
 var order_box: HBoxContainer
@@ -68,10 +68,9 @@ func _build_ui() -> void:
 	add_child(top)
 	var lt := Label.new(); lt.text = "Черга ходів:"; top.add_child(lt)
 	order_box = HBoxContainer.new(); top.add_child(order_box)
-	hint_lbl = Label.new()
-	hint_lbl.position = Vector2(26, 54); hint_lbl.size = Vector2(950, 30)
-	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint_lbl.add_theme_font_size_override("font_size", 16)
+	hint_lbl = RichTextLabel.new(); hint_lbl.bbcode_enabled = true; hint_lbl.scroll_active = false
+	hint_lbl.position = Vector2(26, 50); hint_lbl.size = Vector2(950, 38)
+	hint_lbl.add_theme_font_size_override("normal_font_size", 15)
 	add_child(hint_lbl)
 
 	var acts := HBoxContainer.new()
@@ -665,12 +664,10 @@ func _spell(id: String) -> Dictionary:
 
 func info(u: BUnit, extra := "") -> void:
 	var t := U(u)
-	var ab := []
-	for a in Db.abl_list(u.t):
-		ab.append(a[0])
-	hint = "%s ×%d: атака %d, захист %d, шкода %d–%d, HP %d, швидкість %d, ініціатива %d%s%s. %s" % [
+	var ab := Db.abl_bb(u.t)
+	hint = "[b]%s[/b] ×%d: атака %d, захист %d, шкода %d–%d, HP %d, швидкість %d, ініціатива %d%s%s. %s" % [
 		u.name(), u.count, atk_of(u), def_of(u), t.dmg[0], t.dmg[1], t.hp, spd(u), t.init,
-		(", постріли %d" % u.shots) if u.shots > 0 else "", (". " + ", ".join(ab)) if ab.size() else "", extra]
+		(", постріли %d" % u.shots) if u.shots > 0 else "", (". Здібності (наведіть): " + ab) if ab != "" else "", extra]
 	refresh()
 
 func _on_def() -> void:
@@ -937,5 +934,7 @@ func _army_text(side: String) -> String:
 		out += "[b]%s[/b]  %d/%d  [color=%s]%d%%[/color]%s\n" % [u.name(), u.count, u.n0, col, roundi(f * 100), mor]
 		if side == "me" and (u.count < u.n0 or u.top < u.hp_max()):
 			out += "   [color=#ff8a7a][font_size=13]⚕ полягло %d, поранений %d/%d HP[/font_size][/color]\n" % [u.n0 - u.count, u.top, u.hp_max()]
+		var ab := Db.abl_bb(u.t, "#b8a878")
+		if ab != "": out += "   [font_size=12]%s[/font_size]\n" % ab
 	return out
 
