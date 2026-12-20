@@ -188,6 +188,8 @@ func _build_setup() -> void:
 		_autotest.call_deferred()
 	if "--shot" in OS.get_cmdline_user_args():
 		_shot.call_deferred()
+	if "--lineup" in OS.get_cmdline_user_args():
+		_lineup.call_deferred()
 	if "--beastshot" in OS.get_cmdline_user_args():
 		_beastshot.call_deferred()
 	if "--landshot" in OS.get_cmdline_user_args():
@@ -195,13 +197,30 @@ func _build_setup() -> void:
 	if "--mapshot" in OS.get_cmdline_user_args():
 		_mapshot.call_deferred()
 
+func _lineup() -> void:
+	await get_tree().create_timer(0.5).timeout
+	setup_box.get_parent().get_parent().visible = false; menu_bg.visible = false
+	battle.visible = true; battle.set_world(true)
+	battle.start([["archer", 1]], [["archer", 1]], "lineup")
+	var v = battle.view
+	var ts := ["eagle", "roc", "griffin", "bat", "ent", "ballista", "flamecannon", "ghost", "banshee", "reddragon"]
+	for i in ts.size():
+		var spec: Dictionary = v._model(ts[i])
+		var m: Node3D = v._make_model(spec)
+		m.position = v.hex_pos(3 + (i % 5) * 2, 3 + (i / 5) * 3); v.add_child(m); m.rotation.y = PI * 0.3
+		v.play(m, spec.idle, true)
+	v.dist = 16.0; v.update_camera()
+	await get_tree().create_timer(1.5).timeout
+	get_viewport().get_texture().get_image().save_png("/tmp/zv_lineup.png")
+	get_tree().quit()
+
 func _beastshot() -> void:
 	await get_tree().create_timer(0.5).timeout
 	_hero_stats(5)
 	setup_box.get_parent().get_parent().visible = false; menu_bg.visible = false
 	battle.visible = true; battle.set_world(true)
-	var sets := [[[["wolf", 10], ["bear", 5], ["unicorn", 4], ["raptor", 8], ["spider", 9]], [["reddragon", 1], ["hydra", 1], ["rhino", 3], ["giantbee", 12], ["scorp", 6]]],
-		[[["panther", 6], ["mammoth", 2], ["nightmare", 3], ["rat", 20], ["drake", 3]], [["golddragon", 1], ["basilisk", 3], ["snapper", 3], ["hound", 6], ["cerberus", 2]]]]
+	var sets := [[[["eagle", 10], ["griffin", 5], ["ent", 2], ["ballista", 2], ["bat", 9]], [["reddragon", 1], ["ghost", 6], ["banshee", 3], ["wraith", 4], ["roc", 2]]],
+		[[["treant", 6], ["flamecannon", 2], ["drake", 3], ["frostdragon", 1], ["golddragon", 1]], [["dragon", 1], ["bonedragon", 1], ["greendragon", 1], ["wyvern", 3], ["pegasus", 2]]]]
 	for i in sets.size():
 		battle.start(sets[i][0], sets[i][1], "звірі")
 		await get_tree().create_timer(2.0).timeout

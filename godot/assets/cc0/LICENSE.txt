@@ -1,0 +1,6 @@
+Моделі з каталогу CC0 https://github.com/oosawak/cc0-monsters (автор каталогу перевірив ліцензію CC0 на сторінках-джерелах):
+- eagle.glb — «Animated Animales Low Poly», OpenGameArt, CC0
+- bat.glb — «Textured Cute Monster Pack», OpenGameArt, CC0
+- forest_monster.glb — «Forest Monster», OpenGameArt, CC0
+- lowpoly_dragon.glb — «Low Poly Dragon», Grab3D, CC0
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/

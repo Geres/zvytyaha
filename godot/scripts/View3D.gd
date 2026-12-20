@@ -172,6 +172,17 @@ func _model(t: String) -> Dictionary:
 	var res := {"kind": "sprite"}
 	if t == "captain":
 		return {"kind": "model", "file": "Knight", "keep": ["1H_Sword", "Badge_Shield"], "idle": "Idle", "atk": "1H_Melee_Attack_Slice_Diagonal", "n": 1, "scale": 0.72, "tint": Color(0.75, 0.55, 0.85)}
+	if EXTRA.has(t):
+		var e: Dictionary = EXTRA[t]
+		var c2: String = e.cls
+		return {"kind": "model", "beast": true, "path": e.path, "tint": Color(e.tint) if e.has("tint") else Color.WHITE, "mats": e.get("mats", {}),
+			"gray": e.get("gray", false), "len": {"s": 0.85, "m": 1.45, "b": 1.85, "h": 2.7, "x": 3.3}[c2], "n": {"s": 3, "m": 2, "b": 2, "h": 1, "x": 1}[c2],
+			"fly": e.get("fly", false), "idle": "Flying" if e.get("fly", false) else "Idle", "atk": "Attack", "scale": {"s": 0.35, "m": 0.45, "b": 0.6, "h": 0.8, "x": 0.95}[c2]}
+	if GHOSTS.has(t):
+		var g: Array = GHOSTS[t]
+		return {"kind": "model", "file": g[0], "weapon": g[1], "keep": [], "idle": "Idle", "atk": g[2], "n": 2, "scale": 0.5, "tint": Color.WHITE, "ghost": Color(g[3])}
+	if t in ["ballista", "flamecannon"]:
+		return {"kind": "model", "siege": t, "idle": "", "atk": "", "n": 1, "scale": 0.6, "tint": Color.WHITE}
 	if BEASTS.has(t):
 		var b: Array = BEASTS[t]
 		var cls: String = b[2] if b.size() > 2 else "m"
@@ -233,10 +244,80 @@ const BEASTS := {
 	"reddragon": ["Trex", "#d04030", "x"], "golddragon": ["Trex", "#e0b040", "x"], "dragon": ["Trex", "#3a3a48", "x"],
 	"frostdragon": ["Trex", "#a8d0ff", "x"], "bonedragon": ["Trex", "#e8e0c8", "x"],
 }
+# інші створіння (каталог CC0 oosawak/cc0-monsters): кольори задаємо за назвами матеріалів
+const EXTRA := {
+	"eagle": {"path": "res://assets/cc0/eagle.glb", "cls": "m", "fly": true, "mats": {"Wings": "#6a4a2a", "Head": "#f2efe6", "Beak": "#e8b830", "Claws": "#e8b830"}},
+	"roc": {"path": "res://assets/cc0/eagle.glb", "cls": "h", "fly": true, "mats": {"Wings": "#8a5a32", "Head": "#d8a868", "Beak": "#e8b830", "Claws": "#6a5a40"}},
+	"griffin": {"path": "res://assets/cc0/eagle.glb", "cls": "b", "fly": true, "mats": {"Wings": "#c8a048", "Head": "#f4ecd8", "Beak": "#e8b830", "Claws": "#8a6a3a"}},
+	"bat": {"path": "res://assets/cc0/bat.glb", "cls": "s", "fly": true, "mats": {"Texture": "#4a3848"}},
+	"ent": {"path": "res://assets/cc0/forest_monster.glb", "cls": "h", "mats": {"Monster": "#6a4a2c", "Tree": "#3a7a34"}},
+	"treant": {"path": "res://assets/cc0/forest_monster.glb", "cls": "b", "mats": {"Monster": "#8a6a3c", "Tree": "#5a9a3a"}},
+	"drake": {"path": "res://assets/cc0/lowpoly_dragon.glb", "cls": "b", "fly": true, "gray": true, "tint": "#e07040"},
+	"wyvern": {"path": "res://assets/cc0/lowpoly_dragon.glb", "cls": "b", "fly": true, "gray": true, "tint": "#7aa84a"},
+	"greendragon": {"path": "res://assets/cc0/lowpoly_dragon.glb", "cls": "x", "fly": true, "gray": true, "tint": "#4ab04a"},
+	"reddragon": {"path": "res://assets/cc0/lowpoly_dragon.glb", "cls": "x", "fly": true},
+	"golddragon": {"path": "res://assets/cc0/lowpoly_dragon.glb", "cls": "x", "fly": true, "gray": true, "tint": "#f0c040"},
+	"dragon": {"path": "res://assets/cc0/lowpoly_dragon.glb", "cls": "x", "fly": true, "gray": true, "tint": "#4a4458"},
+	"frostdragon": {"path": "res://assets/cc0/lowpoly_dragon.glb", "cls": "x", "fly": true, "gray": true, "tint": "#b0d8ff"},
+	"bonedragon": {"path": "res://assets/cc0/lowpoly_dragon.glb", "cls": "x", "fly": true, "gray": true, "tint": "#ece4cc"},
+}
+# привиди: скелети KayKit, напівпрозорі й світні
+const GHOSTS := {"ghost": ["Skeleton_Minion", "Skeleton_Blade", "1H_Melee_Attack_Slice_Diagonal", "#9ad8ff"],
+	"banshee": ["Skeleton_Mage", "Skeleton_Staff", "Spellcast_Shoot", "#b8ffd0"], "wraith": ["Skeleton_Warrior", "Skeleton_Axe", "1H_Melee_Attack_Chop", "#a088d8"]}
+
+var _gray_cache := {}
+func _gray_tex(t: Texture2D) -> Texture2D:
+	if not _gray_cache.has(t):
+		var im := t.get_image()
+		if im.is_compressed(): im.decompress()
+		im.convert(Image.FORMAT_RGBA8)
+		for y in im.get_height():
+			for x in im.get_width():
+				var c := im.get_pixel(x, y); var l := c.r * 0.35 + c.g * 0.45 + c.b * 0.2
+				l = clampf(0.25 + l * 1.1, 0.0, 1.0)
+				im.set_pixel(x, y, Color(l, l, l, c.a))
+		_gray_cache[t] = ImageTexture.create_from_image(im)
+	return _gray_cache[t]
+
+# облогові машини з простих фігур
+func _siege(kind: String) -> Node3D:
+	var root := Node3D.new()
+	var wood := StandardMaterial3D.new(); wood.albedo_color = Color("#8a5a32")
+	var dark := StandardMaterial3D.new(); dark.albedo_color = Color("#5a3a22")
+	var iron := StandardMaterial3D.new(); iron.albedo_color = Color("#4a4a52"); iron.metallic = 0.6; iron.roughness = 0.4
+	var body := Node3D.new(); body.name = "Body"; root.add_child(body)
+	var add := func(mesh: Mesh, mat: Material, pos: Vector3, rot := Vector3.ZERO, parent: Node3D = body) -> MeshInstance3D:
+		var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.material_override = mat; mi.position = pos; mi.rotation_degrees = rot; parent.add_child(mi); return mi
+	var base := BoxMesh.new(); base.size = Vector3(0.7, 0.14, 1.2)
+	add.call(base, wood, Vector3(0, 0.32, 0))
+	for sx in [-0.42, 0.42]:
+		for sz in [-0.4, 0.4]:
+			var wh := CylinderMesh.new(); wh.top_radius = 0.22; wh.bottom_radius = 0.22; wh.height = 0.08
+			add.call(wh, dark, Vector3(sx, 0.22, sz), Vector3(0, 0, 90))
+	if kind == "ballista":
+		var stock := BoxMesh.new(); stock.size = Vector3(0.14, 0.12, 1.3)
+		add.call(stock, dark, Vector3(0, 0.55, 0.05), Vector3(-12, 0, 0))
+		var post := BoxMesh.new(); post.size = Vector3(0.12, 0.3, 0.12)
+		add.call(post, wood, Vector3(0, 0.45, -0.1))
+		for sd in [-1, 1]:
+			var arm := BoxMesh.new(); arm.size = Vector3(0.62, 0.07, 0.07)
+			add.call(arm, wood, Vector3(sd * 0.32, 0.66, 0.5), Vector3(0, sd * 28, 0))
+		var bolt := CylinderMesh.new(); bolt.top_radius = 0.025; bolt.bottom_radius = 0.025; bolt.height = 1.0
+		add.call(bolt, iron, Vector3(0, 0.66, 0.2), Vector3(90, 0, 0))
+	else:
+		var barrel := CylinderMesh.new(); barrel.top_radius = 0.16; barrel.bottom_radius = 0.22; barrel.height = 1.1
+		add.call(barrel, iron, Vector3(0, 0.62, 0.15), Vector3(78, 0, 0))
+		var ring := TorusMesh.new(); ring.inner_radius = 0.14; ring.outer_radius = 0.22
+		var fire := StandardMaterial3D.new(); fire.albedo_color = Color("#ff7a20"); fire.emission_enabled = true; fire.emission = Color("#ff5a10"); fire.emission_energy_multiplier = 2.0
+		add.call(ring, fire, Vector3(0, 0.74, 0.69), Vector3(78, 0, 0))
+		var tank := CylinderMesh.new(); tank.top_radius = 0.18; tank.bottom_radius = 0.18; tank.height = 0.4
+		add.call(tank, dark, Vector3(0, 0.55, -0.42))
+	return root
+
 # які кліпи шукати у звірів замість кліпів KayKit
 const ANIM_ALT := {"Idle": ["Idle", "Flying"], "Running_A": ["Gallop", "Run", "Walk", "Flying"], "Walking_A": ["Walk", "Run", "Flying"],
-	"Attack": ["Attack", "Attack_Headbutt", "Attack_Kick"], "Death_A": ["Death"], "Hit_A": ["Idle_HitReact_Left", "HitReact", "Jump"],
-	"Cheer": ["Jump_ToIdle", "Jump_toIdle", "Jump", "Attack"], "Eating": ["Eating", "Idle"]}
+	"Attack": ["Attack", "Attack_Headbutt", "Attack_Kick", "Bite_Front"], "Death_A": ["Death", "Dying", "Die"], "Hit_A": ["Idle_HitReact_Left", "HitReact", "HitRecieve", "Jump"],
+	"Cheer": ["Jump_ToIdle", "Jump_toIdle", "Jump", "Attack"], "Eating": ["Eating", "Idle"], "Flying": ["Flying", "fly", "Idle"]}
 
 func _beast(spec: Dictionary) -> Node3D:
 	var holder := Node3D.new()
@@ -272,9 +353,23 @@ func _beast(spec: Dictionary) -> Node3D:
 	inst.scale = inst.scale * k
 	inst.position.y = (0.9 if spec.fly else 0.0)
 	holder.set_meta("box", box.size * k)
+	if spec.fly:
+		var y0 := inst.position.y
+		var bt := inst.create_tween().set_loops()
+		bt.tween_property(inst, "position:y", y0 + 0.18, 1.0 + randf() * 0.4).set_trans(Tween.TRANS_SINE)
+		bt.tween_property(inst, "position:y", y0, 1.0 + randf() * 0.4).set_trans(Tween.TRANS_SINE)
+	var mats: Dictionary = spec.get("mats", {})
 	for mi in meshes:
 		for si in mi.mesh.get_surface_count():
 			var mat = mi.get_active_material(si)
+			if mat is StandardMaterial3D and (mats.size() > 0 or spec.get("gray", false)):
+				var m3: StandardMaterial3D = mat.duplicate()
+				var nm3 := String(mat.resource_name)
+				if mats.has(nm3): m3.albedo_color = Color(mats[nm3])
+				if spec.get("gray", false) and m3.albedo_texture:
+					m3.albedo_texture = _gray_tex(m3.albedo_texture); m3.albedo_color = spec.tint * 1.25
+				mi.set_surface_override_material(si, m3)
+				continue
 			if mat is StandardMaterial3D and spec.tint != Color.WHITE:
 				var nm: String = String(mat.resource_name).to_lower()
 				if nm.find("eye") >= 0 or nm.find("nose") >= 0 or nm.find("hoove") >= 0 or nm.find("black") >= 0: continue
@@ -296,6 +391,8 @@ func _find_all(n: Node, cls: String, out: Array) -> void:
 func _make_model(spec: Dictionary) -> Node3D:
 	if spec.get("beast", false):
 		return _beast(spec)
+	if spec.has("siege"):
+		var sg := _siege(spec.siege); sg.scale = Vector3.ONE * 1.25; return sg
 	var inst := _scene("chars/%s.glb" % spec.file).instantiate() as Node3D
 	_crisp(inst)
 	var meshes := []; _find_all(inst, "MeshInstance3D", meshes)
@@ -316,16 +413,25 @@ func _make_model(spec: Dictionary) -> Node3D:
 			sk[0].add_child(ba)
 			ba.add_child(_scene("chars/%s.gltf" % spec.weapon).instantiate())
 	inst.scale = Vector3.ONE * spec.scale
+	if spec.has("ghost"):
+		var gm := StandardMaterial3D.new(); gm.albedo_color = Color(spec.ghost, 0.5); gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		gm.emission_enabled = true; gm.emission = spec.ghost; gm.emission_energy_multiplier = 0.9; gm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		for mi in inst.find_children("*", "MeshInstance3D", true, false):
+			mi.material_override = gm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var holder := Node3D.new(); holder.add_child(inst); inst.position.y = 0.35
+		var tw := inst.create_tween().set_loops(); tw.tween_property(inst, "position:y", 0.55, 1.2).set_trans(Tween.TRANS_SINE); tw.tween_property(inst, "position:y", 0.35, 1.2).set_trans(Tween.TRANS_SINE)
+		return holder
 	return inst
 
 func _anim(m: Node3D) -> AnimationPlayer:
 	var a := []; _find_all(m, "AnimationPlayer", a)
 	return a[0] if a.size() > 0 else null
 
-func play(m: Node3D, name: String, loop := false, speed := 1.0) -> void:
+func play(m: Node3D, name: String, loop := false, speed := 1.0) -> bool:
+	if name == "": return false
 	var ap := _anim(m)
 	if ap == null:
-		return
+		return false
 	if not ap.has_animation(name):
 		var found := ""
 		var alts: Array = ANIM_ALT.get(name, [])
@@ -339,11 +445,12 @@ func play(m: Node3D, name: String, loop := false, speed := 1.0) -> void:
 					found = an; break
 			if found != "": break
 		if found == "":
-			return
+			return false
 		name = found
 	var an := ap.get_animation(name)
 	an.loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE
 	ap.play(name, 0.15, speed)
+	return true
 
 # ---------- загони ----------
 const OFFS := [Vector3(0.36, 0, -0.42), Vector3(-0.44, 0, 0.0), Vector3(0.36, 0, 0.42)]
@@ -461,7 +568,11 @@ func update_unit(u) -> void:
 
 func _kill_model(m: Node3D) -> void:
 	m.set_meta("dying", true)
-	play(m, "Death_A")
+	if not play(m, "Death_A"):
+		# немає кліпу смерті: падає на бік і осідає
+		var td: Tween = m.create_tween().set_parallel()
+		td.tween_property(m, "rotation:z", PI * 0.5, 0.6).set_trans(Tween.TRANS_QUAD)
+		td.tween_property(m, "position:y", m.position.y - 0.25, 0.9)
 	var tw: Tween = m.create_tween(); tw.tween_interval(1.3); tw.tween_callback(func(): m.visible = false)
 
 func set_active(u) -> void:
@@ -495,8 +606,15 @@ func attack(a, b) -> void:
 	var s: Dictionary = squads[a]
 	face_to(a, b)
 	if s.spec.kind == "model":
+		var dv: Vector3 = (squads[b].root.position - s.root.position).normalized() * 0.45
 		for m in s.models:
-			if m.visible: play(m, s.spec.atk, false, 1.25)
+			if m.visible and not play(m, s.spec.atk, false, 1.25):
+				# немає кліпу атаки: ривок уперед і назад
+				var p0: Vector3 = m.position
+				var tl: Tween = m.create_tween(); tl.tween_property(m, "position", p0 + dv, 0.14).set_trans(Tween.TRANS_QUAD); tl.tween_property(m, "position", p0, 0.22)
+				if s.spec.has("siege"):
+					var bd: Node3D = m.get_node_or_null("Body")
+					if bd: var tr: Tween = bd.create_tween(); tr.tween_property(bd, "position:z", -0.2, 0.06); tr.tween_property(bd, "position:z", 0.0, 0.3)
 		await get_tree().create_timer(0.45).timeout
 	else:
 		var d: Vector3 = (squads[b].root.position - s.root.position).normalized() * 0.5
@@ -520,8 +638,9 @@ func hit(u) -> void:
 	var s: Dictionary = squads[u]
 	if s.spec.kind == "model":
 		for m in s.models:
-			if m.visible and not m.has_meta("dying"):
-				play(m, "Hit_A", false, 1.3)
+			if m.visible and not m.has_meta("dying") and not play(m, "Hit_A", false, 1.3):
+				var r0: float = m.rotation.y
+				var th: Tween = m.create_tween(); th.tween_property(m, "rotation:y", r0 + 0.25, 0.07); th.tween_property(m, "rotation:y", r0 - 0.2, 0.08); th.tween_property(m, "rotation:y", r0, 0.1)
 		var tw: Tween = s.root.create_tween(); tw.tween_interval(0.6); tw.tween_callback(func(): idle(u))
 	else:
 		for m in s.models:
@@ -532,7 +651,9 @@ func shoot(a, b, magic: bool) -> void:
 	face_to(a, b)
 	if s.spec.kind == "model":
 		for m in s.models:
-			if m.visible: play(m, s.spec.atk, false, 1.2)
+			if m.visible and not play(m, s.spec.atk, false, 1.2) and s.spec.has("siege"):
+				var bd2: Node3D = m.get_node_or_null("Body")
+				if bd2: var tr2: Tween = bd2.create_tween(); tr2.tween_property(bd2, "position:z", -0.25, 0.06); tr2.tween_property(bd2, "position:z", 0.0, 0.35)
 	await get_tree().create_timer(0.3).timeout
 	var p0: Vector3 = s.root.position + Vector3(0, 0.8, 0)
 	var p1: Vector3 = squads[b].root.position + Vector3(0, 0.6, 0)
