@@ -649,7 +649,7 @@ func _pathtest() -> void:
 				var o: Dictionary = mp.objs[v]
 				var ok := false
 				if o.get("sea", false): ok = true
-				elif o.kind in ["bld", "castle", "portal", "foe", "fort", "harbor"]:
+				elif o.kind in ["bld", "castle", "portal", "foe", "fort", "harbor", "dungeon"]:
 					for i in 6:
 						if reach.has(mp.nbr(v, i)): ok = true
 					if reach.has(v): ok = true
