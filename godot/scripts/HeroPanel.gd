@@ -59,7 +59,7 @@ func _ready() -> void:
 	bl.add_theme_color_override("font_color", GOLD); bl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; head.add_child(bl)
 	var close := Button.new(); close.text = "Закрити (B)"; close.custom_minimum_size = Vector2(150, 42); close.pressed.connect(func(): closed.emit()); head.add_child(close)
 	tabs_box = HFlowContainer.new(); tabs_box.add_theme_constant_override("h_separation", 6); tabs_box.add_theme_constant_override("v_separation", 6); right.add_child(tabs_box)
-	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(0, 300); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var sc := ScrollContainer.new(); sc.follow_focus = true; sc.custom_minimum_size = Vector2(0, 300); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; right.add_child(sc)
 	grid = GridContainer.new(); grid.columns = 8; grid.add_theme_constant_override("h_separation", 8); grid.add_theme_constant_override("v_separation", 8); sc.add_child(grid)
 	# картка предмета

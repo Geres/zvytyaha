@@ -31,7 +31,6 @@ func _ready() -> void:
 	var pads := []
 	for d in Input.get_connected_joypads(): pads.append("%d:%s" % [d, Input.get_joy_name(d)])
 	print("JOYPADS at start: ", pads, " audio: ", AudioServer.output_device, " ", AudioServer.get_mix_rate(), " env SteamDeck=", OS.get_environment("SteamDeck"), " gamescope=", OS.get_environment("GAMESCOPE_WAYLAND_DISPLAY"))
-	Input.joy_connection_changed.connect(func(dev, con): print("JOYPAD ", dev, " ", Input.get_joy_name(dev), " connected=", con))
 	_build_padbar()
 	battle = preload("res://scripts/Battle.gd").new()
 	battle.visible = false

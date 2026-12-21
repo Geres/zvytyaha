@@ -23,7 +23,7 @@ func _ready() -> void:
 	head = RichTextLabel.new(); head.bbcode_enabled = true; head.fit_content = true; head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_theme_font_size_override("normal_font_size", 16); head.mouse_filter = Control.MOUSE_FILTER_IGNORE; hb.add_child(head)
 	var close := Button.new(); close.text = "Вийти (B)"; close.custom_minimum_size = Vector2(140, 42); close.pressed.connect(func(): closed.emit()); hb.add_child(close)
-	var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; vb.add_child(sc)
+	var sc := ScrollContainer.new(); sc.follow_focus = true; sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; vb.add_child(sc)
 	list = VBoxContainer.new(); list.size_flags_horizontal = Control.SIZE_EXPAND_FILL; list.add_theme_constant_override("separation", 8); sc.add_child(list)
 	refresh()
 

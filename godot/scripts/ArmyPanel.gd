@@ -23,7 +23,7 @@ func _ready() -> void:
 	var note := Label.new(); note.modulate = Color(1, 1, 1, 0.65); note.add_theme_font_size_override("font_size", 14)
 	note.text = "Характеристики вже з урахуванням рангу, навичок і спорядження. Порядок загонів визначає, де вони стануть на полі бою. Наведіть на здібність, щоб побачити, що вона дає."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(note)
-	var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; vb.add_child(sc)
+	var sc := ScrollContainer.new(); sc.follow_focus = true; sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; vb.add_child(sc)
 	list = VBoxContainer.new(); list.size_flags_horizontal = Control.SIZE_EXPAND_FILL; list.add_theme_constant_override("separation", 8); sc.add_child(list)
 	refresh()
 

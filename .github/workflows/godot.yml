@@ -7,7 +7,7 @@ on:
 permissions:
   contents: write
 env:
-  GODOT: 4.3-stable
+  GODOT: 4.7.1-stable
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -19,8 +19,8 @@ jobs:
           unzip -q Godot_v${GODOT}_linux.x86_64.zip
           mv Godot_v${GODOT}_linux.x86_64 godot-bin
           wget -q https://github.com/godotengine/godot/releases/download/${GODOT}/Godot_v${GODOT}_export_templates.tpz
-          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
-          unzip -q -j Godot_v${GODOT}_export_templates.tpz templates/linux_release.x86_64 templates/linux_debug.x86_64 templates/windows_release_x86_64.exe templates/windows_debug_x86_64.exe templates/macos.zip templates/web_nothreads_release.zip templates/web_nothreads_debug.zip templates/version.txt -d ~/.local/share/godot/export_templates/4.3.stable
+          mkdir -p ~/.local/share/godot/export_templates/4.7.1.stable
+          unzip -q -j Godot_v${GODOT}_export_templates.tpz templates/linux_release.x86_64 templates/linux_debug.x86_64 templates/windows_release_x86_64.exe templates/windows_debug_x86_64.exe templates/macos.zip templates/web_nothreads_release.zip templates/web_nothreads_debug.zip templates/version.txt -d ~/.local/share/godot/export_templates/4.7.1.stable
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'

@@ -196,7 +196,7 @@ func _check(label: String, key: String) -> void:
 	c.toggled.connect(func(on: bool): Snd.cfg[key] = on; Snd.apply(); Snd.emit_signal("changed"))
 
 func _scroll(h := 400) -> VBoxContainer:
-	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(640, h); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; box.add_child(sc)
+	var sc := ScrollContainer.new(); sc.follow_focus = true; sc.custom_minimum_size = Vector2(640, h); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; box.add_child(sc)
 	var vb := VBoxContainer.new(); vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; vb.add_theme_constant_override("separation", 6); sc.add_child(vb)
 	return vb
 

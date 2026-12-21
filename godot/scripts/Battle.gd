@@ -1762,3 +1762,7 @@ func _army_text(side: String) -> String:
 		if ab != "": out += "   [font_size=12]%s[/font_size]\n" % ab
 	return out
 
+
+## Godot 4.7: від'єднаний 3D-світ треба звільнити самим, інакше під час виходу він «висить»
+func _exit_tree() -> void:
+	if view and is_instance_valid(view) and view.get_parent() == null: view.free()

@@ -2017,7 +2017,7 @@ func open_castle() -> void:
 		var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 8); castle_pc.add_child(vb)
 		castle_head = RichTextLabel.new(); castle_head.bbcode_enabled = true; castle_head.fit_content = true
 		castle_head.add_theme_font_size_override("normal_font_size", 18); vb.add_child(castle_head)
-		var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; vb.add_child(sc)
+		var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.follow_focus = true; vb.add_child(sc)
 		castle_list = VBoxContainer.new(); castle_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL; castle_list.add_theme_constant_override("separation", 6); sc.add_child(castle_list)
 		# кнопки переносяться в другий рядок, щоб вікно не ставало ширшим за екран (Steam Deck)
 		var hbc := HFlowContainer.new(); hbc.add_theme_constant_override("h_separation", 8); hbc.add_theme_constant_override("v_separation", 6); vb.add_child(hbc)
@@ -3560,3 +3560,7 @@ func _input(e: InputEvent) -> void:
 			JOY_BUTTON_X: if not photo: auto_go()
 			JOY_BUTTON_LEFT_STICK: open_journal()
 			JOY_BUTTON_RIGHT_STICK: advisor()
+
+## Godot 4.7: від'єднаний 3D-світ треба звільнити самим, інакше під час виходу він «висить»
+func _exit_tree() -> void:
+	if world and is_instance_valid(world) and world.get_parent() == null: world.free()
