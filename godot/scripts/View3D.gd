@@ -74,7 +74,7 @@ func _env() -> void:
 		env.tonemap_mode = Environment.TONE_MAPPER_LINEAR; env.fog_enabled = false; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.3,0.3,0.3)
 	we.environment = env
 	add_child(we)
-	var sun := DirectionalLight3D.new()
+	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-50, -35, 0)
 	sun.light_color = Color("#fff1d6"); sun.light_energy = 1.0
 	sun.shadow_enabled = bool(Snd.cfg.shadows)
@@ -164,6 +164,67 @@ func pick(screen: Vector2) -> Vector2i:
 	return best if bd < HR else Vector2i(-1, -1)
 
 # ---------- вибір моделі для виду військ ----------
+## вигляд героя залежить від спорядження: зброя, щит, шолом і плащ
+func hero_spec() -> Dictionary:
+	var keep := []
+	var atk := "1H_Melee_Attack_Slice_Diagonal"
+	var wid: String = G.eq.get("weapon", "")
+	var wt := int(G.item(wid).tier) if wid != "" else 0
+	if G.hclass == "mage":
+		keep.append("2H_Staff" if wt >= 2 else "1H_Wand"); atk = "Spellcast_Shoot" if wt >= 2 else "1H_Melee_Attack_Stab"
+		if wt < 2: keep.append("Spellbook")
+	elif wt >= 3:
+		keep.append("2H_Sword"); atk = "2H_Melee_Attack_Slice"
+	elif wt == 2 and wid.ends_with("drake"):
+		keep.append("1H_Axe")
+	else:
+		keep.append("1H_Sword")
+	var sid: String = G.eq.get("shield", "")
+	if not "2H_Sword" in keep and not "2H_Staff" in keep:
+		var st := int(G.item(sid).tier) if sid != "" else 0
+		keep.append(["Badge_Shield", "Round_Shield", "Rectangle_Shield", "Spike_Shield", "Spike_Shield"][clampi(st, 0, 4)])
+	var show := []
+	if G.eq.get("helm", "") != "": show.append("Knight_Helmet")
+	if G.eq.get("cloak", "") != "": show.append("Knight_Cape")
+	var tint := Color(0.8, 0.88, 1.0)
+	var aid: String = G.eq.get("armor", "")
+	if aid != "": tint = [Color(0.8, 0.88, 1.0), Color(0.85, 0.9, 1.0), Color(0.75, 0.85, 1.0), Color(1.0, 0.85, 0.6), Color(1.0, 0.75, 0.45)][clampi(int(G.item(aid).tier), 0, 4)]
+	return {"kind": "model", "file": "Knight", "keep": keep, "show": show, "idle": "Idle", "atk": atk, "n": 1, "scale": 0.72, "tint": tint}
+
+## погода на полі бою
+var _wx: Node3D
+var sun: DirectionalLight3D
+func set_weather(kind: String) -> void:
+	if _wx: _wx.queue_free(); _wx = null
+	for c in get_children():
+		if c is WorldEnvironment and c.environment: c.environment.fog_enabled = false
+	if sun: sun.light_energy = 1.0; sun.light_color = Color("#fff1d6")
+	if kind == "": return
+	if kind == "fog" or kind == "night":
+		var env := get_node_or_null("WorldEnvironment") as WorldEnvironment
+		if env == null:
+			for c in get_children(): if c is WorldEnvironment: env = c
+		if env and env.environment:
+			if kind == "fog": env.environment.fog_enabled = true; env.environment.fog_density = 0.025; env.environment.fog_light_color = Color(0.7, 0.72, 0.75)
+		if kind == "night" and sun: sun.light_energy = 0.4; sun.light_color = Color("#9fb4ff")
+		return
+	var pp := CPUParticles3D.new(); _wx = pp
+	pp.amount = 300; pp.lifetime = 1.4 if kind == "rain" else 4.0
+	pp.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX; pp.emission_box_extents = Vector3(12, 0.5, 9)
+	pp.direction = Vector3(0.1, -1, 0); pp.spread = 8.0; pp.gravity = Vector3.ZERO
+	pp.initial_velocity_min = 12.0 if kind == "rain" else 1.5; pp.initial_velocity_max = 15.0 if kind == "rain" else 2.2
+	var qm := QuadMesh.new(); qm.size = Vector2(0.04, 0.6) if kind == "rain" else Vector2(0.1, 0.1)
+	var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mt.albedo_color = Color(0.7, 0.8, 1.0, 0.5) if kind == "rain" else Color(1, 1, 1, 0.9)
+	mt.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y if kind == "rain" else BaseMaterial3D.BILLBOARD_PARTICLES
+	qm.material = mt; pp.mesh = qm; pp.position = Vector3(8, 9, 6); add_child(pp)
+
+func reset_weather() -> void:
+	set_weather("")
+	for c in get_children():
+		if c is WorldEnvironment and c.environment: c.environment.fog_enabled = false
+	if sun: sun.light_energy = 1.0; sun.light_color = Color("#fff1d6")
+
 func _model(t: String) -> Dictionary:
 	var u: Dictionary = Db.U[t]
 	var arch: String = u.get("arch", "man")
@@ -172,7 +233,7 @@ func _model(t: String) -> Dictionary:
 	var ab: Array = u.ab
 	var res := {"kind": "sprite"}
 	if t == "captain":
-		return {"kind": "model", "file": "Knight", "keep": ["1H_Sword", "Badge_Shield"], "idle": "Idle", "atk": "1H_Melee_Attack_Slice_Diagonal", "n": 1, "scale": 0.72, "tint": Color(0.8, 0.88, 1.0)}
+		return hero_spec()
 	if MONSTERS.has(t):
 		var mo: Array = MONSTERS[t]
 		var fl: bool = mo.size() > 4 and mo[4]
@@ -292,6 +353,7 @@ const MONSTERS := {
 	"lizmage": ["Frog", "", 1.15, 2], "swampwitch": ["Frog", "#c0e080", 1.15, 2],
 	"yeti": ["Yeti", "", 1.8, 1], "giant": ["Yeti", "#b0d8ff", 2.3, 1], "frostgiant": ["Yeti", "#90c0ff", 2.6, 1],
 	"imp": ["Fly_Demon", "", 0.9, 3, true], "dragonkin": ["Fly_Dragon_Evolved", "", 1.3, 2, true],
+	"mushroom": ["MushroomKing", "#e0c8ff", 1.0, 2, false], "cavefrog": ["Frog", "#a8d8a0", 0.6, 3, false],
 	# дракони з анімацією крил (Quaternius Ultimate Monsters, CC0)
 	"drake": ["Fly_Dragon", "#ffb890", 1.15, 2, true], "wyvern": ["Fly_Dragon", "#c8e890", 1.45, 1, true],
 	"greendragon": ["Fly_Dragon_Evolved", "#a8f0a0", 1.9, 1, true], "reddragon": ["Fly_Dragon_Evolved", "#ff9a80", 1.9, 1, true],

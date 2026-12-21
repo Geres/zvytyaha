@@ -300,3 +300,26 @@ func build_cloud() -> void:
 		Snd.cfg.gh_token = le.text.strip_edges(); Snd.save_cfg()
 		st.text = "Завантаження…"; st.text = await Cloud.download(self), hb)
 	_btn("Закрити", func(): Snd.cfg.gh_token = le.text.strip_edges(); Snd.save_cfg(); _close())
+
+# ---------- будівництво власного замку ----------
+func build_build(map) -> void:
+	_title("Будівництво замку")
+	_text("Будівлі вашого замку діють на всіх землях. Кожна має 3 рівні. Золото: [b]%d[/b]" % G.gold)
+	for id in G.BUILD:
+		var d: Dictionary = G.BUILD[id]
+		var lv := G.bl(id)
+		var mx := lv >= G.BUILD_MAX
+		var cost := G.build_cost(id)
+		var b := _btn("%s  %s  — %s%s" % [d.n, "★".repeat(lv) + "☆".repeat(G.BUILD_MAX - lv), d.ds, "" if mx else "  · %d золота" % cost], func():
+			if G.gold < cost: map._hint("Не вистачає золота."); return
+			G.gold -= cost; G.build[id] = lv + 1
+			if id == "treasury" and lv == 0: G.build_t = G.play_t
+			Snd.sfx("metal"); G.save(); map.refresh(); map._hint("Збудовано: %s, рівень %d." % [d.n, lv + 1])
+			if map.castle_open(): map._fill_castle()
+			_rebuild(func(): build_build(map)))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 14); b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.custom_minimum_size = Vector2(620, 60)
+		b.icon = Db.skill_icon(d.ic, Color("#5a4428"), Color("#ffe9b0")); b.add_theme_constant_override("icon_max_width", 34)
+		b.disabled = mx or G.gold < cost
+	_btn("Закрити (B)", _close)
+	_focus_first()

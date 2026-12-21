@@ -50,6 +50,29 @@ func _build_menu(cc: Control) -> void:
 	cr.text = "Іконки предметів: game-icons.net — Lorc, Delapouite, Skoll, Willdabeast, Caro Asercion, Lucas, Sbed, Zeromancer (CC BY 3.0).\nМоделі: KayKit, Quaternius та інші автори CC0. Музика й звуки: OpenGameArt, Kenney (CC0)."
 	vb.add_child(cr)
 
+# ---------- анімоване тло меню: 3D-сцена з військами, камера повільно кружляє ----------
+var menu_view: Node3D
+func _menu3d(on: bool) -> void:
+	if on and menu_view == null and DisplayServer.get_name() != "headless":
+		var rocks := {}
+		for r in Db.ROCKS: rocks[r] = true
+		menu_view = preload("res://scripts/View3D.gd").new(); add_child(menu_view); move_child(menu_view, 0)
+		menu_view.setup(rocks)
+		Db.apply_biome(menu_view, ["meadow", "forest", "snow", "volcano"][randi() % 4])
+		var lst := [["knight", 2, 2], ["archer", 1, 4], ["griffin", 3, 1], ["captain", 1, 3], ["mage", 2, 5], ["orc", 6, 2], ["troll", 6, 4], ["reddragon", 7, 3], ["wolfrider", 5, 5]]
+		for e in lst:
+			var u := BUnit.new(e[0], "me" if e[1] < 4 else "foe", e[1], e[2], 1)
+			menu_view.add_unit(u)
+		menu_view.cam.current = true
+		menu_bg.modulate.a = 0.0
+	elif not on and menu_view != null:
+		menu_view.queue_free(); menu_view = null; menu_bg.modulate.a = 1.0
+
+func _menu_tick(delta: float) -> void:
+	if menu_view != null and is_instance_valid(menu_view):
+		if not menu_pc.visible and not (dlg != null and is_instance_valid(dlg)): _menu3d(false); return
+		menu_view.orbit(delta * 4.0)
+
 func _mbtn(vb: Control, txt: String, cb: Callable) -> Button:
 	var b := Button.new(); b.text = txt; b.custom_minimum_size = Vector2(0, 58); b.add_theme_font_size_override("font_size", 24)
 	b.pressed.connect(cb); vb.add_child(b); return b
@@ -58,6 +81,7 @@ func _show_menu() -> void:
 	menu_bg.visible = true; setup_box.get_parent().get_parent().visible = true
 	setup_pc.visible = false; menu_pc.visible = true
 	battle.visible = false; battle.set_world(false)
+	_menu3d(true)
 	if map: map.visible = false; map.set_world(false)
 	cont_btn.disabled = not G.has_save(); load_btn.disabled = not G.has_save()
 	(cont_btn if G.has_save() else menu_pc.get_child(0).get_child(3)).grab_focus()
@@ -95,6 +119,7 @@ func open_settings() -> void:
 	var d := _dialog(); d.build_settings()
 
 func _process(delta: float) -> void:
+	_menu_tick(delta)
 	# час гри іде на карті й у боях пригоди (не в меню і не в тестовому бою)
 	if map and is_instance_valid(map) and (map.visible or (battle.visible and map_key != "")):
 		G.play_t += delta
@@ -116,8 +141,22 @@ func _make_map() -> void:
 	Snd.map_music(map.biome)
 
 func _victory_screen() -> void:
+	if G.ending == "":
+		var c := _dialog()
+		c._title("Повелитель безодні повалений")
+		c._text("Поранений Повелитель безодні лежить біля ваших ніг і благає про пощаду. Він обіцяє назавжди піти зі світу людей.", 18)
+		c._btn("Помилувати", func(): G.ending = "mercy"; G.save(); c.queue_free(); _victory_screen())
+		c._btn("Знищити назавжди", func(): G.ending = "destroy"; G.save(); c.queue_free(); _victory_screen())
+		return
 	var d := _dialog()
 	d._title("Королівство врятоване!")
+	var good := G.karma >= 4; var bad := G.karma < 0
+	var en: String
+	if G.ending == "mercy":
+		en = "[b]Кінцівка «Світле милосердя».[/b] Ви відпустили переможеного, і сама безодня закрилася — народ складає пісні про героя, що переміг без жорстокості." if good else ("[b]Кінцівка «Темний союз».[/b] Повелитель безодні став вашим таємним радником. Королівство вклоняється вам, але шепочуть, що влада ця — з темряви." if bad else "[b]Кінцівка «Хиткий мир».[/b] Повелитель пішов, але ніхто не знає, чи надовго. Королівство живе мирно — поки що.")
+	else:
+		en = "[b]Кінцівка «Праведний меч».[/b] Зло знищено назавжди, а ваше ім'я вписане в літописи поруч із найславетнішими лицарями." if good else ("[b]Кінцівка «Залізний тиран».[/b] Ви знищили ворога — і забрали його трон. Королівство вільне від безодні, але не від вас." if bad else "[b]Кінцівка «Ціна перемоги».[/b] Повелителя знищено, та війна залишила глибокі рани. Король дякує вам — і тихо відправляє на заслуження.")
+	d._text(en + "\n[color=#9c917c](Добрих вчинків: %d. Кінцівка залежить від того, як ви поводилися з людьми у квестах, і від вашого рішення.)[/color]" % G.karma, 16)
 	d._text("Повелителя безодні переможено. Орди відступили, і король Ратибор вітає вас як рятівника королівства.\n\n[b]Ваш шлях:[/b] рівень героя %d, клас — %s, складність — %s.\nЧас гри: %s. Перемог у боях: %d, знищено ворогів: %d.\n\nВи можете продовжувати мандрувати землями — вороги й скарби відроджуються." % [G.lvl, G.CLASSES[G.hclass].n, G.DIFF_N[G.diff], G.clock_str(G.play_t), int(G.stats.get("wins", 0)), int(G.stats.get("kills", 0))], 18)
 	d._text("[color=#9c917c]Музика й звуки: OpenGameArt і Kenney (CC0). Моделі: KayKit, Quaternius (CC0). Іконки: game-icons.net (CC BY 3.0).[/color]", 14)
 	d._btn("Продовжити мандри", func(): d.queue_free())
@@ -148,6 +187,17 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 	battle.ranks = G.ranks()
 	G.autosave()
 	battle.siege = key.ends_with(":fort")
+	var t_ := int(map.R.get("t", 0))
+	battle.foe_hero = (t_ + 1) if key.ends_with(":rival") else (8 if key.ends_with(":boss") else (t_ + 1 if key.ends_with(":fort") else 0))
+	var wr := randf(); var wth := ""
+	var light := 0.5 + 0.5 * cos(fmod(G.play_t / 720.0, 1.0) * TAU)
+	if key.contains(":dunr"): wth = ""
+	elif light < 0.25: wth = "night"
+	elif map.biome == "swamp" and wr < 0.6: wth = "rain"
+	elif map.biome == "snow" and wr < 0.6: wth = "snow"
+	elif map.biome in ["forest", "dead"] and wr < 0.4: wth = "fog"
+	elif wr < 0.12: wth = "rain"
+	battle.weather = wth
 	for a in st: G.seen[str(a[0])] = true
 	var boss: bool = key.ends_with(":boss") or key.ends_with(":rival")
 	Snd.music("boss" if boss else ["battle1", "battle2"][absi(hash(key)) % 2])
@@ -285,10 +335,84 @@ func _build_setup() -> void:
 		_newshot.call_deferred()
 	if "--newshot2" in OS.get_cmdline_user_args():
 		_newshot2.call_deferred()
+	if "--balance" in OS.get_cmdline_user_args():
+		_balance.call_deferred()
+	if "--newshot3" in OS.get_cmdline_user_args():
+		_newshot3.call_deferred()
 
 func _snap(n: String) -> void:
 	await get_tree().create_timer(0.6).timeout
 	get_viewport().get_texture().get_image().save_png("/tmp/zv_%s.png" % n)
+
+## тест балансу: типова армія для кожної землі проти її ворогів (автобій)
+func _balance() -> void:
+	print("BAL start")
+	await get_tree().process_frame
+	G.new_game(); G.diff = 1
+	setup_box.get_parent().get_parent().visible = false; menu_bg.visible = false
+	battle.visible = true; battle.set_world(true)
+	Engine.time_scale = 8.0
+	var only := []
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--lands="): for x in a.substr(8).split(","): only.append(int(x))
+	var lands := only if only.size() > 0 else [0, 2, 4, 7, 10, 13, 16, 19, 22, 25, 28, 31, 34]
+	for l in lands:
+		var R: Dictionary = Db.REGS[l]
+		var t := int(R.get("t", 0))
+		G.land = l; G.lvl = 1 + 3 * t + (1 if l > 0 else 0); G.lead = 100 + 120 * (G.lvl - 1)
+		G.sk = {}; G.eq = {}
+		var lt := G.lead_total()
+		var shop: Array = R.get("shop", []).duplicate()
+		shop.sort_custom(func(a, b): return int(Db.U[a].price) > int(Db.U[b].price))
+		G.army = []
+		for u in shop.slice(0, 5): G.army.append([u, maxi(1, int(lt / maxi(1, int(Db.U[u].lead))))])
+		var line := "BAL land %d (t%d, lvl %d, %s):" % [l, t, G.lvl, R.name]
+		for gk in R.groups:
+			var st: Array = G.scale_st(R.groups[gk].st)
+			_hero_stats(G.lvl); battle.hero_int = G.hero_int(); battle.mana_max = G.mana_max(); battle.hb = G.battle_bonus(); battle.ranks = {}
+			battle.weather = ""; battle.foe_hero = 0; battle.siege = false
+			setup_box.get_parent().get_parent().visible = false; menu_bg.visible = false
+			battle.visible = true; battle.set_world(true)
+			battle.start(G.army, st, "bal")
+			await get_tree().process_frame
+			battle._set_auto(true)
+			var res = await battle.finished
+			print("  fight ", gk, " ", res, " r", battle.round_n)
+			var lost := 0; var tot := 0
+			for a in G.army: tot += int(Db.U[a[0]].hp) * int(a[1])
+			var ls: Dictionary = battle.losses()
+			for k in ls: lost += int(Db.U[k].hp) * int(ls[k])
+			line += "  %s=%s/%d%%" % [gk, str(res).substr(0, 1), roundi(100.0 * lost / maxi(1, tot))]
+		print(line)
+	get_tree().quit()
+
+func _newshot3() -> void:
+	await get_tree().create_timer(0.3).timeout
+	_menu3d(true)
+	await get_tree().create_timer(1.5).timeout
+	await _snap("k_menu")
+	G.slot = 1; G.new_game(); G.gold = 50000; G.lvl = 8; G.karma = 5
+	G.eq["weapon"] = "weapon.3.fire" if Db.ITEMS.items.has("weapon.3.fire") else G.eq.get("weapon", "")
+	G.land = 4; G.visited[4] = true
+	_make_map()
+	await get_tree().create_timer(2.0).timeout
+	map._hide_panel()
+	map.open_castle(); map.open_build(); await _snap("k_build")
+	map.dlg._rebuild(func(): pass)
+	G.build = {"barracks": 3, "treasury": 1}
+	map.dlg.queue_free(); map._fill_castle(); await _snap("k_castle"); map.close_castle()
+	var dv := Vector2i(-1, -1)
+	for v in map.objs: if map.objs[v].kind == "dungeon": dv = v
+	print("DUNGEON ", dv)
+	if dv.x >= 0:
+		map.hero.position = map.hex_pos(dv) + Vector3(1.5, 0, 1.5)
+		map.dungeon_interact(dv); await _snap("k_dun0"); map._hide_panel()
+		map._dun_start(map.objs[dv].key)
+		await _snap("k_dun1")
+		print("ROOMS ", map.dun.rooms)
+	map._hide_panel(); map.cutscene(map.hex_pos(map.castle), 3.0)
+	await get_tree().create_timer(1.5).timeout
+	await _snap("k_cut")
+	get_tree().quit()
 
 func _newshot2() -> void:
 	await get_tree().create_timer(0.5).timeout

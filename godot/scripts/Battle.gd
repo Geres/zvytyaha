@@ -31,6 +31,9 @@ var act_used := {}          # BUnit -> true: вміння вже викорис�
 var act_on := {}            # BUnit -> діюче вміння (натиск, прицільний постріл)
 var b_act: Button
 var siege := false         # бій облоги фортеці
+var weather := ""          # rain, fog, night, snow
+var foe_hero := 0          # сила ворожого героя (0 — немає)
+const WEATHER_N := {"rain": "Дощ: стрільці −20% шкоди", "fog": "Туман: постріли далі 4 клітинок −30%", "night": "Ніч: нежить +20% шкоди", "snow": "Заметіль: стрільці −15% шкоди"}
 var walls := []
 var rage := 0
 var rage_lbl: Label
@@ -331,6 +334,11 @@ func roll(a: BUnit, b: BUnit, mult: float, rg: bool) -> int:
 	if a.has("holy") and Db.align_of(b.t) == "evil": mult *= 1.5
 	if rg and a.side == "me": mult *= 1.0 + float(hb.get("rng", 0))
 	if rg and terr.get(pos(b), "") == "f": mult *= 0.7          # ліс прикриває від стріл
+	match weather:
+		"rain": if rg: mult *= 0.8
+		"snow": if rg: mult *= 0.85
+		"fog": if rg and dist(pos(a), pos(b)) > 4: mult *= 0.7
+		"night": if str(U(a).get("race", "")) == "undead": mult *= 1.2
 	if terr.get(pos(a), "") == "h": mult *= 1.2                 # удар з пагорба сильніший
 	return maxi(1, roundi(base * mod * mult))
 
@@ -436,10 +444,14 @@ func start(my_army: Array, foe_st: Array, title: String) -> void:
 		i += 1
 	_gen_terrain()
 	act_used = {}; act_on = {}
+	if view.has_method("set_weather"): view.set_weather(weather)
+
 	rage = 5 * G.spirit
 	for u in units:
 		view.add_unit(u)
 	log_box.clear()
+	if weather != "": add_log("Погода — " + WEATHER_N[weather], "")
+	if foe_hero > 0: add_log("Військо веде ворожий герой: щодругий раунд він чаклує.", "foe")
 	over = ""; round_n = 1; busy = false; auto_b = false; spell_mode = ""; hlife_used = false
 	mana = mana_max + int(hb.get("start_mana", 0))
 	if int(hb.get("insp", 0)) >= 2:
@@ -540,7 +552,33 @@ func use_active() -> void:
 	add_log("%s: %s" % [s.name(), ACT[a][0]], "me")
 	refresh()
 
+func _foe_hero_cast() -> void:
+	if foe_hero <= 0 or over != "" or round_n % 2 == 1: return
+	var mine := units.filter(func(u): return u.side == "me" and u.count > 0)
+	var theirs := units.filter(func(u): return u.side == "foe" and u.count > 0 and not u.has("struct"))
+	if mine.is_empty() or theirs.is_empty(): return
+	var r := randi() % 3
+	if r == 2:
+		var w: BUnit = null; var ww := 0
+		for x in theirs:
+			var lost: int = x.n0 * x.hp_max() - x.total()
+			if lost > ww: ww = lost; w = x
+		if w != null and ww > 0:
+			var hv := mini(ww, 35 * foe_hero)
+			w.set_total(w.total() + hv); view.spell_fx("heal", w, "foe"); float_txt(w, "+%d" % hv, Color("#c9ffc0"))
+			add_log("Ворожий герой зцілює %s (+%d)" % [w.name().to_lower(), hv], "foe"); Snd.sfx("heal"); return
+	mine.sort_custom(func(a, b): return a.total() > b.total())
+	var t: BUnit = mine[0]
+	if r == 1:
+		t.b_sp -= 1; view.spell_fx("slow", t, "foe"); float_txt(t, "Уповільнення", Color("#a0a0ff"))
+		add_log("Ворожий герой уповільнює %s" % t.name().to_lower(), "foe"); Snd.sfx("magic")
+	else:
+		var dv := 30 * foe_hero; var bc: int = t.count
+		t.set_total(t.total() - dv); view.spell_fx("bolt", t, "foe"); float_txt(t, "−%d" % dv, Color("#ffb0a0"))
+		add_log("Ворожий герой б'є блискавкою: %s втрачають %d" % [t.name().to_lower(), bc - t.count], "foe"); Snd.sfx("spell")
+
 func new_round() -> void:
+	_foe_hero_cast()
 	order.clear()
 	for u in units:
 		if u.count > 0:
@@ -971,7 +1009,7 @@ func _end_battle(res: String) -> void:
 		view.victory("me"); Snd.jingle("victory")
 	elif res == "lose":
 		view.victory("foe")
-	if "--autotest" in OS.get_cmdline_user_args() or "--mapshot" in OS.get_cmdline_user_args() or "--skshot" in OS.get_cmdline_user_args() or "--popshot" in OS.get_cmdline_user_args() or "--newshot" in OS.get_cmdline_user_args() or "--newshot2" in OS.get_cmdline_user_args():
+	if "--autotest" in OS.get_cmdline_user_args() or "--mapshot" in OS.get_cmdline_user_args() or "--skshot" in OS.get_cmdline_user_args() or "--popshot" in OS.get_cmdline_user_args() or "--newshot" in OS.get_cmdline_user_args() or "--newshot2" in OS.get_cmdline_user_args() or "--balance" in OS.get_cmdline_user_args():
 		await _pause(0.2)
 		finished.emit(over)
 

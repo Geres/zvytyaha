@@ -24,6 +24,10 @@ var medals := {}              # досягнення
 var seen := {}                # бестіарій
 var event := {}               # поточна подія {id, until}
 var forts := {}               # захоплені фортеці
+var build := {}               # будівлі власного замку: id -> рівень
+var build_t := 0.0
+var karma := 0                # добрі (+) і жорстокі (−) вчинки
+var ending := ""
 var land := 0
 var gold := 400
 var lvl := 1
@@ -105,7 +109,7 @@ func new_game() -> void:
 		army.append([t, int(Db.START_ARMY[t])])
 	hero = Vector2i(-1, -1); done = {}; play_t = 0.0; quest_spawns = {}; started = true; pos = {}; visited = {0: true}; from_land = -1; ux = {}; gar = {}; bag = []; eq = {}; alv = {}; found = {}; sk = {}; sp = SPL; hsp = 1; quests = {}; qn = 0; bld_t = {}; shops = {}; blessing = 0; well_mana = 0
 	tut = {}; captured = {}; book = {}; story = 0; won = false; stats = {"wins": 0, "kills": 0}
-	comps = []; wife = ""; kids = 0; kid_t = 0.0; spirit = 0; spirit_xp = 0; ship = false; ngp = 0; medals = {}; seen = {}; event = {}; forts = {}
+	comps = []; wife = ""; kids = 0; kid_t = 0.0; spirit = 0; spirit_xp = 0; ship = false; ngp = 0; medals = {}; seen = {}; event = {}; forts = {}; build = {}; build_t = 0.0; karma = 0; ending = ""
 	apply_class()
 	save()
 
@@ -154,7 +158,7 @@ func save() -> void:
 	if f == null:
 		return
 	f.store_string(JSON.stringify({"land": land, "gold": gold, "lvl": lvl, "exp": exp, "lead": lead, "army": army,
-		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "sk": sk, "sp": sp, "hsp": hsp, "qlist": quests, "qn": qn, "bld_t": bld_t, "shops": shops, "blessing": blessing, "well_mana": well_mana, "diff": diff, "hclass": hclass, "tut": tut, "captured": captured, "book": book, "story": story, "won": won, "stats": stats, "comps": comps, "wife": wife, "kids": kids, "kid_t": kid_t, "spirit": spirit, "spirit_xp": spirit_xp, "ship": ship, "ngp": ngp, "medals": medals, "seen": seen, "event": event, "forts": forts, "v": 2}))
+		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "sk": sk, "sp": sp, "hsp": hsp, "qlist": quests, "qn": qn, "bld_t": bld_t, "shops": shops, "blessing": blessing, "well_mana": well_mana, "diff": diff, "hclass": hclass, "tut": tut, "captured": captured, "book": book, "story": story, "won": won, "stats": stats, "comps": comps, "wife": wife, "kids": kids, "kid_t": kid_t, "spirit": spirit, "spirit_xp": spirit_xp, "ship": ship, "ngp": ngp, "medals": medals, "seen": seen, "event": event, "forts": forts, "build": build, "build_t": build_t, "karma": karma, "ending": ending, "v": 2}))
 
 func load_game(si := -1) -> bool:
 	if si < 0: si = latest_slot()
@@ -240,6 +244,7 @@ func load_game(si := -1) -> bool:
 	comps = j.get("comps", []); wife = str(j.get("wife", "")); kids = int(j.get("kids", 0)); kid_t = float(j.get("kid_t", 0))
 	spirit = int(j.get("spirit", 0)); spirit_xp = int(j.get("spirit_xp", 0)); ship = bool(j.get("ship", false)); ngp = int(j.get("ngp", 0))
 	medals = j.get("medals", {}); seen = j.get("seen", {}); event = j.get("event", {}); forts = j.get("forts", {})
+	build = j.get("build", {}); build_t = float(j.get("build_t", 0)); karma = int(j.get("karma", 0)); ending = str(j.get("ending", ""))
 	started = true
 	return true
 
@@ -304,6 +309,8 @@ func bonus() -> Dictionary:
 	if wife != "" and WIVES.has(wife):
 		for k in WIVES[wife].fx: b[k] = float(b.get(k, 0.0)) + float(WIVES[wife].fx[k])
 	b.lead += 25 * kids; b.gold += 0.03 * kids
+	b.lead += 40 * bl("barracks"); b.mana += 10 * bl("magetower"); b.int += bl("magetower"); b.def += bl("walls"); b.atk += bl("forge")
+	b.xp += 0.1 * bl("stables"); b.spd += 1 if bl("stables") >= 3 else 0
 	var mc := medals.size()
 	b.gold += 0.01 * mc; b.lead += 5 * mc
 	if event.get("id", "") == "bounty" and float(event.get("until", 0)) > play_t: b.gold += 0.3
@@ -341,6 +348,20 @@ func spirit_add(x: int) -> String:
 		return " Шкатулка ярості досягла рівня %d!" % spirit
 	return ""
 
+# ---------- власний замок ----------
+const BUILD := {
+	"barracks": {"n": "Казарми", "ic": "crossed-swords", "cost": 2500, "ds": "+40 лідерства за рівень, найм дешевший на 8% за рівень. 2 рівень — кочовики-вершники, 3 рівень — гноми-ковалі."},
+	"magetower": {"n": "Вежа магів", "ic": "wizard-staff", "cost": 3000, "ds": "+10 мани і +1 інтелекту за рівень."},
+	"treasury": {"n": "Скарбниця", "ic": "two-coins", "cost": 3500, "ds": "Щодесять хвилин гри приносить 200 золота за рівень."},
+	"walls": {"n": "Мури", "ic": "castle", "cost": 3000, "ds": "+1 захисту всім військам за рівень."},
+	"forge": {"n": "Збройня", "ic": "anvil-impact", "cost": 3000, "ds": "+1 атаки всім військам за рівень."},
+	"stables": {"n": "Стайні", "ic": "boot-stomp", "cost": 2500, "ds": "+10% досвіду за рівень; на 3 рівні +1 швидкості військам."}}
+const BUILD_MAX := 3
+func bl(id: String) -> int:
+	return int(build.get(id, 0))
+func build_cost(id: String) -> int:
+	return int(BUILD[id].cost) * (bl(id) + 1)
+
 # ---------- випадкові події ----------
 const EVENTS := {
 	"merchant": ["Мандрівний купець", "На дорозі стоїть віз купця — він продає рідкісну річ зі знижкою."],
@@ -374,7 +395,7 @@ func check_medals() -> Array:
 # ---------- Нова гра+ ----------
 func new_game_plus() -> void:
 	ngp += 1
-	land = 0; from_land = -1; done = {}; quest_spawns = {}; quests = {}; captured = {}; won = false; visited = {0: true}; pos = {}; forts = {}; event = {}
+	land = 0; from_land = -1; done = {}; quest_spawns = {}; quests = {}; captured = {}; won = false; ending = ""; visited = {0: true}; pos = {}; forts = {}; event = {}
 	gar = {}; bld_t = {}; shops = {}
 	for k in tut.keys(): if str(k).begins_with("story"): tut.erase(k)
 	save()
