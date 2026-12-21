@@ -1868,7 +1868,7 @@ func _quest_tracker() -> void:
 		t += ("[color=#ffd84a]✔ %s — здати[/color]\n" % q.title) if q.state == "ready" else "• %s [color=#9c917c](%d/%d)[/color]\n" % [q.title, int(q.prog), int(q.need)]
 	quest_lbl.text = t
 
-# ---------- сповіщення про медаль (не заважає грі: з'являється згори й зникає) ----------
+# ---------- сповіщення про медаль (не заважає грі: з'являється знизу й зникає) ----------
 var _medal_q: Array = []
 var _medal_busy := false
 func medal_toast(m: Array) -> void:
@@ -1889,16 +1889,16 @@ func _medal_next() -> void:
 	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; hb.add_child(ic)
 	var rt := RichTextLabel.new(); rt.bbcode_enabled = true; rt.fit_content = true; rt.scroll_active = false; rt.custom_minimum_size = Vector2(380, 0); rt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rt.add_theme_font_size_override("normal_font_size", 17); rt.add_theme_font_size_override("bold_font_size", 22)
-	rt.text = "[b][color=#%s]Медаль: %s[/color][/b]\n%s · +0,5%% золота і +3 лідерства%s" % [col.lightened(0.2).to_html(false), m[0], G.TIER_N[tier].capitalize(),
+	rt.text = "[b][color=#%s]Медаль: %s[/color][/b]\n%s · +0,5%% золота, +%d лідерства · [color=#9fe08a]%s[/color]%s" % [col.lightened(0.2).to_html(false), m[0], G.TIER_N[tier].capitalize(), G.MEDAL_LEAD, str(m[4]) if m.size() > 4 else "",
 		("\n[color=#ffe08a]Новий титул: «%s» — оберіть у Журналі → Досягнення[/color]" % m[3]) if str(m[3]) != "" else ""]
 	hb.add_child(rt)
 	add_child(pc); pc.reset_size()
-	var vw := get_viewport_rect().size.x
-	pc.position = Vector2((vw - pc.size.x) / 2.0, -pc.size.y - 10)
+	var vs := get_viewport_rect().size
+	pc.position = Vector2((vs.x - pc.size.x) / 2.0, vs.y + 10)   # виїжджає знизу, не закриває заголовки вікон
 	if tier < 3: Snd.sfx("gem")
 	else: Snd.jingle("victory")
 	var tw := create_tween()
-	tw.tween_property(pc, "position:y", 64.0, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(pc, "position:y", vs.y - pc.size.y - 64.0, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_interval(3.6)
 	tw.tween_property(pc, "modulate:a", 0.0, 0.5)
 	tw.tween_callback(func(): pc.queue_free(); _medal_next())

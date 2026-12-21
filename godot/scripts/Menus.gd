@@ -331,7 +331,12 @@ func build_journal(map, tab := "q") -> void:
 				if t >= 1: bron += 1
 				if t >= 2: silv += 1
 				if t >= 3: gold_n += 1
-			_rt(vb, "[color=#bfb39a]Кожен рівень медалі — [b]+0,5%% золота і +3 лідерства[/b]. Золота медаль відкриває титул.[/color]\n[color=#c08850]● бронза %d[/color]   [color=#c8d0d8]● срібло %d[/color]   [color=#ffd24a]● золото %d[/color]   з %d · разом: +%s%% золота, +%d лідерства" % [bron, silv, gold_n, G.ACH.size(), str(snappedf(0.5 * pts, 0.1)).replace(".", ","), 3 * pts])
+			var hbt := {}
+			for a in G.ACH: if G.ach_tier(a[0]) > 0: hbt[a[6]] = float(hbt.get(a[6], 0.0)) + float(a[7]) * G.ach_tier(a[0])
+			var hbl := []
+			for k in hbt: hbl.append(G.hb_text(k, hbt[k]))
+			_rt(vb, "[color=#bfb39a]Кожен рівень медалі — [b]+0,5%% золота і +%d лідерства[/b] та бонус героєві. Золота медаль відкриває титул.[/color]\n[color=#c08850]● бронза %d[/color]   [color=#c8d0d8]● срібло %d[/color]   [color=#ffd24a]● золото %d[/color]   з %d · разом: +%s%% золота, +%d лідерства%s" % [G.MEDAL_LEAD, bron, silv, gold_n, G.ACH.size(), str(snappedf(0.5 * pts, 0.1)).replace(".", ","), G.MEDAL_LEAD * pts,
+				("\n[color=#9fe08a]Герой: %s[/color]" % ", ".join(hbl)) if hbl.size() > 0 else ""])
 			# титули
 			var opn: Array = G.titles_open()
 			var th := Label.new(); th.text = "Титул героя: " + (G.title_on if G.title_on != "" else "без титулу"); th.add_theme_color_override("font_color", GOLD); th.add_theme_font_size_override("font_size", 19); vb.add_child(th)
@@ -355,8 +360,9 @@ func build_journal(map, tab := "q") -> void:
 				var stars := ""
 				for i in 3: stars += "[color=%s]●[/color]" % (G.TIER_C[i + 1] if t > i else "#3a3428")
 				var nxt := "[color=#ffd24a]усі рівні здобуто![/color]" if t >= 3 else "до «%s»: %d/%d" % [G.TIER_N[t + 1], mini(v, int(th3[t])), int(th3[t])]
-				var r := _rt(col2, "%s [b][color=#%s]%s[/color][/b] — %s · %s%s" % [stars, (col.lightened(0.2) if t > 0 else Color("#bfb39a")).to_html(false), a[1], a[2], nxt,
-					("\n[color=#9c917c]Титул за золото: «%s»[/color]" % a[5]) if t < 3 else ""], 15)
+				var r := _rt(col2, "%s [b][color=#%s]%s[/color][/b] — %s · %s\n[color=#9fe08a]За рівень: %s[/color]%s%s" % [stars, (col.lightened(0.2) if t > 0 else Color("#bfb39a")).to_html(false), a[1], a[2], nxt,
+					G.hb_text(str(a[6]), float(a[7])), (" · зараз: " + G.hb_text(str(a[6]), float(a[7]) * t)) if t > 0 else "",
+					("  [color=#9c917c]· титул за золото: «%s»[/color]" % a[5]) if t < 3 else ""], 15)
 				r.custom_minimum_size = Vector2(520, 0)
 				if t < 3:
 					var pb := ProgressBar.new(); pb.show_percentage = false; pb.custom_minimum_size = Vector2(0, 8)
