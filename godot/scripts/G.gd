@@ -449,7 +449,7 @@ func apply_class() -> void:
 # ---------- складність: сила ворогів залежить від рівня героя ----------
 const DIFF_N := ["Легка", "Звичайна", "Важка"]
 func foe_mult() -> float:
-	return (1.0 + 0.6 * ngp) * (1.15 if event_on("eclipse") else 1.0) * [0.7, 1.0, 1.35][clampi(diff, 0, 2)] * (1.0 + 0.06 * maxf(0.0, float(lvl - 1 - int(reg().get("t", 0)) * 2)))
+	return ([0.75, 0.88][int(reg().get("t", 0))] if int(reg().get("t", 0)) < 2 else 1.0 + 0.04 * maxf(0.0, float(int(reg().get("t", 0)) - 2))) * (1.0 + 0.6 * ngp) * (1.15 if event_on("eclipse") else 1.0) * [0.7, 1.0, 1.35][clampi(diff, 0, 2)] * (1.0 + 0.06 * maxf(0.0, float(lvl - 1 - int(reg().get("t", 0)) * 2)))
 
 func scale_st(st: Array) -> Array:
 	var m := foe_mult()

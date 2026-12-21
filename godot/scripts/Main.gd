@@ -337,6 +337,8 @@ func _build_setup() -> void:
 		_newshot2.call_deferred()
 	if "--balance" in OS.get_cmdline_user_args():
 		_balance.call_deferred()
+	if "--siegetest" in OS.get_cmdline_user_args():
+		_siegetest.call_deferred()
 	if "--newshot3" in OS.get_cmdline_user_args():
 		_newshot3.call_deferred()
 
@@ -358,7 +360,7 @@ func _balance() -> void:
 	for l in lands:
 		var R: Dictionary = Db.REGS[l]
 		var t := int(R.get("t", 0))
-		G.land = l; G.lvl = 1 + 3 * t + (1 if l > 0 else 0); G.lead = 100 + 120 * (G.lvl - 1)
+		G.land = l; G.lvl = 1 + int(1.6 * t); G.lead = 100 + 120 * (G.lvl - 1)
 		G.sk = {}; G.eq = {}
 		var lt := G.lead_total()
 		var shop: Array = R.get("shop", []).duplicate()
@@ -383,6 +385,27 @@ func _balance() -> void:
 			for k in ls: lost += int(Db.U[k].hp) * int(ls[k])
 			line += "  %s=%s/%d%%" % [gk, str(res).substr(0, 1), roundi(100.0 * lost / maxi(1, tot))]
 		print(line)
+	get_tree().quit()
+
+func _siegetest() -> void:
+	await get_tree().process_frame
+	Engine.time_scale = 8.0
+	G.slot = 1; G.new_game(); G.lvl = 20; G.lead = 3000; G.gold = 0
+	G.army = [["knight", 60], ["griffin", 30], ["archer", 120], ["priest", 40], ["paladin", 20]]
+	G.land = 2; G.visited[2] = true
+	_make_map()
+	await get_tree().create_timer(1.0).timeout
+	var fv := Vector2i(-1, -1)
+	for v in map.objs: if map.objs[v].kind == "fort": fv = v
+	var o: Dictionary = map.objs[fv]
+	map.start_battle.emit(o.key, o.st, "облога")
+	await get_tree().process_frame
+	battle._set_auto(true)
+	var res = await battle.finished
+	await get_tree().create_timer(1.0).timeout
+	print("SIEGE ", res, " forts ", G.forts, " gold ", G.gold, " bag ", G.bag.size(), " fortobj ", map.objs.get(fv, {}).get("kind", "-"))
+	G.play_t += 700.0; map._world_tick()
+	print("INCOME gold ", G.gold)
 	get_tree().quit()
 
 func _newshot3() -> void:
