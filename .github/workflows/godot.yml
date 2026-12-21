@@ -29,8 +29,8 @@ jobs:
           ! grep -q "SCRIPT ERROR" test.log
       - name: Записати номер версії
         run: |
-          NOTES=$(git log -1 --pretty=%s | head -c 300)
-          python3 -c "import json,sys; json.dump({'build': int(sys.argv[1]), 'sha': sys.argv[2][:7], 'notes': sys.argv[3]}, open('godot/data/version.json','w'), ensure_ascii=False)" "${{ github.run_number }}" "${{ github.sha }}" "$NOTES"
+          NOTES=$(git log -1 --pretty=%s)
+          python3 -c "import json,sys; json.dump({'build': int(sys.argv[1]), 'sha': sys.argv[2][:7], 'notes': sys.argv[3][:200]}, open('godot/data/version.json','w', encoding='utf-8'), ensure_ascii=False)" "${{ github.run_number }}" "${{ github.sha }}" "$NOTES"
           cat godot/data/version.json
       - name: Експортувати гру
         run: |
