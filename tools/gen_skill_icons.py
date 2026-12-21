@@ -5,7 +5,7 @@ names = set(re.findall(r'"ic": "([a-z0-9-]+)"', open("godot/scripts/G.gd").read(
 for f in glob.glob("godot/scripts/*.gd"):
     names |= set(re.findall(r'skill_icon\("([a-z0-9-]+)"', open(f).read()))
 names |= {"high-shot", "boot-stomp", "crowned-heart", "sailboat", "anvil-impact", "scroll-unfurled", "open-book", "medal", "trophy", "wolf-head", "imperial-crown",
-	"hood", "beard", "castle", "siege-tower", "stone-tower", "dragon-head", "fairy", "queen-crown", "round-shield", "broadsword", "wizard-staff", "crystal-ball", "chest", "angry-eyes", "lightning-storm"}
+	"hood", "beard", "castle", "siege-tower", "stone-tower", "dragon-head", "fairy", "queen-crown", "round-shield", "broadsword", "wizard-staff", "crystal-ball", "chest", "angry-eyes", "lightning-storm", "sunbeams", "ankh", "death-skull", "vine-whip", "oak", "wolf-head", "eagle-head", "bear-head", "sun"}
 # іконки інтерфейсу (кнопки бою, заклинання, верхня панель)
 names |= {"edged-shield", "sands-of-time", "clockwork", "run", "heavy-lightning", "health-increase", "sprint", "stone-block", "fire", "snail", "heart-drop",
 	"crowned-explosion", "two-coins", "rally-the-troops", "stars-stack", "stopwatch", "padlock", "crossed-swords", "backpack", "treasure-map", "upgrade", "magic-swirl"}

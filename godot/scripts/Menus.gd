@@ -67,7 +67,7 @@ func build_new_game() -> void:
 		_cls_btns[k] = b
 	var l2 := Label.new(); l2.text = "Складність"; l2.add_theme_color_override("font_color", GOLD); box.add_child(l2)
 	var hb2 := HBoxContainer.new(); hb2.add_theme_constant_override("separation", 8); box.add_child(hb2)
-	for i in 3:
+	for i in [3, 0, 1, 2]:
 		var b := _btn(G.DIFF_N[i], func(): _diff = i; _upd_ng(), hb2); b.toggle_mode = true; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_diff_btns.append(b)
 	_ds = _text("")
@@ -81,8 +81,8 @@ func build_new_game() -> void:
 func _upd_ng() -> void:
 	for k in _cls_btns: _cls_btns[k].button_pressed = k == _cls
 	for k in _hero_btns: _hero_btns[k].button_pressed = k == _hero
-	for i in 3: _diff_btns[i].button_pressed = i == _diff
-	var dd: String = ["Вороги слабші на 30%. Для знайомства з грою.", "Збалансована гра.", "Вороги сильніші на 35%. Для досвідчених полководців."][_diff]
+	for i in 4: _diff_btns[[3, 0, 1, 2].find(i)].button_pressed = i == _diff
+	var dd: String = ["Вороги слабші на 30%. Для знайомства з грою.", "Збалансована гра.", "Вороги сильніші на 35%. Для досвідчених полководців.", "Для дітей: вороги вдвічі слабші, у налаштуваннях можна ввімкнути великий шрифт."][_diff]
 	_ds.text = "[b][color=#e8c77a]%s.[/color][/b] %s [i]%s[/i]\n" % [G.HEROES[_hero].n, G.HEROES[_hero].bio, G.HEROES[_hero].ab] + "[b][color=#e8c77a]%s.[/color][/b] %s\n[b][color=#e8c77a]%s.[/color][/b] %s\n[color=#9c917c]Сила ворогів також зростає, коли рівень героя випереджає землю.[/color]" % [G.CLASSES[_cls].n, G.CLASSES[_cls].ds, G.DIFF_N[_diff], dd]
 
 # ---------- слоти ----------
@@ -114,6 +114,8 @@ func build_settings() -> void:
 	_check("Тіні (вимкніть на Steam Deck для плавності)", "shadows")
 	_check("Економія батареї: 30 кадрів/с (Steam Deck)", "eco")
 	_check("Мінікарта", "minimap")
+	_check("Великий шрифт (зручно дітям і на маленькому екрані)", "bigfont")
+	_check("Показувати FPS (кадри за секунду)", "fps")
 	_check("Погода й ефекти на карті", "weather")
 	_check("Підказки для новачка", "tips")
 	_check("Швидка ходьба героя на карті", "fastwalk")
@@ -226,6 +228,19 @@ func build_family(map) -> void:
 # ---------- супутники ----------
 func build_comps(map) -> void:
 	_title("Супутники")
+	var pt := Label.new(); pt.text = "Тварина-компаньйон (б'ється поруч і росте з перемогами)"; pt.add_theme_color_override("font_color", GOLD); box.add_child(pt)
+	for k in G.PETS:
+		var pd: Dictionary = G.PETS[k]
+		var own: bool = not G.pet.is_empty() and G.pet.t == k
+		var pb := _btn("%s — %s%s" % [pd.n, pd.ds, ("  (ваш, рівень %d: %d у бою)" % [int(G.pet.lvl), G.pet_count()]) if own else "  · %d золота" % int(pd.price)], func():
+			if own: return
+			if G.gold < int(pd.price): map._hint("Не вистачає золота."); return
+			G.gold -= int(pd.price); G.pet = {"t": k, "lvl": 1, "xp": 0}; Snd.sfx("roar"); map._hint("%s тепер з вами!" % pd.n)
+			G.save(); map.refresh(); _rebuild(func(): build_comps(map)))
+		pb.alignment = HORIZONTAL_ALIGNMENT_LEFT; pb.add_theme_font_size_override("font_size", 15)
+		pb.icon = Db.skill_icon(pd.ic, Color("#4a3a28"), Color("#ffe9b0")); pb.add_theme_constant_override("icon_max_width", 30)
+		if own: pb.modulate = Color("#c8ffc0")
+	var lh := Label.new(); lh.text = "Мандрівні герої"; lh.add_theme_color_override("font_color", GOLD); box.add_child(lh)
 	_text("Мандрівні герої приєднуються за плату й дають постійний бонус. Одночасно — не більше %d." % G.MAX_COMPS)
 	for c in G.COMPS:
 		var d: Dictionary = G.COMPS[c]

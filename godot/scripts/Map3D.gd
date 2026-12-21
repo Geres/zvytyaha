@@ -160,10 +160,21 @@ func _story() -> void:
 		_show_panel("[b][color=#e8c77a]Літопис[/color][/b]\n" + txt, [["Вперед (A)", func():
 			_hide_panel()
 			if G.land == 0: _tip("start", "Клацніть по клітинці, щоб іти. Скрині й знаки лідерства підбираються самі. Замок (зліва) — найм війська. Esc — меню, F5 — швидке збереження.")]], "imperial-crown")
+	elif G.season() != "" and not _season_shown:
+		_season_shown = true
+		var sn: Array = G.SEASONS[G.season()]
+		var today := Time.get_date_string_from_system()
+		var gift := ""
+		if G.season() == "winter" and G.gift_day != today:
+			G.gift_day = today; var gg := 500 * (int(R.get("t", 0)) + 1); G.gold += gg
+			var rr := RandomNumberGenerator.new(); rr.randomize(); var gid := G.roll_item(int(R.get("t", 0)) + 1, rr); G.give_item(gid)
+			gift = "\nСвятковий подарунок: [b]+%d[/b] золота і [b]%s[/b]!" % [gg, G.item(gid).n]; refresh()
+		_show_panel("[b][color=#bfe6ff]%s[/color][/b]\n%s%s" % [sn[0], sn[1], gift], [["Чудово! (A)", _hide_panel]], "sun")
 	elif G.land == 0:
 		_tip("start", "Клацніть по клітинці, щоб іти. Скрині й знаки лідерства підбираються самі. Замок (зліва) — найм війська. Esc — меню, F5 — швидке збереження.")
 
 var minimap: Control
+var _season_shown := false
 func _on_cfg() -> void:
 	if minimap: minimap.visible = bool(Snd.cfg.minimap)
 	if sun: sun.shadow_enabled = bool(Snd.cfg.shadows)
@@ -178,6 +189,8 @@ var _sky0 := []
 func _fx_setup() -> void:
 	sun.shadow_enabled = bool(Snd.cfg.shadows)
 	var kind: String = {"snow": "snow", "volcano": "ash", "swamp": "rain", "desert": "sand", "dead": "ash", "forest": "leaves"}.get(biome, "")
+	if G.season() == "winter" and kind in ["", "leaves", "rain"]: kind = "snow"
+	if G.season() == "kupala" and kind == "": kind = "fireflies"
 	if kind == "": return
 	var pp := CPUParticles3D.new(); _weather = pp
 	pp.amount = 260 if kind in ["snow", "rain"] else 140
@@ -191,15 +204,16 @@ func _fx_setup() -> void:
 		"ash": col = Color(1.0, 0.45, 0.15, 0.9); sz = 0.06; vel = 0.8; pp.direction = Vector3(0.3, 1, 0.1); pp.spread = 40.0
 		"sand": col = Color(0.93, 0.8, 0.55, 0.6); sz = 0.05; vel = 6.0; pp.direction = Vector3(1, -0.1, 0.2)
 		"leaves": col = Color(0.85, 0.6, 0.2, 0.9); sz = 0.1; vel = 1.0; pp.direction = Vector3(0.4, -1, 0.2); pp.spread = 30.0; pp.amount = 60
+		"fireflies": col = Color(1.0, 0.95, 0.4, 1.0); sz = 0.07; vel = 0.3; pp.direction = Vector3(0, 1, 0); pp.spread = 180.0; pp.amount = 80
 	pp.initial_velocity_min = vel * 0.7; pp.initial_velocity_max = vel
 	pp.scale_amount_min = sz * 0.7; pp.scale_amount_max = sz
 	pp.scale_amount_min = 1.0; pp.scale_amount_max = 1.0
 	var qm := QuadMesh.new(); qm.size = Vector2(sz, sz) if kind != "rain" else Vector2(0.03, 0.7)
 	var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mt.albedo_color = col; mt.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES if kind != "rain" else BaseMaterial3D.BILLBOARD_FIXED_Y
-	if kind == "ash": mt.emission_enabled = true; mt.emission = col
+	if kind in ["ash", "fireflies"]: mt.emission_enabled = true; mt.emission = col
 	qm.material = mt; pp.mesh = qm
-	pp.position = Vector3(0, 9 if kind != "ash" else 0.3, 0)
+	pp.position = Vector3(0, 9 if not kind in ["ash", "fireflies"] else 0.6, 0)
 	world.add_child(pp)
 	pp.visible = bool(Snd.cfg.weather)
 
@@ -1221,7 +1235,9 @@ func _interact(v: Vector2i) -> void:
 			var ratio := _power(G_.st) / maxf(1.0, _power(G.army))
 			var est := "[color=#8fe08a]слабкий[/color]" if ratio < 0.6 else ("[color=#f2c94c]рівний[/color]" if ratio < 1.3 else "[color=#ff8a7a]сильний[/color]")
 			_show_panel("[b][color=#e8c77a]%s[/color][/b]%s\n%s\nСуперник для вас: %s.\nНагорода: %d золота, %d досвіду." % [G_.n, " — сторожа порталу" if o.get("guard", false) else "", ", ".join(lst), est, int(G_.gold), int(G_.exp)],
-				[["Атакувати (A)", func(): _hide_panel(); start_battle.emit(o.key, G_.st, "%s — %s" % [R.name, G_.n])], ["Відійти (B)", _hide_panel]])
+				([["Атакувати (A)", func(): _hide_panel(); start_battle.emit(o.key, G_.st, "%s — %s" % [R.name, G_.n])]]
+				 + ([["Швидкий бій (X)", func(): _hide_panel(); quick_battle(o, G_, ratio)]] if ratio < 0.35 and not o.get("boss", false) and not o.get("rival", false) else [])
+				 + [["Відійти (B)", _hide_panel]]))
 		"castle":
 			open_castle()
 		"portal":
@@ -1782,6 +1798,8 @@ func open_castle() -> void:
 		var hbc := HBoxContainer.new(); hbc.add_theme_constant_override("separation", 8); vb.add_child(hbc)
 		var bld_b := Button.new(); bld_b.text = "Будівництво замку"; bld_b.custom_minimum_size = Vector2(0, 48); bld_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bld_b.pressed.connect(func(): open_build()); hbc.add_child(bld_b)
+		var bm_b := Button.new(); bm_b.text = "Докупити до максимуму"; bm_b.custom_minimum_size = Vector2(0, 48); bm_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bm_b.pressed.connect(func(): buy_max()); hbc.add_child(bm_b)
 		var ar_b := Button.new(); ar_b.text = "Арена"; ar_b.custom_minimum_size = Vector2(0, 48); ar_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		ar_b.pressed.connect(func(): open_arena()); hbc.add_child(ar_b)
 		var close := Button.new(); close.text = "Вийти із замку (B)"; close.custom_minimum_size = Vector2(0, 48); close.size_flags_horizontal = Control.SIZE_EXPAND_FILL; close.pressed.connect(close_castle); hbc.add_child(close)
@@ -1823,6 +1841,21 @@ func hire(t: String, n: int) -> void:
 	if not found: G.army.append([t, n])
 	_hint("Найнято: %s ×%d." % [Db.U[t].n, n])
 	_fill_castle(t); refresh()
+
+func buy_max() -> void:
+	var shop: Array = R.get("shop", []).duplicate()
+	if G.bl("barracks") >= 2: shop.append("nomad")
+	if G.bl("barracks") >= 3: shop.append("dwarfsmith")
+	var spent := 0; var g0 := G.gold
+	# спершу найдорожчі загони
+	var mine := G.army.filter(func(a): return a[0] in shop)
+	mine.sort_custom(func(a, b): return int(Db.U[a[0]].price) > int(Db.U[b[0]].price))
+	for a in mine:
+		var n := can_hire(a[0])
+		if n > 0: hire(a[0], n)
+	spent = g0 - G.gold
+	_hint("Армію докуплено на %d золота." % spent if spent > 0 else "Нічого докупити: немає золота, лідерства або загонів цього замку.")
+	_fill_castle(); refresh()
 
 func dismiss(t: String) -> void:
 	if G.army.size() <= 1: return
@@ -2003,6 +2036,23 @@ func _fill_training() -> void:
 			("досвід %d / %d" % [int(G.ux.get(t, 0)), int(nx[1])]) if not top else "найвищий ранг", G.rank_bonus(r)]
 		_row_lbl(txt, [["Тренувати · %d" % c, func(): train(t), top or G.gold < c, 220]])
 
+## швидкий бій із набагато слабшим ворогом: без входу на поле, з невеликими втратами
+func quick_battle(o: Dictionary, g: Dictionary, ratio: float) -> void:
+	var frac := clampf(ratio * 0.5, 0.0, 0.2)
+	var surv := []
+	var lost := {}
+	for a in G.army:
+		var n := int(a[1]); var l := int(round(n * frac * randf_range(0.5, 1.2)))
+		l = mini(l, n - 1)
+		if l > 0: lost[a[0]] = l
+		surv.append([a[0], n - l])
+	last_losses = lost
+	var k := 0
+	for a in g.st: k += int(a[1]); G.seen[str(a[0])] = true
+	last_killed = k
+	Snd.sfx("hit"); Snd.say("victory")
+	battle_done(o.key, "win", surv)
+
 func _power(st: Array) -> float:
 	var hp := 0.0; var dm := 0.0
 	for s in st:
@@ -2013,6 +2063,8 @@ func _power(st: Array) -> float:
 func battle_done(key: String, res: String, survivors: Array) -> void:
 	if key.contains(":dunr"):
 		_dun_battle(res, survivors); return
+	if key == "arena:duel":
+		_hint("Дуель виграно! Слава переможцю." if res == "win" else "Дуель програно — друг цього разу сильніший."); refresh(); return
 	if key.begins_with("arena:"):
 		var n := int(key.split(":")[1])
 		if res == "win":
@@ -2046,6 +2098,7 @@ func battle_done(key: String, res: String, survivors: Array) -> void:
 		msg = "Перемога! +%d золота, +%d досвіду.%s" % [wg, wx, G.add_exp(wx)]
 		if G.lvl > lvl0: Snd.say("levelup")
 		if G.lvl > lvl0: _tip("level", "Новий рівень! Відкрийте «Навички» (K), щоб вивчити нові вміння, і «Героя» (I), щоб подивитися на зрослі характеристики.")
+		msg += G.pet_win()
 		var spm := G.spirit_add(wx / 4)
 		if spm != "": msg += spm
 		if objs[o_v].kind == "fort":
@@ -2135,7 +2188,8 @@ func open_scrolls() -> void:
 	dlg = preload("res://scripts/Menus.gd").new(); add_child(dlg)
 	dlg._title("Сувої заклинань")
 	dlg._text("Сувій назавжди записує заклинання до книги героя — його можна буде чаклувати в бою навіть без навички.\nЗолото: [b]%d[/b]" % G.gold)
-	var PR := {"frost": 400, "rally": 500, "mshield": 650, "slow": 600, "fire": 1100, "vamp": 1100, "armag": 3000}
+	var PR := {"frost": 400, "rally": 500, "mshield": 650, "slow": 600, "fire": 1100, "vamp": 1100, "armag": 3000,
+		"holy": 900, "resur": 1800, "curse": 700, "drainlife": 1200, "roots": 800, "bark": 750}
 	var any := false
 	for sid in PR:
 		var sp: Dictionary = {}
@@ -2338,7 +2392,38 @@ func open_arena() -> void:
 	var lst := []
 	for a in st: lst.append("%s ×%d" % [Db.U[a[0]].n, int(a[1])])
 	_show_panel("[b][color=#e8c77a]Арена · рівень %d[/color][/b]\nНавчальні бої: військо після бою відновлюється повністю. Кожен рівень важчий; кожен 5-й дає артефакт.\nСуперник: %s\nНагорода: [b]%d[/b] золота. Найкращий результат: %d." % [n, ", ".join(lst), 300 * n, G.arena],
-		[["До бою (A)", func(): _hide_panel(); close_castle(); start_battle.emit("arena:%d" % n, st, "Арена — рівень %d" % n)], ["Пізніше (B)", _hide_panel]], "crossed-swords")
+		[["До бою (A)", func(): _hide_panel(); close_castle(); start_battle.emit("arena:%d" % n, st, "Арена — рівень %d" % n)], ["Дуель з другом", func(): _hide_panel(); open_duel()], ["Пізніше (B)", _hide_panel]], "crossed-swords")
+
+# ---------- дуель з армією друга через код ----------
+func army_code() -> String:
+	var d := {"v": 1, "n": G.HEROES.get(G.hero_id, G.HEROES.ratybor).n, "lvl": G.lvl, "army": G.army}
+	return "ZV1-" + Marshalls.utf8_to_base64(JSON.stringify(d))
+
+func parse_code(c: String) -> Dictionary:
+	c = c.strip_edges()
+	if not c.begins_with("ZV1-"): return {}
+	var j = JSON.parse_string(Marshalls.base64_to_utf8(c.substr(4)))
+	if typeof(j) != TYPE_DICTIONARY or typeof(j.get("army")) != TYPE_ARRAY: return {}
+	var st := []
+	for a in j.army:
+		if typeof(a) == TYPE_ARRAY and a.size() == 2 and Db.U.has(str(a[0])) and str(a[0]) not in ["gate", "tower"]: st.append([str(a[0]), clampi(int(a[1]), 1, 9999)])
+	if st.is_empty(): return {}
+	return {"n": str(j.get("n", "Друг")), "lvl": clampi(int(j.get("lvl", 1)), 1, 99), "st": st.slice(0, 7)}
+
+func open_duel() -> void:
+	if dlg and is_instance_valid(dlg): dlg.queue_free()
+	dlg = preload("res://scripts/Menus.gd").new(); add_child(dlg)
+	dlg._title("Дуель з другом")
+	dlg._text("Надішліть другу код своєї армії (він уже скопійований), а його код вставте нижче — і бийтеся з його військом. Дуель навчальна: військо не гине.")
+	var code := army_code(); DisplayServer.clipboard_set(code)
+	var mine := LineEdit.new(); mine.text = code; mine.editable = false; mine.custom_minimum_size = Vector2(600, 36); dlg.box.add_child(mine)
+	var other := LineEdit.new(); other.placeholder_text = "вставте код друга (ZV1-…)"; other.custom_minimum_size = Vector2(600, 40); dlg.box.add_child(other)
+	dlg._btn("До бою з армією друга", func():
+		var p := parse_code(other.text)
+		if p.is_empty(): _hint("Код не розпізнано."); return
+		dlg.queue_free(); close_castle()
+		start_battle.emit("arena:duel", p.st, "Дуель: %s (рівень %d)" % [p.n, int(p.lvl)]))
+	dlg._btn("Закрити (B)", func(): dlg.queue_free())
 
 func arena_st(n: int) -> Array:
 	var keys := Db.U.keys().filter(func(t): return int(Db.U[t].price) > 0 and not t in ["captain", "gate", "tower", "boneshot"])

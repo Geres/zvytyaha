@@ -6,7 +6,7 @@ const MUS := "res://assets/audio/music/"
 const SFX := "res://assets/audio/sfx/"
 
 signal changed
-var cfg := {"music": 0.6, "sfx": 0.8, "speed": 1.0, "fullscreen": true, "shadows": true, "minimap": true, "weather": true, "tips": true, "eco": false, "fastwalk": false, "fog": true, "voice": 0.9, "keys": {}, "gh_token": "", "gist": ""}
+var cfg := {"music": 0.6, "sfx": 0.8, "speed": 1.0, "fullscreen": true, "shadows": true, "minimap": true, "weather": true, "tips": true, "eco": false, "fastwalk": false, "fog": true, "voice": 0.9, "bigfont": false, "fps": false, "keys": {}, "gh_token": "", "gist": ""}
 var _a: AudioStreamPlayer
 var _b: AudioStreamPlayer
 var _cur := ""
@@ -83,6 +83,15 @@ func apply() -> void:
 	var want := DisplayServer.WINDOW_MODE_FULLSCREEN if bool(cfg.fullscreen) else DisplayServer.WINDOW_MODE_WINDOWED
 	if DisplayServer.window_get_mode() != want and not (want == DisplayServer.WINDOW_MODE_FULLSCREEN and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN):
 		DisplayServer.window_set_mode(want)
+
+var _fps_lbl: Label
+func _process(_d: float) -> void:
+	if bool(cfg.get("fps", false)):
+		if _fps_lbl == null:
+			var cl := CanvasLayer.new(); cl.layer = 100; add_child(cl)
+			_fps_lbl = Label.new(); _fps_lbl.position = Vector2(1180, 776); _fps_lbl.add_theme_color_override("font_color", Color.YELLOW); cl.add_child(_fps_lbl)
+		_fps_lbl.visible = true; _fps_lbl.text = "FPS %d" % Engine.get_frames_per_second()
+	elif _fps_lbl: _fps_lbl.visible = false
 
 func _db(v: float) -> float:
 	return -80.0 if v <= 0.01 else linear_to_db(v)

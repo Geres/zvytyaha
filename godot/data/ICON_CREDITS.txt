@@ -129,6 +129,7 @@ ankh — lorc
 anvil-impact — lorc
 arrow-cluster — lorc
 backpack — delapouite
+bear-head — delapouite
 beard — lorc
 biceps — delapouite
 boot-stomp — lorc
@@ -150,8 +151,10 @@ crowned-explosion — lorc
 crowned-heart — lorc
 crowned-skull — lorc
 crystal-ball — lorc
+death-skull — sbed
 decapitation — lorc
 dragon-head — lorc
+eagle-head — delapouite
 edged-shield — lorc
 empty-hourglass — lorc
 fairy — delapouite
@@ -171,6 +174,7 @@ lightning-storm — lorc
 magic-swirl — lorc
 mailed-fist — lorc
 medal — lorc
+oak — lorc
 open-book — lorc
 padlock — lorc
 philosopher-bust — caro-asercion
@@ -191,9 +195,11 @@ stone-block — lorc
 stone-tower — lorc
 stopwatch — skoll
 sun — lorc
+sunbeams — lorc
 treasure-map — lorc
 trophy — lorc
 two-coins — delapouite
 upgrade — delapouite
+vine-whip — lorc
 wizard-staff — lorc
 wolf-head — lorc

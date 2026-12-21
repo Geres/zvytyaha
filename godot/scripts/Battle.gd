@@ -30,6 +30,10 @@ var terr := {}              # Vector2i -> "f" ліс (захист від стр
 var act_used := {}          # BUnit -> true: вміння вже використано
 var act_on := {}            # BUnit -> діюче вміння (натиск, прицільний постріл)
 var b_act: Button
+var hotseat := false       # двоє гравців на одному пристрої
+var flipped := false
+var pet_t := ""            # тварина-компаньйон героя
+var pet_n := 0
 var siege := false         # бій облоги фортеці
 var weather := ""          # rain, fog, night, snow
 var foe_hero := 0          # сила ворожого героя (0 — немає)
@@ -53,7 +57,7 @@ var foe_box: RichTextLabel
 var order_box: HBoxContainer
 var mana_lbl: Label
 var mana_bar: ProgressBar
-const SPELL_IC := {"bolt": "heavy-lightning", "heal": "health-increase", "haste": "sprint", "stone": "stone-block", "fire": "fire", "slow": "snail", "vamp": "heart-drop", "armag": "crowned-explosion"}
+const SPELL_IC := {"holy": "sunbeams", "resur": "ankh", "curse": "death-skull", "drainlife": "heart-drop", "roots": "vine-whip", "bark": "oak", "bolt": "heavy-lightning", "heal": "health-increase", "haste": "sprint", "stone": "stone-block", "fire": "fire", "slow": "snail", "vamp": "heart-drop", "armag": "crowned-explosion"}
 var spell_box: GridContainer
 var b_def: Button
 var b_wait: Button
@@ -245,7 +249,7 @@ func aura_b(u: BUnit) -> int:
 	return 0
 
 func atk_of(u: BUnit) -> int:
-	return int(U(u).a) + u.rk + aura_b(u) + (int(hb.get("atk", 0)) if u.side == "me" else 0)
+	return int(U(u).a) + u.b_a + u.rk + aura_b(u) + (int(hb.get("atk", 0)) if u.side == "me" else 0)
 
 func def_of(u: BUnit) -> int:
 	return int(U(u).d) + u.b_d + u.rk + (4 if u.def else 0) + aura_b(u) + (int(hb.get("def", 0)) if u.side == "me" else 0)
@@ -422,7 +426,7 @@ func shoot(a: BUnit, b: BUnit) -> void:
 
 # ---------- хід бою ----------
 func start(my_army: Array, foe_st: Array, title: String) -> void:
-	units.clear()
+	units.clear(); flipped = false
 	view.clear_units()
 	var types := []
 	for st in my_army:
@@ -435,6 +439,10 @@ func start(my_army: Array, foe_st: Array, title: String) -> void:
 		units.append(BUnit.new(st[0], "me", Db.SLOT[i][0], Db.SLOT[i][1], st[1], morale(st[0], types)))
 		i += 1
 	units.append(BUnit.new("captain", "me", 1, 3, 1, 0))
+	if pet_t != "" and Db.U.has(pet_t):
+		for cell in [Vector2i(0, 3), Vector2i(0, 2), Vector2i(0, 4), Vector2i(1, 2), Vector2i(1, 4), Vector2i(0, 1), Vector2i(0, 5)]:
+			if at(cell.x, cell.y) == null:
+				var pu := BUnit.new(pet_t, "me", cell.x, cell.y, pet_n, 1); pu.pet = true; units.append(pu); break
 	for u in units:
 		if u.side == "me" and ranks.has(u.t): u.rk = int(ranks[u.t])
 		if u.side == "me" and u.shots > 0: u.shots += int(hb.get("shots", 0))
@@ -616,10 +624,19 @@ func next_turn() -> void:
 			add_log("Герой відновлює %d мани" % g, "me")
 	begin()
 
+func _flip() -> void:
+	for u in units: u.side = "foe" if u.side == "me" else "me"
+	flipped = not flipped
+
 func begin() -> void:
 	if over != "":
 		return
 	var s := cur()
+	if hotseat:
+		var orig_foe: bool = (s.side == "foe") != flipped
+		if orig_foe != flipped:
+			_flip(); refresh()
+		add_log("— Хід гравця %d —" % (2 if flipped else 1), "")
 	s.def = false; s.mv = 0; spell_mode = ""; hint = ""
 	if s.poison_n > 0:
 		var b: int = s.count
@@ -736,7 +753,7 @@ var hlife_used := false     # бонуси спорядження героя: at
 func losses() -> Dictionary:
 	var d := {}
 	for u in units:
-		if u.side == "me" and u.t != "captain" and u.n0 > u.count:
+		if u.side == "me" and u.t != "captain" and not u.pet and u.n0 > u.count:
 			d[u.t] = int(d.get(u.t, 0)) + u.n0 - u.count
 	return d
 
@@ -749,7 +766,7 @@ func foes_killed() -> int:
 func survivors() -> Array:
 	var out := []
 	for u in units:
-		if u.side == "me" and u.t != "captain" and u.count > 0:
+		if u.side == "me" and u.t != "captain" and u.count > 0 and not u.pet:
 			var found := false
 			for a in out:
 				if a[0] == u.t:
@@ -870,6 +887,30 @@ func cast(sp: Dictionary, u: BUnit) -> void:
 			u.b_d += 5; float_txt(u, "+5 зах.", Color("#e6e6e6")); add_log("%s отримали кам’яну шкіру" % u.name(), "me")
 		"slow":
 			u.b_sp -= 2; float_txt(u, "−2 шв.", Color("#cfe0ff")); add_log("%s уповільнені" % u.name(), "me")
+		"holy":
+			var hv := v * (2 if str(U(u).race) in ["undead", "demon"] else 1); var bh: int = u.count
+			u.set_total(u.total() - hv); float_txt(u, "−%d" % hv, Color("#fff2b0"))
+			add_log("Святе світло палить %s: загинуло %d" % [u.name().to_lower(), bh - u.count], "me")
+		"resur":
+			var br: int = u.count
+			u.set_total(mini(u.n0 * u.hp_max(), u.total() + v)); float_txt(u, "+%d" % (u.count - br), Color("#fff2b0"))
+			add_log("Воскресіння: %s +%d" % [u.name().to_lower(), u.count - br], "me")
+		"curse":
+			u.b_a -= v; u.b_d -= v / 2; float_txt(u, "Прокляття", Color("#c080ff"))
+			add_log("Прокляття ослаблює %s" % u.name().to_lower(), "me")
+		"drainlife":
+			var bd: int = u.count
+			u.set_total(u.total() - v); float_txt(u, "−%d" % v, Color("#ff6a8a"))
+			for x in units:
+				if x.side == "me" and x.t == "captain" and x.count > 0:
+					x.set_total(mini(x.hp_max(), x.total() + v)); float_txt(x, "+%d" % v, Color("#c9ffc0"))
+			add_log("Висмоктування життя: %s втрачають %d, герой лікується" % [u.name().to_lower(), bd - u.count], "me")
+		"roots":
+			u.stun = 1; float_txt(u, "Оплутано", Color("#8fe08a"))
+			add_log("Коріння оплутує %s — вони пропустять хід" % u.name().to_lower(), "me")
+		"bark":
+			u.b_d += v; u.set_total(mini(u.n0 * u.hp_max(), u.total() + u.hp_max())); float_txt(u, "+%d зах." % v, Color("#b0e090"))
+			add_log("Кора дуба захищає %s" % u.name().to_lower(), "me")
 		"s_strike":
 			var bs: int = u.count
 			float_txt(u, "−%d" % v, Color("#e0b0ff")); u.set_total(u.total() - v)
@@ -995,6 +1036,8 @@ func _set_auto(v: bool) -> void:
 func _end_battle(res: String) -> void:
 	if over != "":
 		return
+	if flipped:
+		_flip(); res = {"win": "lose", "lose": "win"}.get(res, res)
 	over = res
 	busy = false
 	var lost := []
@@ -1002,6 +1045,7 @@ func _end_battle(res: String) -> void:
 		if u.side == "me" and u.t != "captain" and u.count < u.n0:
 			lost.append("%s −%d" % [u.name(), u.n0 - u.count])
 	var head: String = {"win": "[color=#8fe08a][b]Перемога![/b][/color]", "lose": "[color=#ff8a7a][b]Поразка…[/b][/color]", "run": "[b]Ви відступили з бою.[/b]"}[res]
+	if hotseat: head = "[color=#ffd86a][b]Переміг гравець %d![/b][/color]" % (1 if res == "win" else 2)
 	result_lbl.text = "%s\nРаундів: %d.\nВтрати: %s." % [head, round_n, ", ".join(lost) if lost.size() else "немає"]
 	# статистика: хто скільки завдав шкоди
 	var mine := units.filter(func(u): return u.side == "me" and u.dealt > 0)
@@ -1016,7 +1060,7 @@ func _end_battle(res: String) -> void:
 		view.victory("me"); Snd.jingle("victory"); Snd.say("victory")
 	elif res == "lose":
 		view.victory("foe")
-	if "--autotest" in OS.get_cmdline_user_args() or "--mapshot" in OS.get_cmdline_user_args() or "--skshot" in OS.get_cmdline_user_args() or "--popshot" in OS.get_cmdline_user_args() or "--newshot" in OS.get_cmdline_user_args() or "--newshot2" in OS.get_cmdline_user_args() or "--balance" in OS.get_cmdline_user_args() or "--siegetest" in OS.get_cmdline_user_args():
+	if "--autotest" in OS.get_cmdline_user_args() or "--mapshot" in OS.get_cmdline_user_args() or "--skshot" in OS.get_cmdline_user_args() or "--popshot" in OS.get_cmdline_user_args() or "--newshot" in OS.get_cmdline_user_args() or "--newshot2" in OS.get_cmdline_user_args() or "--balance" in OS.get_cmdline_user_args() or "--siegetest" in OS.get_cmdline_user_args() or "--newshot5" in OS.get_cmdline_user_args():
 		await _pause(0.2)
 		finished.emit(over)
 
@@ -1180,7 +1224,7 @@ func refresh() -> void:
 	for b in spell_box.get_children():
 		var sp := _spell(b.get_meta("id"))
 		b.disabled = not mine or not can_cast(sp)
-		b.visible = not sp.has("rage") or G.spirit > 0
+		b.visible = (G.spirit > 0) if sp.has("rage") else not spell_locked(sp)
 		if sp.has("rage"): b.tooltip_text = "%s. Коштує %d ярості.%s" % [sp.ds, int(sp.rage), (" Потрібен рівень шкатулки %d." % int(sp.slvl)) if G.spirit < int(sp.slvl) else ""]
 		else: b.tooltip_text = ("Потрібна навичка в гілці «Магія» або сувій" if spell_locked(sp) else _spell_ds(sp))
 		b.set_pressed_no_signal(spell_mode == sp.id)

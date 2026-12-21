@@ -10,6 +10,8 @@ var hero_id := "ratybor"      # обраний герой
 var arena := 0                # найкращий пройдений рівень арени
 var trials := {}              # пройдені випробування
 var cargo := {}               # товари: id -> кількість
+var pet := {}                 # тварина-компаньйон {t, lvl, xp}
+var gift_day := ""            # день останнього святкового подарунка
 var wboss_t := 0.0            # коли з'явиться мандрівний бос
 var tut := {}                 # показані підказки навчання
 var captured := {}            # ключ будівлі -> true, захоплено суперником
@@ -115,7 +117,7 @@ func new_game() -> void:
 		army.append([t, int(Db.START_ARMY[t])])
 	hero = Vector2i(-1, -1); done = {}; play_t = 0.0; quest_spawns = {}; started = true; pos = {}; visited = {0: true}; from_land = -1; ux = {}; gar = {}; bag = []; eq = {}; alv = {}; found = {}; sk = {}; sp = SPL; hsp = 1; quests = {}; qn = 0; bld_t = {}; shops = {}; blessing = 0; well_mana = 0
 	tut = {}; captured = {}; book = {}; story = 0; won = false; stats = {"wins": 0, "kills": 0}
-	comps = []; wife = ""; kids = 0; kid_t = 0.0; spirit = 0; spirit_xp = 0; ship = false; ngp = 0; medals = {}; seen = {}; event = {}; forts = {}; build = {}; build_t = 0.0; karma = 0; ending = ""; fogs = {}
+	comps = []; pet = {}; wife = ""; kids = 0; kid_t = 0.0; spirit = 0; spirit_xp = 0; ship = false; ngp = 0; medals = {}; seen = {}; event = {}; forts = {}; build = {}; build_t = 0.0; karma = 0; ending = ""; fogs = {}
 	apply_class()
 	save()
 
@@ -164,7 +166,7 @@ func save() -> void:
 	if f == null:
 		return
 	f.store_string(JSON.stringify({"land": land, "gold": gold, "lvl": lvl, "exp": exp, "lead": lead, "army": army,
-		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "sk": sk, "sp": sp, "hsp": hsp, "qlist": quests, "qn": qn, "bld_t": bld_t, "shops": shops, "blessing": blessing, "well_mana": well_mana, "diff": diff, "hclass": hclass, "hero_id": hero_id, "arena": arena, "trials": trials, "cargo": cargo, "wboss_t": wboss_t, "tut": tut, "captured": captured, "book": book, "story": story, "won": won, "stats": stats, "comps": comps, "wife": wife, "kids": kids, "kid_t": kid_t, "spirit": spirit, "spirit_xp": spirit_xp, "ship": ship, "ngp": ngp, "medals": medals, "seen": seen, "event": event, "forts": forts, "build": build, "build_t": build_t, "karma": karma, "ending": ending, "fogs": fogs, "v": 2}))
+		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "sk": sk, "sp": sp, "hsp": hsp, "qlist": quests, "qn": qn, "bld_t": bld_t, "shops": shops, "blessing": blessing, "well_mana": well_mana, "diff": diff, "hclass": hclass, "hero_id": hero_id, "arena": arena, "trials": trials, "cargo": cargo, "wboss_t": wboss_t, "pet": pet, "gift_day": gift_day, "tut": tut, "captured": captured, "book": book, "story": story, "won": won, "stats": stats, "comps": comps, "wife": wife, "kids": kids, "kid_t": kid_t, "spirit": spirit, "spirit_xp": spirit_xp, "ship": ship, "ngp": ngp, "medals": medals, "seen": seen, "event": event, "forts": forts, "build": build, "build_t": build_t, "karma": karma, "ending": ending, "fogs": fogs, "v": 2}))
 
 func load_game(si := -1) -> bool:
 	if si < 0: si = latest_slot()
@@ -245,7 +247,7 @@ func load_game(si := -1) -> bool:
 		for a in sh.get("units", []): un.append([str(a[0]), int(a[1])])
 		shops[int(k)] = {"t": float(sh.get("t", 0)), "arts": sh.get("arts", []), "units": un}
 	blessing = int(j.get("blessing", 0)); well_mana = int(j.get("well_mana", 0))
-	diff = int(j.get("diff", 1)); hclass = str(j.get("hclass", "warrior")); hero_id = str(j.get("hero_id", "ratybor")); arena = int(j.get("arena", 0)); trials = j.get("trials", {}); cargo = j.get("cargo", {}); wboss_t = float(j.get("wboss_t", 0)); tut = j.get("tut", {}); captured = j.get("captured", {}); book = j.get("book", {})
+	diff = int(j.get("diff", 1)); hclass = str(j.get("hclass", "warrior")); hero_id = str(j.get("hero_id", "ratybor")); arena = int(j.get("arena", 0)); trials = j.get("trials", {}); cargo = j.get("cargo", {}); wboss_t = float(j.get("wboss_t", 0)); pet = j.get("pet", {}); gift_day = str(j.get("gift_day", "")); tut = j.get("tut", {}); captured = j.get("captured", {}); book = j.get("book", {})
 	story = int(j.get("story", 0)); won = bool(j.get("won", false)); stats = j.get("stats", {"wins": 0, "kills": 0})
 	comps = j.get("comps", []); wife = str(j.get("wife", "")); kids = int(j.get("kids", 0)); kid_t = float(j.get("kid_t", 0))
 	spirit = int(j.get("spirit", 0)); spirit_xp = int(j.get("spirit_xp", 0)); ship = bool(j.get("ship", false)); ngp = int(j.get("ngp", 0))
@@ -336,6 +338,10 @@ func bonus() -> Dictionary:
 	b.lead += 25 * kids; b.gold += 0.03 * kids
 	b.lead += 40 * bl("barracks"); b.mana += 10 * bl("magetower"); b.int += bl("magetower"); b.def += bl("walls"); b.atk += bl("forge")
 	b.xp += 0.1 * bl("stables"); b.spd += 1 if bl("stables") >= 3 else 0
+	match season():
+		"winter": b.gold += 0.2
+		"kupala": b.xp += 0.2
+		"spring": b.lead += 50
 	var mc := medals.size()
 	b.gold += 0.01 * mc; b.lead += 5 * mc
 	if event.get("id", "") == "bounty" and float(event.get("until", 0)) > play_t: b.gold += 0.3
@@ -349,6 +355,20 @@ const COMPS := {
 	"marta": {"n": "Знахарка Марта", "ds": "Герой у бою щоходу відновлює 10% здоров’я.", "price": 2800, "ic": "heart-plus", "fx": {}},
 	"taras": {"n": "Розвідник Тарас", "ds": "+1 швидкість військам, +20% досвіду.", "price": 3500, "ic": "boot-stomp", "fx": {"spd": 1, "xp": 0.2}}}
 const MAX_COMPS := 2
+const PETS := {"wolf": {"n": "Вовк Сірко", "ds": "Швидкий звір, що кусає слабких.", "base": 4, "per": 3, "price": 1500, "ic": "wolf-head"},
+	"eagle": {"n": "Сокіл Вітрило", "ds": "Літає над полем і атакує стрільців.", "base": 2, "per": 2, "price": 2000, "ic": "eagle-head"},
+	"bear": {"n": "Ведмідь Бурмило", "ds": "Могутній звір, що тримає удар.", "base": 1, "per": 1, "price": 2500, "ic": "bear-head"}}
+func pet_count() -> int:
+	if pet.is_empty(): return 0
+	var d: Dictionary = PETS[pet.t]
+	return int(d.base) + int(d.per) * (int(pet.get("lvl", 1)) - 1)
+func pet_win() -> String:
+	if pet.is_empty(): return ""
+	pet.xp = int(pet.get("xp", 0)) + 1
+	if int(pet.lvl) < 10 and int(pet.xp) >= 4 * int(pet.lvl):
+		pet.xp = 0; pet.lvl = int(pet.lvl) + 1
+		return " %s досяг %d рівня!" % [PETS[pet.t].n, int(pet.lvl)]
+	return ""
 const WIVES := {
 	"olena": {"n": "Княжна Олена", "ds": "+10% золота, +60 лідерства.", "fx": {"gold": 0.1, "lead": 60}},
 	"zlata": {"n": "Чарівниця Злата", "ds": "+3 інтелекту, +15% сили заклинань.", "fx": {"int": 3, "spell": 0.15}},
@@ -479,9 +499,20 @@ func apply_class() -> void:
 	for sp_ in cl.get("book", []): book[sp_] = true
 
 # ---------- складність: сила ворогів залежить від рівня героя ----------
-const DIFF_N := ["Легка", "Звичайна", "Важка"]
+const DIFF_N := ["Легка", "Звичайна", "Важка", "Дитяча"]
+
+# ---------- сезонні події за реальною датою ----------
+const SEASONS := {"winter": ["Зимові свята", "На всіх землях сніг, золото з боїв +20%, щодня — святковий подарунок."],
+	"kupala": ["Купальська ніч", "Світляки над полями, досвід героя +20%."], "spring": ["Великодня весна", "Лідерство +50, вороги приносять писанки-скарби."]}
+func season() -> String:
+	var d := Time.get_date_dict_from_system()
+	var m: int = d.month; var dd: int = d.day
+	if (m == 12 and dd >= 15) or (m == 1 and dd <= 15): return "winter"
+	if (m == 6 and dd >= 20) or (m == 7 and dd <= 10): return "kupala"
+	if (m == 4 and dd >= 10) or (m == 5 and dd <= 10): return "spring"
+	return ""
 func foe_mult() -> float:
-	return ([0.75, 0.88][int(reg().get("t", 0))] if int(reg().get("t", 0)) < 2 else 1.0 + 0.04 * maxf(0.0, float(int(reg().get("t", 0)) - 2))) * (1.0 + 0.6 * ngp) * (1.15 if event_on("eclipse") else 1.0) * [0.7, 1.0, 1.35][clampi(diff, 0, 2)] * (1.0 + 0.06 * maxf(0.0, float(lvl - 1 - int(reg().get("t", 0)) * 2)))
+	return (0.45 if diff == 3 else 1.0) * ([0.75, 0.88][int(reg().get("t", 0))] if int(reg().get("t", 0)) < 2 else 1.0 + 0.04 * maxf(0.0, float(int(reg().get("t", 0)) - 2))) * (1.0 + 0.6 * ngp) * (1.15 if event_on("eclipse") else 1.0) * [0.7, 1.0, 1.35, 1.0][clampi(diff, 0, 3)] * (1.0 + 0.06 * maxf(0.0, float(lvl - 1 - int(reg().get("t", 0)) * 2)))
 
 func scale_st(st: Array) -> Array:
 	var m := foe_mult()
@@ -671,7 +702,7 @@ func battle_bonus() -> Dictionary:
 	var locked := []
 	for pair in [["slow", "time"], ["fire", "fire"], ["vamp", "bloodmag"], ["armag", "armag"]]:
 		if skr(pair[1]) == 0 and not book.has(pair[0]): locked.append(pair[0])
-	for xs in ["mshield", "frost", "rally"]:
+	for xs in ["mshield", "frost", "rally", "holy", "resur", "curse", "drainlife", "roots", "bark"]:
 		if not book.has(xs): locked.append(xs)
 	b.locked = locked
 	if blessing > 0: b.atk += 2; b.def += 2

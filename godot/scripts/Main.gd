@@ -16,11 +16,15 @@ var map: Control
 var map_key := ""
 var cont_btn: Button
 var load_btn: Button
+var _base_fs := 16
 var dlg: Control
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = make_theme()
+	_base_fs = theme.default_font_size if theme.default_font_size > 0 else 16
+	var fs_apply := func(): theme.default_font_size = _base_fs + (4 if bool(Snd.cfg.get("bigfont", false)) else 0)
+	fs_apply.call(); Snd.changed.connect(fs_apply)
 	_build_setup()
 	battle = preload("res://scripts/Battle.gd").new()
 	battle.visible = false
@@ -44,6 +48,7 @@ func _build_menu(cc: Control) -> void:
 	load_btn = _mbtn(vb, "Завантажити", func(): _slots_dialog(false))
 	_mbtn(vb, "Налаштування", func(): open_settings())
 	_mbtn(vb, "Випробування", func(): _trials_dialog())
+	_mbtn(vb, "Гаряче місце (2 гравці)", func(): _hotseat_dialog())
 	_mbtn(vb, "Тестовий бій", func(): _show_setup())
 	_mbtn(vb, "Вийти", func(): get_tree().quit())
 	var cr := Label.new(); cr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; cr.add_theme_font_size_override("font_size", 13)
@@ -117,6 +122,35 @@ func _trials_dialog() -> void:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 15)
 	d._btn("Назад", func(): d.queue_free())
 	d._focus_first()
+
+# ---------- гаряче місце: двоє гравців по черзі на одному пристрої ----------
+const HOT_ARMIES := [["Королівство", [["knight", 30], ["xbow", 50], ["priest", 25], ["griffin", 12], ["paladin", 8]]],
+	["Орда", [["orc", 70], ["orcbow", 60], ["troll", 8], ["wolfrider", 25], ["orcshaman", 15]]],
+	["Нежить", [["skeleton", 120], ["skelbow", 70], ["vampire", 10], ["ghost", 25], ["lich", 4]]],
+	["Ліс", [["elf", 70], ["ranger", 35], ["treant", 6], ["dryad", 30], ["unicorn", 8]]],
+	["Північ", [["barbarian", 60], ["huntress", 40], ["valkyrie", 12], ["yeti", 6], ["icewolf", 30]]]]
+var _hot := [0, 1]
+func _hotseat_dialog() -> void:
+	var d := _dialog()
+	d._title("Гаряче місце")
+	d._text("Двоє гравців по черзі керують своїми арміями на одному пристрої (зручно на Steam Deck). Гравець 1 — сині, гравець 2 — червоні.", 16)
+	for p in 2:
+		var l := Label.new(); l.text = "Армія гравця %d" % (p + 1); l.add_theme_color_override("font_color", GOLD); d.box.add_child(l)
+		var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 6); d.box.add_child(hb)
+		for i in HOT_ARMIES.size():
+			if not HOT_ARMIES[i][1].all(func(a): return Db.U.has(a[0])): continue
+			var b: Button = d._btn(HOT_ARMIES[i][0], func(): _hot[p] = i; d.queue_free(); _hotseat_dialog(), hb)
+			b.toggle_mode = true; b.button_pressed = _hot[p] == i; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	d._btn("До бою!", func(): d.queue_free(); _start_hotseat())
+	d._btn("Назад", func(): d.queue_free())
+
+func _start_hotseat() -> void:
+	setup_box.get_parent().get_parent().visible = false; menu_bg.visible = false
+	_hero_stats(10); battle.hb = {"locked": []}; battle.ranks = {}; battle.weather = ""; battle.foe_hero = 0; battle.siege = false; battle.pet_t = ""
+	battle.mana_max = 0; battle.hotseat = true
+	battle.visible = true; battle.set_world(true)
+	Db.apply_biome(battle.view, "meadow"); Snd.music("battle1")
+	battle.start(HOT_ARMIES[_hot[0]][1], HOT_ARMIES[_hot[1]][1], "Гаряче місце: %s проти %s" % [HOT_ARMIES[_hot[0]][0], HOT_ARMIES[_hot[1]][0]])
 
 func _start_trial(t: Array) -> void:
 	trial_id = t[0]
@@ -228,6 +262,8 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 	battle.ranks = G.ranks()
 	G.autosave()
 	battle.siege = key.ends_with(":fort")
+	battle.pet_t = "" if (G.pet.is_empty() or key.begins_with("arena:")) else str(G.pet.t)
+	battle.pet_n = G.pet_count()
 	var t_ := int(map.R.get("t", 0))
 	battle.foe_hero = (t_ + 1) if key.ends_with(":rival") else (8 if key.ends_with(":boss") else (t_ + 1 if key.ends_with(":fort") else 0))
 	var wr := randf(); var wth := ""
@@ -381,6 +417,8 @@ func _build_setup() -> void:
 		_balance.call_deferred()
 	if "--siegetest" in OS.get_cmdline_user_args():
 		_siegetest.call_deferred()
+	if "--newshot5" in OS.get_cmdline_user_args():
+		_newshot5.call_deferred()
 	if "--newshot4" in OS.get_cmdline_user_args():
 		_newshot4.call_deferred()
 	if "--newshot3" in OS.get_cmdline_user_args():
@@ -450,6 +488,52 @@ func _siegetest() -> void:
 	print("SIEGE ", res, " forts ", G.forts, " gold ", G.gold, " bag ", G.bag.size(), " fortobj ", map.objs.get(fv, {}).get("kind", "-"))
 	G.play_t += 700.0; map._world_tick()
 	print("INCOME gold ", G.gold)
+	get_tree().quit()
+
+func _newshot5() -> void:
+	await get_tree().create_timer(0.3).timeout
+	_hotseat_dialog(); await _snap("p_hotdlg"); dlg.queue_free()
+	_hot = [0, 2]; _start_hotseat()
+	await get_tree().create_timer(1.5).timeout
+	for i in 40:
+		var s0 = battle.cur()
+		if s0 and battle.flipped: break
+		if s0 and not battle.busy: battle._on_wait() if s0.side == "me" else null
+		await get_tree().create_timer(0.4).timeout
+	print("HOT flipped ", battle.flipped, " cur ", battle.cur().t if battle.cur() else "-", " side ", battle.cur().side if battle.cur() else "-")
+	await _snap("p_hot")
+	battle._end_battle("lose"); battle.finished.emit("lose")
+	print("HOT result ", battle.result_lbl.text.substr(0, 60))
+	await get_tree().create_timer(0.5).timeout
+	G.slot = 1; G.new_game(); G.gold = 20000; G.lvl = 10; G.army = [["knight", 80], ["archer", 150], ["griffin", 30]]
+	G.pet = {"t": "bear", "lvl": 3, "xp": 0}; G.book["holy"] = true; G.book["roots"] = true
+	G.land = 0; _make_map(); await get_tree().create_timer(2.0).timeout
+	await _snap("p_season")
+	map._hide_panel()
+	var fv := Vector2i(-1, -1)
+	for v in map.objs: if map.objs[v].kind == "foe" and not map.objs[v].get("guard", false): fv = v; break
+	var o: Dictionary = map.objs[fv]; var g: Dictionary = map.foe_group(o)
+	var ratio: float = map._power(g.st) / map._power(G.army)
+	print("QUICK ratio ", ratio)
+	map._interact(fv); await _snap("p_quick")
+	var a0 := 0; for a in G.army: a0 += int(a[1])
+	map.quick_battle(o, g, ratio); await get_tree().create_timer(0.5).timeout
+	var a1 := 0; for a in G.army: a1 += int(a[1])
+	print("QUICK army ", a0, " -> ", a1, " done ", G.done.has(o.key), " gold ", G.gold)
+	map.open_comps(); await _snap("p_pets"); map.dlg.queue_free()
+	map.open_duel(); print("CODE ", map.parse_code(map.army_code())); await _snap("p_duel"); map.dlg.queue_free()
+	var fv2 := Vector2i(-1, -1)
+	for v in map.objs: if map.objs[v].kind == "foe" and not G.done.has(map.objs[v].key) and not map.objs[v].get("guard", false): fv2 = v; break
+	var o2: Dictionary = map.objs[fv2]
+	map.start_battle.emit(o2.key, map.foe_group(o2).st, "pet")
+	await get_tree().create_timer(1.5).timeout
+	print("PET in battle ", battle.units.filter(func(u): return u.pet).size())
+	for u in battle.units:
+		if u.side == "foe": battle.cast(battle._spell("holy"), u); break
+	await _snap("p_battle")
+	battle._set_auto(true); await battle.finished
+	await get_tree().create_timer(0.5).timeout
+	print("ARMY after ", G.army)
 	get_tree().quit()
 
 func _newshot4() -> void:
@@ -1068,6 +1152,8 @@ func _on_finished(_res: String) -> void:
 	menu_bg.visible = true
 	setup_box.get_parent().get_parent().visible = true
 	Snd.music("menu")
+	if battle.hotseat:
+		battle.hotseat = false; _show_menu(); return
 	if trial_id != "":
 		var tr := trial_id; trial_id = ""
 		if _res == "win":
