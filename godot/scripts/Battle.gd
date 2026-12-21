@@ -52,10 +52,17 @@ var rec := []              # запис бою для повтору
 var deploy_on := false     # розстановка загонів перед боєм
 var boss_mode := ""        # "" — звичайний бій; "abyss" / "ice" / "wild" — бос із фазами
 var boss_phase := 0
+var force_river := false
 var _boss_hp0 := 0
 var deploying := false
 var deploy_sel: BUnit = null
 var b_deploy: Button
+var b_speed: Button
+var b_tpl: Button
+var b_tpl_save: Button
+var _tpl_i := 0
+var _touches := {}
+var _pinch0 := 0.0
 var replaying := false
 var _rep_units := []
 var _rep_stop := false
@@ -140,6 +147,12 @@ func _build_ui() -> void:
 	b_pal = Button.new(); b_pal.text = "Частокіл"; b_pal.custom_minimum_size = Vector2(150, 30); b_pal.add_theme_font_size_override("font_size", 13)
 	b_pal.tooltip_text = "Навичка героя «Фортифікатор»: у першому раунді поставити частокіл перед стрільцями."
 	b_pal.pressed.connect(func(): place_palisade()); mv.add_child(b_pal)
+	b_speed = Button.new(); b_speed.custom_minimum_size = Vector2(90, 30); b_speed.add_theme_font_size_override("font_size", 14)
+	b_speed.tooltip_text = "Швидкість анімацій бою"; b_speed.pressed.connect(_cycle_speed); mv.add_child(b_speed); _speed_lbl()
+	b_tpl = Button.new(); b_tpl.custom_minimum_size = Vector2(150, 30); b_tpl.add_theme_font_size_override("font_size", 13); b_tpl.visible = false
+	b_tpl.tooltip_text = "Шаблони розстановки: клацніть, щоб застосувати наступний збережений шаблон"; b_tpl.pressed.connect(_tpl_next); mv.add_child(b_tpl)
+	b_tpl_save = Button.new(); b_tpl_save.custom_minimum_size = Vector2(150, 30); b_tpl_save.add_theme_font_size_override("font_size", 13); b_tpl_save.visible = false
+	b_tpl_save.text = "Зберегти шаблон"; b_tpl_save.pressed.connect(_tpl_save); mv.add_child(b_tpl_save)
 	b_deploy = Button.new(); b_deploy.text = "До бою! (Start)"; b_deploy.custom_minimum_size = Vector2(170, 30); b_deploy.add_theme_font_size_override("font_size", 14)
 	b_deploy.pressed.connect(func(): _end_deploy()); mv.add_child(b_deploy); b_deploy.visible = false
 	spell_box = GridContainer.new(); spell_box.columns = 5
@@ -238,7 +251,7 @@ func pos(u: BUnit) -> Vector2i:
 	return Vector2i(u.c, u.r)
 
 func is_rock(c: int, r: int) -> bool:
-	return rocks.has("%d,%d" % [c, r]) or xrocks.has(Vector2i(c, r))
+	return rocks.has("%d,%d" % [c, r]) or xrocks.has(Vector2i(c, r)) or terr.get(Vector2i(c, r), "") == "w"
 
 func at(c: int, r: int) -> BUnit:
 	for u in units:
@@ -370,7 +383,9 @@ func roll(a: BUnit, b: BUnit, mult: float, rg: bool) -> int:
 	if b.side == "me": mult *= 1.0 - float(hb.get("wall", 0))
 	if a.has("holy") and Db.align_of(b.t) == "evil": mult *= 1.5
 	if rg and a.side == "me": mult *= 1.0 + float(hb.get("rng", 0))
-	if rg and terr.get(pos(b), "") == "f": mult *= 0.7          # ліс прикриває від стріл
+	if rg and terr.get(pos(b), "") in ["f", "u"]: mult *= 0.7          # ліс і руїни прикривають від стріл
+	if not rg and terr.get(pos(b), "") == "u": mult *= 0.9      # за руїнами легше боронитися
+	if terr.get(pos(b), "") == "d": mult *= 1.15                # у броді важко стояти
 	if a.side == "me" and fatigue >= 85: mult *= 0.9
 	match weather:
 		"rain": if rg: mult *= 0.8
@@ -392,7 +407,7 @@ func strike(a: BUnit, b: BUnit, mult: float, verb: String, rg := false) -> void:
 	var crc := (0.2 if a.has("crit") else 0.0) + (float(hb.get("crit", 0)) if a.side == "me" else 0.0)
 	if a.t == "captain" and a.side == "me": crc += float(hb.get("hcrit", 0))
 	if crc > 0.0 and randf() < crc:
-		mult *= 2; cr = " Критичний удар!"; float_txt(a, "Крит!", Color("#ffe27a"), -14)
+		mult *= 2; cr = " Критичний удар!"; float_txt(a, "Крит!", Color("#ffe27a"), -14); _juice(true)
 	var d := roll(a, b, mult, rg)
 	var before := b.count
 	var real := mini(d, b.total())
@@ -545,8 +560,39 @@ func _apply_formation() -> void:
 			o.c = u.c; o.r = u.r; u.c = v.x; u.r = v.y
 	for u in units: if view.squads.has(u): view.squads[u].root.position = view.hex_pos(u.c, u.r)
 
+# ---------- швидкість бою ----------
+func _speed_lbl() -> void:
+	b_speed.text = "Швидкість ×%d" % int(Snd.cfg.get("speed", 1.0))
+
+func _cycle_speed() -> void:
+	var sp := int(Snd.cfg.get("speed", 1.0))
+	sp = {1: 2, 2: 4, 4: 1}.get(sp, 1)
+	Snd.cfg.speed = float(sp); Snd.save_cfg(); Engine.time_scale = float(sp); _speed_lbl()
+
+# ---------- шаблони розстановки (3 слоти) ----------
+func _tpl_label() -> void:
+	var tp: Array = G.get("ftemplates") if G.get("ftemplates") != null else []
+	b_tpl.text = "Шаблон %d з 3%s" % [_tpl_i + 1, "" if _tpl_i < tp.size() and not (tp[_tpl_i] as Dictionary).is_empty() else " (порожній)"]
+	b_tpl_save.text = "Зберегти в шаблон %d" % (_tpl_i + 1)
+
+func _tpl_next() -> void:
+	_tpl_i = (_tpl_i + 1) % 3
+	var tp: Array = G.ftemplates
+	if _tpl_i < tp.size() and not (tp[_tpl_i] as Dictionary).is_empty():
+		var keep: Dictionary = G.formation; G.formation = tp[_tpl_i]; _apply_formation(); G.formation = keep
+		hint = "Застосовано шаблон %d." % (_tpl_i + 1)
+	else: hint = "Шаблон %d порожній — розставте загони й натисніть «Зберегти»." % (_tpl_i + 1)
+	_tpl_label(); refresh()
+
+func _tpl_save() -> void:
+	var fm := {}
+	for u in units: if u.side == "me" and not u.pet and not u.has("struct"): fm[u.t] = [u.c, u.r]
+	while G.ftemplates.size() < 3: G.ftemplates.append({})
+	G.ftemplates[_tpl_i] = fm; G.save(); hint = "Розстановку збережено в шаблон %d." % (_tpl_i + 1); _tpl_label(); refresh()
+
 func _start_deploy() -> void:
 	deploying = true; deploy_sel = null; b_deploy.visible = true
+	b_tpl.visible = true; b_tpl_save.visible = true; _tpl_label()
 	hint = "Розстановка: торкніться свого загону, потім клітинки в перших трьох стовпцях (або іншого загону — поміняються місцями). Розстановка запам'ятовується. Готові — «До бою!»"
 	add_log("Розставте загони перед боєм.", "")
 	refresh()
@@ -571,6 +617,7 @@ func _deploy_click(h: Vector2i) -> void:
 func _end_deploy() -> void:
 	if not deploying: return
 	deploying = false; deploy_sel = null; b_deploy.visible = false; hint = ""
+	b_tpl.visible = false; b_tpl_save.visible = false
 	var fm := {}
 	for u in units: if u.side == "me" and not u.pet and not u.has("struct"): fm[u.t] = [u.c, u.r]
 	if "formation" in G: G.formation = fm
@@ -598,6 +645,22 @@ func _gen_terrain() -> void:
 	if biome in ["swamp", "dead"]:
 		for i in rng.randi_range(3, 5):
 			if cand.size() > 0: terr[cand.pop_back()] = "s"
+		for i in rng.randi_range(1, 3):
+			if cand.size() > 0: terr[cand.pop_back()] = "t"
+	if biome in ["dead", "desert", "hills", "volcano", "steppe"]:
+		for i in rng.randi_range(1, 2):
+			if cand.size() > 0: terr[cand.pop_back()] = "u"
+	# річка посеред поля з бродами й мостом
+	if not siege and not siege_def and biome in ["meadow", "forest", "swamp", "hills", "", "snow"] and (rng.randf() < 0.3 or force_river):
+		var rc := C / 2
+		var rows := range(RW); rows.shuffle()
+		var fords: Array = rows.slice(0, 2); var bridge: int = rows[2]
+		var clear := true
+		for r in RW: if at(rc, r) != null: clear = false
+		if clear:
+			for r in RW:
+				var rv := Vector2i(rc, r); xrocks.erase(rv)
+				terr[rv] = "b" if r == bridge else ("d" if r in fords else "w")
 	# кожна сторона може стояти на пагорбі чи в лісі біля свого краю
 	for c0 in [1, C - 2]:
 		if rng.randf() < 0.5:
@@ -775,7 +838,7 @@ func _boss_check() -> void:
 	var f := float(_foe_hp()) / float(_boss_hp0)
 	if boss_phase == 0 and f < 0.55:
 		boss_phase = 1
-		var summ: Dictionary = {"abyss": ["imp", "hound"], "ice": ["icewolf", "yeti"], "wild": ["wolf", "boar"]}
+		var summ: Dictionary = {"abyss": ["imp", "hound"], "ice": ["icewolf", "yeti"], "wild": ["wolf", "boar"], "sand": ["mummy", "scorp"]}
 		var kinds: Array = summ.get(boss_mode, ["skeleton", "ghost"])
 		var added := 0
 		for k in kinds:
@@ -785,6 +848,7 @@ func _boss_check() -> void:
 					var n := maxi(2, int(_boss_hp0 * 0.12 / maxi(1, int(Db.U[k].hp))))
 					var nu := BUnit.new(k, "foe", cell.x, cell.y, n); units.append(nu); view.add_unit(nu); added += 1; break
 		Snd.sfx("roar"); view.boom(units[units.size() - 1], Color("#b04aff")) if added > 0 else null
+		_juice(true)
 		add_log("[b]Друга фаза![/b] Бос кличе підмогу з глибин: прибуло загонів — %d." % added, "foe")
 		Snd.speak("Ви думали, що це кінець? Слуги мої, до мене!")
 	elif boss_phase == 1 and f < 0.25:
@@ -1042,6 +1106,13 @@ func move_to(s: BUnit, v: Vector2i) -> void:
 	if not replaying: rec.append(["mv", _ri(s), v.x, v.y])
 	s.c = v.x; s.r = v.y
 	await view.move_unit(s, v)
+	if terr.get(v, "") == "t":
+		terr.erase(v)
+		var dmg := maxi(1, int(s.total() * 0.12)); var b0: int = s.count
+		s.set_total(s.total() - dmg); float_txt(s, "Пастка! −%d" % dmg, Color("#ff9a5a"))
+		add_log("%s потрапили в болотяну пастку: загинуло %d" % [s.name(), b0 - s.count], "foe" if s.side == "me" else "me")
+		if view.has_method("set_terrain"): view.set_terrain(terr, xrocks.keys().filter(func(v5): return not walls.has(v5)).reduce(func(acc, v6): acc[v6] = true; return acc, {}))
+		check_end()
 	refresh()
 
 func do_melee(s: BUnit, f: BUnit, spot: Vector2i) -> void:
@@ -1090,6 +1161,9 @@ func _spell_ds(sp: Dictionary) -> String:
 		"fire": return "%d шкоди загону і сусідам" % spv(sp)
 		"armag": return "%d шкоди всім ворогам" % spv(sp)
 		"heal": return "+%d HP, повертає полеглих" % spv(sp)
+		"meteor", "flamewall", "inferno": return "%s. Комбо: по замороженому ×1.5" % sp.ds
+		"blizzard", "shatter": return "%s. Комбо: по палаючому ×1.5" % sp.ds
+		"swarm": return "%s. Комбо: по отруєному Шипами ×1.5" % sp.ds
 	return sp.ds
 
 func _pick_spell(id: String) -> void:
@@ -1103,6 +1177,36 @@ func _pick_spell(id: String) -> void:
 	hint = ""
 	refresh()
 
+## Комбо заклинань: вогонь по замороженому, крига по палаючому, рій по отруєному, блискавка по тому, хто у воді.
+## «Соковитість» бою: тремтіння камери і коротке сповільнення на критичному ударі.
+var _slowmo := false
+func _juice(big: bool) -> void:
+	if replaying or "--autotest" in OS.get_cmdline_user_args() or "--botplay" in OS.get_cmdline_user_args(): return
+	if view.has_method("shake"): view.shake(0.18 if big else 0.08)
+	if big and not _slowmo:
+		_slowmo = true
+		var base := Engine.time_scale
+		Engine.time_scale = base * 0.35
+		await get_tree().create_timer(0.35, true, false, true).timeout
+		Engine.time_scale = base; _slowmo = false
+
+func combo(x: BUnit, kind: String) -> float:
+	var k := 1.0; var nm := ""
+	match kind:
+		"fire":
+			if x.marks.has("chill"): k = 1.5; nm = "тепловий удар"; x.marks.erase("chill")
+			x.marks["burn"] = true
+		"ice":
+			if x.marks.has("burn"): k = 1.5; nm = "паровий вибух"; x.marks.erase("burn")
+			x.marks["chill"] = true
+		"swarm":
+			if x.marks.has("poison"): k = 1.5; nm = "отруйне жало"
+		"bolt":
+			if terr.get(pos(x), "") in ["d", "s"] or x.marks.has("chill"): k = 2.0; nm = "розряд у воді"
+	if nm != "":
+		float_txt(x, "КОМБО!", Color("#ffe27a"), -20); _juice(false); add_log("[b]Комбо: %s![/b] Шкода по %s ×%s" % [nm, x.name().to_lower(), str(k)], "me")
+	return k
+
 func cast(sp: Dictionary, u: BUnit) -> void:
 	if sp.has("rage"): rage -= int(sp.rage)
 	else: mana -= spc(sp); spell_used += 1
@@ -1113,6 +1217,7 @@ func cast(sp: Dictionary, u: BUnit) -> void:
 	match sp.id:
 		"bolt":
 			fx_boom(u, Color("#ffe27a")); var b: int = u.count
+			v = int(v * combo(u, "bolt"))
 			float_txt(u, "−%d" % v, Color("#ffe27a")); u.set_total(u.total() - v)
 			add_log("Блискавка вражає %s: загинуло %d%s" % [u.name().to_lower(), b - u.count, "" if u.count else ". Загін знищено!"], "me")
 		"fire":
@@ -1122,8 +1227,8 @@ func cast(sp: Dictionary, u: BUnit) -> void:
 				if x and x.side == "foe": hit.append(x)
 			var dead := 0
 			for x in hit:
-				fx_boom(x, Color("#ff8a2a")); var b: int = x.count
-				float_txt(x, "−%d" % v, Color("#ffb36b")); x.set_total(x.total() - v); dead += b - x.count
+				fx_boom(x, Color("#ff8a2a")); var b: int = x.count; var fv := int(v * combo(x, "fire"))
+				float_txt(x, "−%d" % fv, Color("#ffb36b")); x.set_total(x.total() - fv); dead += b - x.count
 			add_log("Вогняна куля вражає %d загін(и): загинуло %d" % [hit.size(), dead], "me")
 		"armag":
 			var dead := 0; var n := 0
@@ -1185,6 +1290,7 @@ func cast(sp: Dictionary, u: BUnit) -> void:
 			add_log("Буря духів вражає всіх ворогів", "me")
 		"frost":
 			fx_boom(u, Color("#9ad8ff")); var bf: int = u.count
+			v = int(v * combo(u, "ice"))
 			float_txt(u, "−%d" % v, Color("#bfe6ff")); u.set_total(u.total() - v); u.b_sp -= 1
 			add_log("Крижана стріла вражає %s: загинуло %d, швидкість −1" % [u.name().to_lower(), bf - u.count], "me")
 		"mshield":
@@ -1199,13 +1305,13 @@ func cast(sp: Dictionary, u: BUnit) -> void:
 			u.drain_b = true; float_txt(u, "Кривава жага", Color("#ff9a9a")); add_log("%s відчули кривавий голод" % u.name(), "me")
 		# ---- школа лісу ----
 		"thorns":
-			var bt: int = u.count; u.set_total(u.total() - v); u.poison_d = maxi(u.poison_d, v / 3); u.poison_n = maxi(u.poison_n, 2)
+			var bt: int = u.count; u.set_total(u.total() - v); u.poison_d = maxi(u.poison_d, v / 3); u.poison_n = maxi(u.poison_n, 2); u.marks["poison"] = true
 			float_txt(u, "−%d" % v, Color("#8fe08a")); add_log("Шипи впиваються в %s: загинуло %d, отрута на 2 ходи" % [u.name().to_lower(), bt - u.count], "me")
 		"swarm":
 			var ds := 0
 			for x in units:
 				if x.side == "foe" and x.count > 0 and not x.has("struct"):
-					var bx: int = x.count; x.set_total(x.total() - v); ds += bx - x.count; float_txt(x, "−%d" % v, Color("#e0d050"))
+					var bx: int = x.count; var sv2 := int(v * combo(x, "swarm")); x.set_total(x.total() - sv2); ds += bx - x.count; float_txt(x, "−%d" % sv2, Color("#e0d050"))
 			add_log("Рій ос жалить усіх ворогів: загинуло %d" % ds, "me")
 		"regrow":
 			for x in units:
@@ -1218,10 +1324,10 @@ func cast(sp: Dictionary, u: BUnit) -> void:
 			var dw := 0
 			for x in units:
 				if x.side == "foe" and x.count > 0 and x.r == u.r and not x.has("struct"):
-					var bw: int = x.count; fx_boom(x, Color("#ff7a2a")); x.set_total(x.total() - v); dw += bw - x.count; float_txt(x, "−%d" % v, Color("#ffb36b"))
+					var bw: int = x.count; fx_boom(x, Color("#ff7a2a")); var wv := int(v * combo(x, "fire")); x.set_total(x.total() - wv); dw += bw - x.count; float_txt(x, "−%d" % wv, Color("#ffb36b"))
 			add_log("Вогняна стіна палає вздовж рядка: загинуло %d" % dw, "me")
 		"meteor":
-			fx_boom(u, Color("#ff5a1a")); var bm: int = u.count; u.set_total(u.total() - v); float_txt(u, "−%d" % v, Color("#ff7a3a"))
+			fx_boom(u, Color("#ff5a1a")); var bm: int = u.count; v = int(v * combo(u, "fire")); u.set_total(u.total() - v); float_txt(u, "−%d" % v, Color("#ff7a3a"))
 			add_log("Метеор падає на %s: загинуло %d" % [u.name().to_lower(), bm - u.count], "me")
 		"fireshield":
 			u.b_d += v; u.drain_b = u.drain_b; float_txt(u, "+%d зах." % v, Color("#ffb36b")); add_log("%s огорнуті вогняним щитом" % u.name(), "me")
@@ -1229,21 +1335,21 @@ func cast(sp: Dictionary, u: BUnit) -> void:
 			var di := 0
 			for x in units:
 				if x.side == "foe" and x.count > 0 and not x.has("struct"):
-					var bi: int = x.count; fx_boom(x, Color("#ff3a1a")); x.set_total(x.total() - v); di += bi - x.count; float_txt(x, "−%d" % v, Color("#ff7a3a"))
+					var bi: int = x.count; fx_boom(x, Color("#ff3a1a")); var iv := int(v * combo(x, "fire")); x.set_total(x.total() - iv); di += bi - x.count; float_txt(x, "−%d" % iv, Color("#ff7a3a"))
 			add_log("Пекельне полум'я накриває поле: загинуло %d" % di, "me")
 		# ---- школа криги ----
 		"freeze":
-			u.stun = 1; float_txt(u, "Скуто кригою", Color("#bfe6ff")); add_log("%s скуті кригою й пропустять хід" % u.name(), "me")
+			u.stun = 1; u.marks["chill"] = true; float_txt(u, "Скуто кригою", Color("#bfe6ff")); add_log("%s скуті кригою й пропустять хід" % u.name(), "me")
 		"blizzard":
 			var dz := 0
 			for x in units:
 				if x.side == "foe" and x.count > 0 and not x.has("struct"):
-					var bz: int = x.count; x.set_total(x.total() - v); x.b_sp -= 1; dz += bz - x.count; float_txt(x, "−%d" % v, Color("#bfe6ff"))
+					var bz: int = x.count; var zv := int(v * combo(x, "ice")); x.set_total(x.total() - zv); x.b_sp -= 1; dz += bz - x.count; float_txt(x, "−%d" % zv, Color("#bfe6ff"))
 			add_log("Хуртовина: усі вороги повільніші, загинуло %d" % dz, "me")
 		"frostarmor":
 			u.b_d += v; float_txt(u, "+%d зах." % v, Color("#bfe6ff")); add_log("%s вкриті крижаним обладунком" % u.name(), "me")
 		"shatter":
-			var sv := v * (2 if u.b_sp < 0 else 1); var bsh: int = u.count; fx_boom(u, Color("#9ad8ff")); u.set_total(u.total() - sv); float_txt(u, "−%d" % sv, Color("#bfe6ff"))
+			var sv := int(v * (2 if u.b_sp < 0 else 1) * combo(u, "ice")); var bsh: int = u.count; fx_boom(u, Color("#9ad8ff")); u.set_total(u.total() - sv); float_txt(u, "−%d" % sv, Color("#bfe6ff"))
 			add_log("Розкол криги%s: %s втрачають %d" % [" (подвійна шкода!)" if sv > v else "", u.name().to_lower(), bsh - u.count], "me")
 	if not check_end():
 		refresh()
@@ -1302,6 +1408,9 @@ func info(u: BUnit, extra := "") -> void:
 	if tt == "f": hint += " [color=#8fe08a]Стоїть у лісі: −30% шкоди від стріл.[/color]"
 	elif tt == "h": hint += " [color=#e8c77a]Стоїть на пагорбі: +20% шкоди.[/color]"
 	elif tt == "s": hint += " [color=#c0a070]Застряг у трясовині: отримує +15% шкоди.[/color]"
+	elif tt == "u": hint += " [color=#d8ccb0]За руїнами: −30% шкоди від стріл, −10% у ближньому бою.[/color]"
+	elif tt == "d": hint += " [color=#9ad0ff]Стоїть у броді: отримує +15% шкоди.[/color]"
+	elif tt == "b": hint += " [color=#d8b890]На мосту.[/color]"
 	refresh()
 
 func _on_def() -> void:
@@ -1419,6 +1528,18 @@ func _process(delta: float) -> void:
 func _input(e: InputEvent) -> void:
 	if not visible:
 		return
+	if e is InputEventScreenTouch:
+		if e.pressed: _touches[e.index] = e.position
+		else: _touches.erase(e.index)
+		if _touches.size() == 2:
+			var ps: Array = _touches.values(); _pinch0 = (ps[0] as Vector2).distance_to(ps[1])
+	elif e is InputEventScreenDrag and _touches.size() >= 2:
+		_touches[e.index] = e.position
+		var ps2: Array = _touches.values()
+		var d := (ps2[0] as Vector2).distance_to(ps2[1])
+		if _pinch0 > 0.0: view.orbit(-e.relative.x * 0.12, 0.0, (_pinch0 - d) * 0.05)
+		_pinch0 = d
+		get_viewport().set_input_as_handled(); return
 	if e is InputEventKey and e.pressed:
 		if replaying:
 			if e.keycode == KEY_ESCAPE: _rep_stop = true

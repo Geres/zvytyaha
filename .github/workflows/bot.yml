@@ -1,0 +1,42 @@
+name: Бот-тестер (сам грає після кожної збірки)
+on:
+  workflow_run:
+    workflows: ["Збірка Godot-версії (Steam Deck і Windows)"]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  bot:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Завантажити свіжу збірку гри
+        run: |
+          wget -q -O game https://github.com/${{ github.repository }}/releases/download/godot/Zvytyaha-Godot.x86_64
+          chmod +x game
+      - name: Встановити віртуальний екран
+        run: sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglu1-mesa >/dev/null
+      - name: Бот грає 20 хвилин
+        run: |
+          export ZV_BOT_MIN=20 ZV_BOT_OUT=$PWD/bot_report.txt
+          timeout 1800 xvfb-run -a -s "-screen 0 1280x800x24" ./game --rendering-driver opengl3 --windowed --resolution 1280x800 -- --botplay > bot.log 2>&1 || true
+          grep -E "^BOT |SCRIPT ERROR" bot.log | tail -60 || true
+          [ -f bot_report.txt ] || { echo "Бот не створив звіт — див. bot.log"; grep -E "SCRIPT ERROR" -A3 bot.log | head -40 > bot_report.txt; echo "(звіт не створено)" >> bot_report.txt; }
+          grep -c "SCRIPT ERROR" bot.log > errors.txt || true
+          echo "Помилок у журналі: $(cat errors.txt)" >> bot_report.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bot-report
+          path: |
+            bot_report.txt
+            bot.log
+      - name: Додати звіт до релізу
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: godot
+          name: Звитяга на Godot (тестова версія)
+          prerelease: true
+          make_latest: false
+          files: bot_report.txt

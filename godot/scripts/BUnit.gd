@@ -25,6 +25,7 @@ var stun := 0
 var poison_d := 0
 var poison_n := 0
 var drain_b := false
+var marks := {}        # мітки для комбо заклинань: chill, burn, poison
 var node
 
 func _init(type: String, s: String, col: int, row: int, n: int, morale := 0) -> void:

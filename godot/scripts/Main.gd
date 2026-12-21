@@ -288,7 +288,7 @@ func _start_trial(t: Array) -> void:
 # ---------- вступний ролик: 3D-сцена меню, оповідь рядками ----------
 func _intro(camp2 := false) -> void:
 	var lines: Array = G.INTRO1 + [G.intro_hero_line(G.hero_id)]
-	if camp2: lines = G.INTRO2.duplicate()
+	if camp2: lines = (G.INTRO3 if G.camp >= 3 else G.INTRO2).duplicate()
 	setup_box.get_parent().get_parent().visible = false
 	_cine = true
 	_menu3d(true)
@@ -464,7 +464,7 @@ func _make_map() -> void:
 
 var _outro_done := false
 func _outro() -> void:
-	var lines: Array = G.OUTRO2 if G.camp >= 2 else G.OUTRO1
+	var lines: Array = G.OUTRO3 if G.camp >= 3 else (G.OUTRO2 if G.camp >= 2 else G.OUTRO1)
 	_cine = true
 	_menu3d(true)
 	var ov := ColorRect.new(); ov.color = Color(0, 0, 0, 0.35); ov.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(ov)
@@ -502,12 +502,15 @@ func _victory_screen() -> void:
 	var en: String = G.ENDINGS["%s_%s" % [G.ending, "good" if good else ("bad" if bad else "mid")]]
 	Snd.speak(en)
 	d._text(en + "\n[color=#9c917c](Добрих вчинків: %d. Кінцівка залежить від того, як ви поводилися з людьми у квестах, і від вашого рішення.)[/color]" % G.karma, 16)
-	d._text("Повелителя безодні переможено. Орди відступили, і король Ратибор вітає вас як рятівника королівства.\n\n[b]Ваш шлях:[/b] рівень героя %d, клас — %s, складність — %s.\nЧас гри: %s. Перемог у боях: %d, знищено ворогів: %d.\n\nВи можете продовжувати мандрувати землями — вороги й скарби відроджуються." % [G.lvl, G.CLASSES[G.hclass].n, G.DIFF_N[G.diff], G.clock_str(G.play_t), int(G.stats.get("wins", 0)), int(G.stats.get("kills", 0))], 18)
+	d._text(["Повелителя безодні переможено. Орди відступили", "Крижаного короля переможено. Зима відступила", "Султана-чорнокнижника переможено. Мертві піски заснули"][clampi(G.camp - 1, 0, 2)] + ", і король Ратибор вітає вас як рятівника королівства.\n\n[b]Ваш шлях:[/b] рівень героя %d, клас — %s, складність — %s.\nЧас гри: %s. Перемог у боях: %d, знищено ворогів: %d.\n\nВи можете продовжувати мандрувати землями — вороги й скарби відроджуються." % [G.lvl, G.CLASSES[G.hclass].n, G.DIFF_N[G.diff], G.clock_str(G.play_t), int(G.stats.get("wins", 0)), int(G.stats.get("kills", 0))], 18)
 	d._text("[color=#9c917c]Музика й звуки: OpenGameArt і Kenney (CC0). Моделі: KayKit, Quaternius (CC0). Іконки: game-icons.net (CC BY 3.0). Голоси: Piper ukrainian_tts (MIT, датасет CC0).[/color]", 14)
 	d._btn("Продовжити мандри", func(): d.queue_free())
 	if G.camp < 2:
 		d._btn("Кампанія II: Північ (Крижаний король; герой, речі й золото лишаються)", func():
 			d.queue_free(); G.start_campaign2(); _intro(true))
+	elif G.camp == 2:
+		d._btn("Кампанія III: Пустельний султанат (Султан-чорнокнижник; герой, речі й золото лишаються)", func():
+			d.queue_free(); G.start_campaign3(); _intro(true))
 	d._btn("Нова гра+ (вороги сильніші, кращі трофеї; герой, речі й золото лишаються)", func():
 		d.queue_free(); G.new_game_plus(); _make_map())
 	Snd.jingle("victory")
@@ -570,7 +573,7 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 	Snd.music("boss" if boss else ["battle1", "battle2"][absi(hash(key)) % 2])
 	Engine.time_scale = float(Snd.cfg.speed)
 	if key.ends_with(":boss"):
-		var bt: String = G.BOSS_TAUNT.get(G.camp if G.camp >= 2 else 1, G.BOSS_TAUNT[1])
+		var bt: String = G.BOSS_TAUNT.get(clampi(G.camp, 1, 3), G.BOSS_TAUNT[1])
 		if Snd.speak(bt) <= 0.0: Snd.say("boss")
 		battle.call_deferred("add_log", "[i]«%s»[/i]" % bt, "foe")
 	elif key.ends_with(":rival") or key.contains(":wboss") or key.ends_with(":fort"):
@@ -579,7 +582,7 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 		battle.call_deferred("add_log", "[i]«%s»[/i]" % tt, "foe")
 	else:
 		Snd.say("battle_start")
-	battle.boss_mode = ("ice" if G.camp >= 2 else "abyss") if key.ends_with(":boss") else ("wild" if key.contains(":wboss") and not key.contains(":night") else "")
+	battle.boss_mode = (["abyss", "abyss", "ice", "sand"][clampi(G.camp, 0, 3)]) if key.ends_with(":boss") else ("wild" if key.contains(":wboss") and not key.contains(":night") else "")
 	battle.deploy_on = OS.get_cmdline_user_args().is_empty() and bool(Snd.cfg.get("deploy", true)) and not key.contains(":dunr")
 	battle.start(G.army, st, title)
 	if "--botplay" in OS.get_cmdline_user_args(): battle._set_auto(true); Engine.time_scale = 8.0
@@ -731,6 +734,8 @@ func _build_setup() -> void:
 		var f := FileAccess.open(OS.get_environment("ZV_DUMP"), FileAccess.WRITE)
 		f.store_string(JSON.stringify(G.voice_lines(), " ")); f.close()
 		print("VOICE LINES ", G.voice_lines().size()); get_tree().quit(); return
+	if "--newshot11" in OS.get_cmdline_user_args():
+		_newshot11.call_deferred()
 	if "--newshot10" in OS.get_cmdline_user_args():
 		_newshot10.call_deferred()
 	if "--newshot9" in OS.get_cmdline_user_args():
@@ -894,7 +899,8 @@ func _botplay() -> void:
 			_blog("ГРУ ПРОЙДЕНО!"); break
 	Engine.time_scale = 1.0
 	_blog("ПІДСУМОК: земель відвідано %d, остання %d, рівень %d, боїв %d, перемог %d, час гри %s" % [lands.size(), G.land, G.lvl, battles, wins, G.clock_str(G.play_t)])
-	var f := FileAccess.open("user://bot_report.txt", FileAccess.WRITE)
+	var outp := OS.get_environment("ZV_BOT_OUT") if OS.get_environment("ZV_BOT_OUT") != "" else "user://bot_report.txt"
+	var f := FileAccess.open(outp, FileAccess.WRITE)
 	if f: f.store_string("\n".join(_bot_log)); f.close()
 	get_tree().quit()
 
@@ -954,6 +960,24 @@ func _webtest() -> void:
 	_make_map(); await get_tree().create_timer(3.0).timeout
 	map._hide_panel()
 	print("WEBTEST map ready, world children ", map.world.get_child_count())
+
+func _newshot11() -> void:
+	await get_tree().create_timer(0.3).timeout
+	G.slot = 1; G.new_game(); G.gold = 9000; G.lvl = 12; G.army = [["knight", 40], ["archer", 80], ["priest", 20]]
+	G.camp = 3; G.land = 35; _make_map(); await get_tree().create_timer(2.0).timeout; map._hide_panel()
+	print("CAMP3 biome ", map.biome, " land ", G.land_name(35))
+	for v in map.objs: if map.objs[v].get("boss", false): print("BOSS ", map.objs[v].qname)
+	await _snap("v_camp3")
+	map.open_town(); await _snap("v_town"); map._hide_panel()
+	G.cards = {"wolf": true, "goblin": true}; map.open_journal("c"); await _snap("v_cards"); map.dlg.queue_free()
+	battle.force_river = true; map.biome = "swamp"
+	map.start_battle.emit("x:test", [["wolf", 20], ["goblin", 40]], "test")
+	await get_tree().create_timer(2.0).timeout
+	battle._end_deploy(); await get_tree().create_timer(1.0).timeout
+	var tc := {}; for v in battle.terr: tc[battle.terr[v]] = int(tc.get(battle.terr[v], 0)) + 1
+	print("TERR ", tc)
+	await _snap("v_river")
+	get_tree().quit()
 
 func _newshot10() -> void:
 	await get_tree().create_timer(0.5).timeout

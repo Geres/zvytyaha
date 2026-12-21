@@ -7,7 +7,7 @@ const TC := {"g": Color("#5f8f3a"), "f": Color("#2f5a26"), "m": Color("#7a7468")
 
 func _ready() -> void:
 	position = Vector2(14, 494)
-	size = Vector2(CS * (map.MW + 0.5) + 12, CS * 0.866 * map.MH + 30)
+	size = Vector2(CS * (map.MW + 0.5) + 12, CS * 0.866 * map.MH + 46)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	tooltip_text = "Мінікарта: клацніть, щоб піти туди. Вимкнути можна в налаштуваннях."
 
@@ -46,6 +46,14 @@ func _draw() -> void:
 		draw_rect(Rect2(mp - Vector2(3, 3), Vector2(6, 6)), Color("#ffe14a"), false, 1.5)
 	var hp := _cell_pos(map.hero_pos)
 	draw_circle(hp, 4.2, Color.BLACK); draw_circle(hp, 3.2, Color.WHITE)
+	# легенда
+	var ly := size.y - 9.0; var lx := 8.0
+	for it in [["Ви", Color.WHITE, 0], ["замок", Color("#e8c77a"), 1], ["ворог", Color("#e04030"), 0], ["скриня", Color("#ffd54a"), 1], ["портал", Color("#6ac0ff"), 0]]:
+		if it[2] == 0: draw_circle(Vector2(lx + 3, ly - 3), 3.0, it[1])
+		else: draw_rect(Rect2(Vector2(lx, ly - 6), Vector2(6, 6)), it[1])
+		draw_string(Db.font(false), Vector2(lx + 9, ly), it[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#d8ccb0"))
+		lx += 12.0 + Db.font(false).get_string_size(it[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 6.0
+	draw_string(Db.font(false), Vector2(8, size.y - 22), "Клацніть по мінікарті, щоб іти туди", HORIZONTAL_ALIGNMENT_LEFT, size.x - 16, 9, Color("#9c917c"))
 
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:

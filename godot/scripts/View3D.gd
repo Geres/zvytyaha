@@ -143,6 +143,19 @@ func update_camera() -> void:
 	cam.position = target + Vector3(sin(y) * cos(p), sin(p), cos(y) * cos(p)) * dist
 	cam.look_at(target, Vector3.UP)
 
+var _shake_t := 0.0
+var _shake_a := 0.0
+func shake(amount: float) -> void:
+	_shake_a = maxf(_shake_a, amount); _shake_t = 0.3
+
+func _process(delta: float) -> void:
+	if _shake_t > 0.0 and cam:
+		_shake_t -= delta
+		update_camera()
+		if _shake_t > 0.0:
+			cam.position += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * _shake_a * (_shake_t / 0.3)
+		else: _shake_a = 0.0
+
 func orbit(dy: float, dp := 0.0, dz := 0.0) -> void:
 	yaw = fmod(yaw + dy, 360.0)
 	pitch = clampf(pitch + dp, 30.0, 80.0)
@@ -690,9 +703,28 @@ func set_terrain(terr: Dictionary, xr: Dictionary) -> void:
 		var p := hex_pos(v.x, v.y)
 		var disc := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = HR * 0.92; cm.bottom_radius = HR * 0.98; cm.height = 0.06; cm.radial_segments = 6
 		disc.mesh = cm; disc.rotation.y = PI / 6; disc.position = p + Vector3(0, 0.03, 0)
-		var mm := StandardMaterial3D.new(); mm.albedo_color = {"f": Color("#3f6a2a"), "h": Color("#a08a5a"), "s": Color("#3a3a22")}.get(terr[v], Color.GRAY); mm.roughness = 1.0
+		var mm := StandardMaterial3D.new(); mm.albedo_color = {"f": Color("#3f6a2a"), "h": Color("#a08a5a"), "s": Color("#3a3a22"), "w": Color("#3a78c0"), "d": Color("#6aa0d0"), "b": Color("#6a5034"), "t": Color("#3a3a22"), "u": Color("#8a8478")}.get(terr[v], Color.GRAY); mm.roughness = 1.0
+		if terr[v] == "w": mm.metallic = 0.2; mm.roughness = 0.2; cm.height = 0.1
 		disc.material_override = mm; disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _terr_root.add_child(disc)
-		if terr[v] == "s": continue
+		if terr[v] in ["s", "w", "d"]: continue
+		if terr[v] == "b":
+			for k in 4:
+				var pl := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(1.6, 0.08, 0.32); pl.mesh = bm
+				var pm := StandardMaterial3D.new(); pm.albedo_color = Color("#8a6a44"); pl.material_override = pm
+				pl.position = p + Vector3(0, 0.12, -0.6 + k * 0.4); _terr_root.add_child(pl)
+			continue
+		if terr[v] == "t":
+			for k in 5:
+				var sp := MeshInstance3D.new(); var pr := PrismMesh.new(); pr.size = Vector3(0.12, 0.35, 0.12); sp.mesh = pr
+				var sm := StandardMaterial3D.new(); sm.albedo_color = Color("#6a5a40"); sp.material_override = sm
+				sp.position = p + Vector3(cos(k * 1.25) * 0.4, 0.17, sin(k * 1.25) * 0.4); _terr_root.add_child(sp)
+			continue
+		if terr[v] == "u":
+			var ru := _scene("nature/rock_single_C.gltf").instantiate() as Node3D; _crisp(ru)
+			ru.position = p + Vector3(0.3, 0, -0.2); ru.scale = Vector3.ONE * 1.1; _terr_root.add_child(ru)
+			var ru2 := _scene("nature/rock_single_A.gltf").instantiate() as Node3D; _crisp(ru2)
+			ru2.position = p + Vector3(-0.4, 0, 0.3); ru2.scale = Vector3.ONE * 0.8; _terr_root.add_child(ru2)
+			continue
 		if terr[v] == "f":
 			for k in 3:
 				var ang := TAU * k / 3.0 + 0.4

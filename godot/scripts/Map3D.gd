@@ -61,6 +61,7 @@ func _ready() -> void:
 	world = Node3D.new(); add_child(world)
 	R = Db.REGS[G.land]
 	biome = R.get("bn", "meadow")
+	if G.camp >= 3 and biome in ["meadow", "forest", "steppe", "hills", "swamp", ""]: biome = "desert"
 	bview = preload("res://scripts/View3D.gd").new()   # лише як «довідник» моделей, у сцену не додаємо
 	sea_ok = false
 	_generate()
@@ -89,6 +90,7 @@ func _ready() -> void:
 	_refresh_markers()
 	refresh()
 	_fog_init()
+	if "watch" in G.tbuild.get(str(G.land), []): fog.fill(1); _fog_build()
 	_draw_marks()
 	_fx_setup()
 	minimap = preload("res://scripts/Minimap.gd").new(); minimap.map = self; add_child(minimap)
@@ -460,11 +462,27 @@ func nbr(v: Vector2i, i: int) -> Vector2i:
 func inside(v: Vector2i) -> bool:
 	return v.x >= 0 and v.y >= 0 and v.x < MW and v.y < MH
 
+## Узимку (свята, снігові землі, завірюха) ріки замерзають — по кризі можна ходити.
+func frozen() -> bool:
+	return G.season() == "winter" or biome == "snow" or G.event_on("blizzard")
+
+func _ice_overlay() -> void:
+	if not (G.season() == "winter" or biome == "snow"): return
+	var cells := ter.keys().filter(func(c): return ter[c] == "r" and not cross.has(c))
+	if cells.is_empty(): return
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
+	var cm := CylinderMesh.new(); cm.top_radius = HR * 0.95; cm.bottom_radius = HR * 0.95; cm.height = 0.04; cm.radial_segments = 6; cm.rings = 1
+	var mt := StandardMaterial3D.new(); mt.albedo_color = Color(0.86, 0.94, 1.0, 0.78); mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mt.roughness = 0.15; mt.metallic = 0.1
+	cm.material = mt; mm.mesh = cm; mm.instance_count = cells.size()
+	for i in cells.size(): mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, PI / 6), hex_pos(cells[i]) + Vector3(0, 0.12, 0)))
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; world.add_child(mi)
+
 func passable(v: Vector2i) -> bool:
 	if not inside(v):
 		return false
 	var t: String = ter.get(v, "m")
 	if t == "r":
+		if frozen() and not G.event_on("flood"): return true
 		return (cross.has(v) and not G.event_on("flood")) or (G.ship and sea_ok)
 	if t == "w": return G.ship and sea_ok
 	return t in ["g", "h"]
@@ -635,6 +653,8 @@ func _generate() -> void:
 			"st": [["pitlord", 8], ["demon", 24], ["hellcaster", 18], ["cerberus", 14], ["dragon", 3]], "gold": 10000, "exp": 8000}
 		if G.camp >= 2:
 			objs[bc].qname = "Крижаний король"; objs[bc].st = [["frostdragon", 4], ["frostgiant", 14], ["yeti", 24], ["icewolf", 60], ["valkyrie", 30]]
+		if G.camp >= 3:
+			objs[bc].qname = "Султан-чорнокнижник"; objs[bc].st = [["bonedragon", 4], ["lich", 14], ["mummy", 60], ["scorp", 40], ["basilisk", 16]]
 	# ворожа фортеця (облога) з третьої землі
 	if int(R.get("t", 0)) >= 2 and G.land != G.BOSS_LAND:
 		var farf := free.filter(func(v): return cube_dist(v, castle) > 7 and cube_dist(v, gate) > 4)
@@ -892,6 +912,7 @@ func _build_world() -> void:
 	for v in cross.keys():
 		_inst("bld/building_bridge_A.gltf", hex_pos(v), deg_to_rad(-60 * cross[v]) - PI / 2)
 	_flush_batches()
+	_ice_overlay()
 	for v in objs.keys():
 		_spawn_obj(v)
 	hl_mesh = ImmediateMesh.new()
@@ -1909,6 +1930,8 @@ func open_castle() -> void:
 		var hbc := HBoxContainer.new(); hbc.add_theme_constant_override("separation", 8); vb.add_child(hbc)
 		var bld_b := Button.new(); bld_b.text = "Будівництво замку"; bld_b.custom_minimum_size = Vector2(0, 48); bld_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bld_b.pressed.connect(func(): open_build()); hbc.add_child(bld_b)
+		var tw_b := Button.new(); tw_b.text = "Поселення"; tw_b.custom_minimum_size = Vector2(0, 48); tw_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tw_b.pressed.connect(func(): open_town()); hbc.add_child(tw_b)
 		var pr_b := Button.new(); pr_b.text = "Склади армії"; pr_b.custom_minimum_size = Vector2(0, 48); pr_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pr_b.pressed.connect(func(): _dlg_call("build_presets")); hbc.add_child(pr_b)
 		var bm_b := Button.new(); bm_b.text = "Докупити до максимуму"; bm_b.custom_minimum_size = Vector2(0, 48); bm_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2197,6 +2220,20 @@ func battle_done(key: String, res: String, survivors: Array) -> void:
 		var tr := RandomNumberGenerator.new(); tr.randomize(); var tid := G.roll_item(9, tr); G.give_item(tid); item_popup(tid, "Королівський дар")
 		var tgold := 10000 if G.season() == "tourney" else 5000
 		G.gold += tgold; _hint("Ви виграли турнір! Титул «%s» (+5%% золота назавжди), %d золота і королівський дар." % [title, tgold]); Snd.jingle("victory"); refresh(); G.save(); return
+	if key.begins_with("arank:"):
+		var wn := int(key.split(":")[1])
+		if res == "win" and survivors.size() > 0:
+			G.army = survivors
+			_hint("Хвилю %d відбито! Наступна вже на арені…" % wn)
+			_arank_wave.call_deferred(wn + 1); return
+		var score := wn - 1; var best := int(G.stats.get("arank", 0))
+		G.army = _ar_army.duplicate(true) if _ar_army.size() > 0 else G.army
+		var msg2 := "Рейтинговий виклик завершено: %d хвиль." % score
+		if score > best:
+			var rw := 600 * (score - best); G.gold += rw; G.stats.arank = score
+			msg2 += " Новий рекорд! +%d золота." % rw; Snd.jingle("victory")
+		else: msg2 += " Рекорд: %d." % best
+		_hint(msg2 + " Військо відновлено."); G.save(); refresh(); return
 	if key.begins_with("arena:"):
 		var n := int(key.split(":")[1])
 		if res == "win":
@@ -2227,6 +2264,8 @@ func battle_done(key: String, res: String, survivors: Array) -> void:
 		G.clear(key); G.gold += wg
 		G.stats.gold_total = int(G.stats.get("gold_total", 0)) + wg
 		G.fatigue = 0.0   # перемога повністю відновлює бойовий дух армії
+		var newc := G.card_add(g.st.map(func(x): return x[0]))
+		if newc.size() > 0: msg += " Нові карти в колекції: %s (+3 лідерства кожна)." % ", ".join(newc)
 		var hides := 0
 		for a in g.st: if Db.U.has(a[0]) and str(Db.U[a[0]].race) in ["beast", "dragon"]: hides += 1 + int(a[1]) / 15
 		if hides > 0: G.res_add("hide", mini(hides, 6)); msg += " Зібрано шкур: %d." % mini(hides, 6)
@@ -2387,6 +2426,11 @@ func _world_tick() -> void:
 		if G.play_t - float(G.forts[fl]) >= 600.0:
 			G.forts[fl] = G.play_t; var inc := 250 * (int(Db.REGS[int(fl)].get("t", 0)) + 1)
 			G.gold += inc; paid = true; _hint("Фортеці принесли %d золота." % inc)
+	if G.play_t - G.tb_t >= 600.0:
+		var mk := 0
+		for l in G.tbuild: if "market" in G.tbuild[l]: mk += 150 * (int(Db.REGS[int(l)].get("t", 0)) + 1)
+		G.tb_t = G.play_t
+		if mk > 0: G.gold += mk; paid = true; _hint("Ринки поселень принесли %d золота." % mk)
 	if G.bl("treasury") > 0 and G.play_t - G.build_t >= 600.0:
 		G.build_t = G.play_t; var ti := 200 * G.bl("treasury"); G.gold += ti; paid = true; _hint("Скарбниця замку принесла %d золота." % ti)
 	for m in G.check_medals():
@@ -2422,6 +2466,27 @@ func _start_event(id: String, rng: RandomNumberGenerator) -> void:
 				txt += "\nДо загону «%s» приєдналося %d новобранців." % [Db.U[a[0]].n, add]
 			G.event = {}
 	_show_panel(txt, [["Гаразд (A)", _hide_panel]], "crystal-ball")
+
+# ---------- розбудова поселення цієї землі ----------
+const TOWN_B := {"tavern": ["Таверна", 1500, "+25 лідерства (діє всюди)."], "market": ["Ринок", 2000, "Щодесять хвилин гри приносить 150 золота за кожен рівень землі."],
+	"watch": ["Сторожова вежа", 1200, "Розвіює туман на всій цій землі й показує всіх ворогів."]}
+func open_town() -> void:
+	var tb: Array = G.tbuild.get(str(G.land), [])
+	var txt := "[b][color=#e8c77a]Поселення «%s»[/color][/b]\nЗбудуйте тут власні споруди. Золото: [b]%d[/b]" % [R.castle, G.gold]
+	var btns := []
+	for id in TOWN_B:
+		var d: Array = TOWN_B[id]
+		txt += "\n%s [b]%s[/b] — %s" % ["[color=#8fe08a]✓[/color]" if id in tb else "·", d[0], d[2]]
+		if not id in tb:
+			var bid: String = id
+			btns.append(["%s · %d" % [d[0], int(d[1])], func():
+				if G.gold < int(TOWN_B[bid][1]): _hint("Не вистачає золота."); return
+				G.gold -= int(TOWN_B[bid][1]); var l: Array = G.tbuild.get(str(G.land), []); l.append(bid); G.tbuild[str(G.land)] = l
+				if bid == "watch": reveal_all()
+				Snd.sfx("coin"); G.save(); refresh(); _hide_panel(); _hint("Збудовано: %s." % TOWN_B[bid][0]); open_town()])
+	btns.append(["Закрити (B)", _hide_panel])
+	close_castle()
+	_show_panel(txt, btns, "castle")
 
 func open_build() -> void:
 	if dlg and is_instance_valid(dlg): dlg.queue_free()
@@ -2623,7 +2688,18 @@ func open_arena() -> void:
 	var lst := []
 	for a in st: lst.append("%s ×%d" % [Db.U[a[0]].n, int(a[1])])
 	_show_panel("[b][color=#e8c77a]Арена · рівень %d[/color][/b]\nНавчальні бої: військо після бою відновлюється повністю. Кожен рівень важчий; кожен 5-й дає артефакт.\nСуперник: %s\nНагорода: [b]%d[/b] золота. Найкращий результат: %d." % [n, ", ".join(lst), 300 * n, G.arena],
-		[["До бою (A)", func(): _hide_panel(); close_castle(); start_battle.emit("arena:%d" % n, st, "Арена — рівень %d" % n)], ["Дуель з другом", func(): _hide_panel(); open_duel()], ["Турнір у столиці", func(): _hide_panel(); open_tourney()], ["Пізніше (B)", _hide_panel]], "crossed-swords")
+		[["До бою (A)", func(): _hide_panel(); close_castle(); start_battle.emit("arena:%d" % n, st, "Арена — рівень %d" % n)], ["Дуель з другом", func(): _hide_panel(); open_duel()], ["Турнір у столиці", func(): _hide_panel(); open_tourney()], ["Рейтинговий виклик", func(): _hide_panel(); open_arank()], ["Пізніше (B)", _hide_panel]], "crossed-swords")
+
+# ---------- рейтингова арена: хвилі без перепочинку ----------
+var _ar_army := []
+func open_arank() -> void:
+	var best := int(G.stats.get("arank", 0))
+	_show_panel("[b][color=#e8c77a]Рейтинговий виклик[/color][/b]\nХвиля за хвилею без перепочинку: втрати переходять у наступний бій, а вороги щоразу сильнішають. Після виклику військо відновиться.\nВаш рекорд: [b]%d[/b] хвиль. За кожну хвилю понад рекорд — 600 золота." % best,
+		[["Почати (A)", func(): _hide_panel(); close_castle(); _ar_army = G.army.duplicate(true); _arank_wave(1)], ["Пізніше (B)", _hide_panel]], "trophy")
+
+func _arank_wave(n: int) -> void:
+	var st := arena_st(maxi(1, G.arena / 2) + n * 2)
+	start_battle.emit("arank:%d" % n, st, "Рейтинговий виклик — хвиля %d" % n)
 
 # ---------- дуель з армією друга через код ----------
 func army_code() -> String:

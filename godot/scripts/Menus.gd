@@ -184,7 +184,7 @@ func _rebuild(f: Callable) -> void:
 # ---------- журнал: квести, бестіарій, досягнення ----------
 func build_journal(map, tab := "q") -> void:
 	_title("Журнал")
-	_tabs([["q", "Квести"], ["b", "Бестіарій"], ["m", "Досягнення"], ["d", "Похід"], ["l", "Легенди"], ["e", "Енциклопедія"], ["s", "Статистика"]], tab, func(k): _rebuild(func(): build_journal(map, k)))
+	_tabs([["q", "Квести"], ["b", "Бестіарій"], ["m", "Досягнення"], ["d", "Похід"], ["l", "Легенди"], ["e", "Енциклопедія"], ["c", "Карти"], ["s", "Статистика"]], tab, func(k): _rebuild(func(): build_journal(map, k)))
 	var vb := _scroll(430)
 	match tab:
 		"q":
@@ -220,6 +220,21 @@ func build_journal(map, tab := "q") -> void:
 		"d":
 			_rt(vb, "[b]Реліквії:[/b] " + ", ".join(G.RELICS.keys().map(func(r): return ("[color=#ffd86a]%s ✓[/color]" % G.RELICS[r].n) if G.relics.has(r) else "%s %d/3" % [G.RELICS[r].n, int(G.relics.get("frag:" + r, 0))])))
 			_rt(vb, "[b]Втома армії:[/b] %s (%d%%)" % [G.fatigue_name(), roundi(G.fatigue)])
+		"c":
+			var full := G.card_sets()
+			_rt(vb, "[color=#bfb39a]Перемагайте нові види ворогів, щоб збирати карти. Кожна карта: +3 лідерства; повний набір раси: ще +40.[/color]\nЗібрано: [b]%d[/b] · повних наборів: [b]%d[/b] (+%d лідерства)" % [G.cards.size(), full.size(), 3 * G.cards.size() + 40 * full.size()])
+			var races := {}
+			for t in Db.U:
+				var r := str(Db.U[t].race)
+				if r == "hero" or Db.has_ab(t, "struct"): continue
+				if not races.has(r): races[r] = []
+				races[r].append(t)
+			for r in races:
+				var lst: Array = races[r]
+				var have := lst.filter(func(t): return G.cards.has(t)).size()
+				var nm: String = str(Db.RACE[r]) if Db.RACE.has(r) else "Інші"
+				var names := lst.map(func(t): return ("[color=#8fe08a]%s[/color]" % Db.U[t].n) if G.cards.has(t) else "[color=#5a5040]?[/color]")
+				_rt(vb, "[b]%s%s[/b] %d/%d: %s" % [nm, " ★" if r in full else "", have, lst.size(), ", ".join(names)], 14)
 		"e":
 			_rt(vb, "[b][color=#e8c77a]Заклинання[/color][/b] [color=#9c917c](✓ — у книзі героя; решту продають маги у вежах або дають навички)[/color]")
 			for sp in Db.SPELLS:
