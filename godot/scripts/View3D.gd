@@ -790,6 +790,7 @@ func _make_pennant(col: Color) -> Texture2D:
 	return ImageTexture.create_from_image(im)
 
 func update_unit(u) -> void:
+	if not squads.has(u): return
 	var s: Dictionary = squads[u]
 	s.lbl.text = str(u.count)
 	var lost: bool = u.side == "me" and u.count < u.n0

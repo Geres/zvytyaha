@@ -30,6 +30,15 @@ for m in re.finditer(r'_tip\("\w+", "((?:[^"\\]|\\.)*)"\)', src):
     t = m.group(1).replace("\\n", "\n").replace('\\"', '"')
     if "%" in t: continue
     t = clean(t); jobs.append(("narr", t, md5(t) + ".ogg"))
+# сталі речення з усіх вікон карти (будівлі, квести, радник…): у грі озвучуються по реченнях
+for m in re.finditer(r'"((?:[^"\\]|\\.)*)"', src):
+    lit = m.group(1)
+    if not re.search("[а-яіїєґ]", lit, re.I): continue
+    t = clean(lit.replace("\\n", "\n").replace('\\"', '"'))
+    for sn in re.findall(r"[^.!?…\n]+[.!?…]*", t):
+        sn = sn.strip()
+        if "%" in sn or len(sn.split()) < 3: continue
+        jobs.append(("narr", sn, md5(sn) + ".ogg"))
 for g in ["m", "f"]:
     for key, arr in json.load(open(os.path.join(root, "data/voice.json"), encoding="utf-8")).items():
         for i, t in enumerate(arr, 1):

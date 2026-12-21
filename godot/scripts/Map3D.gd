@@ -157,7 +157,7 @@ func _story() -> void:
 		G.tut[key] = true; G.story = maxi(G.story, G.land)
 		var fpos := hex_pos(castle)
 		for bv in objs: if objs[bv].get("boss", false): fpos = hex_pos(bv)
-		cutscene(fpos, maxf(7.0, Snd.speak(txt) + 1.0))
+		cutscene(fpos, maxf(7.0, Snd.text_dur(txt) + 1.0))
 		_show_panel("[b][color=#e8c77a]Літопис[/color][/b]\n" + txt, [["Вперед (A)", func():
 			_hide_panel()
 			if G.land == 0: _tip("start", "Клацніть по клітинці, щоб іти. Скрині й знаки лідерства підбираються самі. Замок (зліва) — найм війська. Esc — меню, F5 — швидке збереження.")]], "imperial-crown")
@@ -1415,21 +1415,19 @@ func _quest_dialog(v: Vector2i, head: String) -> void:
 	var q := G.quest_for_giver(G.land, v)
 	if not q.is_empty():
 		if q.state == "ready":
-			Snd.speak(G.QUEST_SAY[4]); _claim(q, head + "«Ви впорались! Ось обіцяна нагорода.»\n"); return
+			_claim(q, head + "«Ви впорались! Ось обіцяна нагорода.»\n"); return
 		_show_panel(head + "[b]%s[/b]\n%s\nПрогрес: %d / %d\n%s" % [q.title, q.desc, int(q.prog), int(q.need), _reward_txt(q.reward)],
 			[["Гаразд (A)", _hide_panel], ["Відмовитись", func(): _abandon(q); _hide_panel()]])
 		return
 	var k := "q:" + _bkey(v)
 	var left := 300.0 - (G.play_t - float(G.bld_t.get(k, -9999.0)))
 	if left > 0:
-		Snd.speak(G.QUEST_SAY[5])
 		_show_panel(head + "«Дякуємо за допомогу! Зайдіть пізніше, можливо, знову знадобитеся.»\nНове завдання — через %s часу гри." % G.clock_str(left), [["Гаразд (A)", _hide_panel]])
 		return
 	var nq := _make_quest(v)
 	if nq.is_empty():
-		Snd.speak(G.QUEST_SAY[6]); _show_panel(head + "«Поки що все спокійно, допомога не потрібна.»", [["Гаразд (A)", _hide_panel]]); return
+		_show_panel(head + "«Поки що все спокійно, допомога не потрібна.»", [["Гаразд (A)", _hide_panel]]); return
 	var greet: Array = G.QUEST_SAY.slice(0, 4).map(func(x): return "«%s»" % x)
-	Snd.speak(greet[absi(hash(nq.id)) % greet.size()])
 	_show_panel(head + "%s\n[b]%s[/b]\n%s\n%s" % [greet[absi(hash(nq.id)) % greet.size()], nq.title, nq.desc, _reward_txt(nq.reward)],
 		[["Допомогти (A)", func(): G.karma += 1; _accept(nq); _hide_panel(); Snd.say("quest")],
 		 ["Вимагати більше (+40% золота)", func():
@@ -1826,6 +1824,8 @@ var castle_list: VBoxContainer
 var castle_head: RichTextLabel
 
 func open_castle() -> void:
+	if _raid_key != "" and _raid_cell.x > -999:
+		_raid_fight(); return
 	if castle_pc == null:
 		castle_pc = PanelContainer.new(); castle_pc.position = Vector2(150, 64); castle_pc.size = Vector2(840, 680); add_child(castle_pc)
 		var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 8); castle_pc.add_child(vb)
@@ -2106,6 +2106,8 @@ func battle_done(key: String, res: String, survivors: Array) -> void:
 		_dun_battle(res, survivors); return
 	if key == "arena:duel":
 		_hint("Дуель виграно! Слава переможцю." if res == "win" else "Дуель програно — друг цього разу сильніший."); refresh(); return
+	if key.contains(":raid:"):
+		_raid_after.call_deferred(res)
 	if key.begins_with("tourney:"):
 		var tn := int(key.split(":")[1])
 		if res != "win":
@@ -2307,6 +2309,7 @@ func _world_tick() -> void:
 	for m in G.check_medals():
 		_hint("Нове досягнення: «%s»! Медаль дає +1%% золота і +5 лідерства." % m); Snd.sfx("gem")
 	if paid: refresh()
+	_raid_tick()
 	if _ev_next < 0: _ev_next = G.play_t + 240.0
 	if G.play_t >= _ev_next and not busy and not panel.visible:
 		_ev_next = G.play_t + 420.0
@@ -2606,6 +2609,63 @@ func screenshot() -> void:
 	if _photo_lbl and photo: _photo_lbl.visible = true
 	_hint("Знімок збережено: " + ProjectSettings.globalize_path(fn)); Snd.sfx("click")
 
+# ---------- облога вашого замку ----------
+var _raid_key := ""
+var _raid_cell := Vector2i(-999, -999)
+var _raid_until := 0.0
+func _raid_tick() -> void:
+	if "--pathtest" in OS.get_cmdline_user_args() or G.land == G.BOSS_LAND or G.lvl < 4: return
+	if _raid_key != "":
+		if G.play_t >= _raid_until: _raid_lost("Ви не встигли — вороги пограбували замок.")
+		elif int(_raid_until - G.play_t) % 30 < 2 and not panel.visible: _hint("Замок в облозі! Лишилось %s, щоб прийти на захист." % G.clock_str(_raid_until - G.play_t))
+		return
+	if G.raid_t <= 0.0: G.raid_t = G.play_t + 1500.0; return
+	if G.play_t < G.raid_t or busy or panel.visible: return
+	start_raid()
+
+func start_raid() -> void:
+	var cell := Vector2i(-999, -999)
+	for i in 6:
+		var n := nbr(castle, i)
+		if passable(n) and not objs.has(n) and n != hero_pos: cell = n; break
+	if cell.x == -999: G.raid_t = G.play_t + 600.0; return
+	var t := int(R.get("t", 0))
+	var gk: Array = R.groups.keys()
+	var st := []
+	for a in R.groups[gk[gk.size() - 1]].st: st.append([a[0], int(ceil(int(a[1]) * 1.5))])
+	_raid_key = "%d:raid:%d" % [G.land, int(G.play_t)]; _raid_cell = cell; _raid_until = G.play_t + 150.0
+	objs[cell] = {"kind": "foe", "wboss": true, "raid": true, "key": _raid_key, "qname": "Облога замку", "st": st, "home": cell, "gold": 900 * (t + 1), "exp": 700 * (t + 1)}
+	_spawn_obj(cell)
+	Snd.sfx("roar")
+	_show_panel("[b][color=#ff8a7a]Облога замку![/color][/b]\nВороже військо підійшло до стін замку «%s». Поверніться до замку протягом %s і захистіть його: ви битиметеся за стінами з брамою й вежами.\nНе встигнете — вороги пограбують скарбницю." % [R.castle, G.clock_str(150.0)],
+		[["Іти до замку (A)", func(): _hide_panel(); go_to(castle)], ["Гаразд (B)", _hide_panel]], "castle")
+	if minimap: minimap.queue_redraw()
+
+func _raid_fight() -> void:
+	var o: Dictionary = objs.get(_raid_cell, {})
+	if o.is_empty(): _raid_clear(); return
+	close_castle()
+	start_battle.emit(_raid_key, o.st, "Облога замку «%s»" % R.castle)
+
+func _raid_clear() -> void:
+	if objs.has(_raid_cell) and objs[_raid_cell].get("raid", false):
+		if obj_nodes.has(_raid_cell): obj_nodes[_raid_cell].queue_free(); obj_nodes.erase(_raid_cell)
+		objs.erase(_raid_cell)
+	_raid_key = ""; _raid_cell = Vector2i(-999, -999)
+	G.raid_t = G.play_t + 2400.0
+	if minimap: minimap.queue_redraw()
+
+func _raid_after(res: String) -> void:
+	_raid_clear()
+	if res == "win": _hint("Облогу відбито! Мешканці замку славлять свого захисника."); Snd.jingle("victory")
+	elif res == "run": var loot := int(G.gold * 0.25); G.gold -= loot; _hint("Ви відступили, і вороги пограбували замок: −%d золота." % loot); refresh()
+
+func _raid_lost(msg: String) -> void:
+	var loot := int(G.gold * 0.25)
+	G.gold -= loot
+	_raid_clear()
+	_hint("%s Втрачено %d золота." % [msg, loot]); Snd.sfx("roar"); refresh(); G.save()
+
 # ---------- пірати ----------
 func _pirates() -> void:
 	var t := int(R.get("t", 0))
@@ -2833,6 +2893,7 @@ func _build_ui() -> void:
 
 func _show_panel(txt: String, btns: Array, portrait := "") -> void:
 	panel_txt.text = txt
+	if not "--pathtest" in OS.get_cmdline_user_args(): Snd.speak_text(txt)
 	if panel_pic:
 		panel_pic.visible = portrait != ""
 		if portrait != "": panel_pic.texture = Db.skill_icon(portrait, Color("#5a4428"), Color("#ffe9b0"))
@@ -2845,6 +2906,7 @@ func _show_panel(txt: String, btns: Array, portrait := "") -> void:
 
 func _hide_panel() -> void:
 	panel.visible = false
+	Snd.hush()
 
 var hint_pc: PanelContainer
 var panel_pic: TextureRect

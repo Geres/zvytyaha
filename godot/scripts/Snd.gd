@@ -196,13 +196,57 @@ func speak(t: String) -> float:
 	if not ResourceLoader.exists(pth): return 0.0
 	var st := _stream(pth)
 	if st == null: return 0.0
+	_vq.clear()
 	if _voice == null: _voice = AudioStreamPlayer.new(); add_child(_voice)
 	_voice.stream = st; _voice.volume_db = _db(float(cfg.get("voice", 0.9))); _voice.play()
 	_vlast = Time.get_ticks_msec()
 	return st.get_length()
 
 func hush() -> void:
+	_vq.clear()
 	if _voice: _voice.stop()
+
+## Розбиває текст на речення (так само, як tools/gen_voice.py) і повертає шляхи наявних реплік.
+static func vparts(t: String) -> Array:
+	var re := RegEx.new(); re.compile("[^.!?…\\n]+[.!?…]*")
+	var out := []
+	var whole := vpath(t)
+	if ResourceLoader.exists(whole): return [whole]
+	for line in vclean(t).split("\n"):
+		var lp := "res://assets/audio/voice/tts/%s.ogg" % line.strip_edges().md5_text()
+		if line.strip_edges() != "" and ResourceLoader.exists(lp): out.append(lp); continue
+		for m in re.search_all(line):
+			var sn := m.get_string().strip_edges()
+			if sn.split(" ", false).size() < 3: continue
+			var pth := "res://assets/audio/voice/tts/%s.ogg" % sn.md5_text()
+			if ResourceLoader.exists(pth): out.append(pth)
+	return out
+
+static func text_dur(t: String) -> float:
+	var d := 0.0
+	for pth in vparts(t):
+		var st: AudioStream = load(pth)
+		if st: d += st.get_length() + 0.15
+	return d
+
+var _vq := []
+## Озвучує текст вікна: ціле — якщо є, інакше всі сталі речення по черзі (числа й імена пропускає).
+func speak_text(t: String) -> float:
+	if float(cfg.get("voice", 0.9)) <= 0.01: return 0.0
+	var parts := vparts(t)
+	if parts.is_empty(): return 0.0
+	_vq = parts.slice(1)
+	if _voice == null: _voice = AudioStreamPlayer.new(); add_child(_voice)
+	if not _voice.finished.is_connected(_vnext): _voice.finished.connect(_vnext)
+	_voice.stream = _stream(parts[0]); _voice.volume_db = _db(float(cfg.get("voice", 0.9))); _voice.play()
+	_vlast = Time.get_ticks_msec()
+	return text_dur(t)
+
+func _vnext() -> void:
+	if _vq.is_empty(): return
+	await get_tree().create_timer(0.15).timeout
+	if _vq.is_empty(): return
+	_voice.stream = _stream(_vq.pop_front()); _voice.play()
 
 ## Музика для біому карти.
 func map_music(biome: String) -> void:

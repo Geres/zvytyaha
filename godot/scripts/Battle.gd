@@ -44,6 +44,12 @@ var flipped := false
 var pet_t := ""            # тварина-компаньйон героя
 var pet_n := 0
 var siege := false         # бій облоги фортеці
+var siege_def := false     # облога вашого замку: стіна з брамою перед вашим військом
+var rec := []              # запис бою для повтору
+var replaying := false
+var _rep_units := []
+var _rep_stop := false
+var _rec_n := 0
 var weather := ""          # rain, fog, night, snow
 var foe_hero := 0          # сила ворожого героя (0 — немає)
 const WEATHER_N := {"sand": "Піщана буря: стрільці −25% шкоди", "rain": "Дощ: стрільці −20% шкоди", "fog": "Туман: постріли далі 4 клітинок −30%", "night": "Ніч: нежить +20% шкоди", "snow": "Заметіль: стрільці −15% шкоди"}
@@ -171,6 +177,9 @@ func _build_ui() -> void:
 	var rb := Button.new(); rb.text = "Далі (A / Enter)"; rb.custom_minimum_size = Vector2(0, 50)
 	rb.pressed.connect(func(): finished.emit(over))
 	rv.add_child(rb)
+	var rpb := Button.new(); rpb.text = "Повтор бою"; rpb.custom_minimum_size = Vector2(0, 44)
+	rpb.pressed.connect(play_replay)
+	rv.add_child(rpb)
 
 func _ico(b: Button, ic: String, bg: String) -> void:
 	b.icon = Db.skill_icon(ic, Color(bg), Color.WHITE); b.add_theme_constant_override("icon_max_width", 26)
@@ -483,6 +492,7 @@ func start(my_army: Array, foe_st: Array, title: String) -> void:
 	for u in units:
 		view.add_unit(u)
 	log_box.clear()
+	rec = [["init", _snap_units(true)]]; _rec_n = units.size()
 	if weather != "": add_log("Погода — " + WEATHER_N[weather], "")
 	if foe_hero > 0: add_log("Військо веде %s: щодругий раунд чаклує%s." % [foe_name if foe_name != "" else "ворожий герой", {"bolt": " (улюблене — блискавка)", "slow": " (любить уповільнювати)", "heal": " (лікує своїх)"}.get(foe_style, "")], "foe")
 	for u in units:
@@ -525,6 +535,24 @@ func _gen_terrain() -> void:
 		if rng.randf() < 0.5:
 			var v2 := Vector2i(c0, rng.randi_range(0, RW - 1))
 			if not occ.has(v2) and not is_rock(v2.x, v2.y): terr[v2] = "f" if rng.randf() < 0.5 else "h"
+	if siege_def:
+		# облога вашого замку: стіна з брамою перед вашим військом
+		var wc2 := 2; var gr2 := RW / 2
+		walls = []
+		for r in RW:
+			var v7 := Vector2i(wc2, r)
+			terr.erase(v7); xrocks.erase(v7)
+			var u7 := at(wc2, r)
+			if r == gr2:
+				if u7: u7.c = wc2 + 1
+				continue
+			if u7: u7.c = 0 if at(0, r) == null else 1
+			xrocks[v7] = true; walls.append(v7)
+		var gate2 := BUnit.new("gate", "me", wc2, gr2, 1); gate2.pet = true; units.append(gate2)
+		for tr2 in [1, RW - 2]:
+			for tc2 in [1, 0]:
+				if at(tc2, tr2) == null:
+					var tw2 := BUnit.new("tower", "me", tc2, tr2, 1); tw2.pet = true; units.append(tw2); break
 	if siege:
 		# стіна з брамою й вежами перед ворожим військом
 		var wc := C - 3; var gr := RW / 2
@@ -547,7 +575,7 @@ func _gen_terrain() -> void:
 		for v4 in walls: xrocks.erase(v4)
 		for v4 in walls: xrocks[v4] = true
 	if view.has_method("set_terrain"): view.set_terrain(terr, xrocks.keys().filter(func(v5): return not walls.has(v5)).reduce(func(acc, v6): acc[v6] = true; return acc, {}))
-	if siege: view.set_walls(walls)
+	if siege or siege_def: view.set_walls(walls)
 
 # ---------- активні вміння загонів (раз за бій, не забирають хід) ----------
 const ACT := {"charge": ["Натиск", "Наступна атака ближнього бою ×1.5, +1 до швидкості до кінця бою.", "roar"],
@@ -651,7 +679,7 @@ func cur() -> BUnit:
 	return order[oi] if oi < order.size() else null
 
 func check_end() -> bool:
-	var me: bool = units.any(func(u): return u.side == "me" and u.count > 0)
+	var me: bool = units.any(func(u): return u.side == "me" and u.count > 0 and not u.has("struct"))
 	var foe: bool = units.any(func(u): return u.side == "foe" and u.count > 0 and not u.has("struct"))
 	if me and foe:
 		return false
@@ -724,6 +752,8 @@ func begin() -> void:
 	if s.side == "me" and not auto_b:
 		cursor = pos(s)
 	refresh()
+	if s.side == "me" and s.has("struct") and (int(U(s).shots) == 0 or hotseat):
+		add_log("%s тримає оборону" % s.name(), "me"); await _pause(0.3); next_turn(); return
 	if s.side == "foe" or auto_b:
 		busy = true
 		refresh()
@@ -836,7 +866,71 @@ func _shoot_cmp(a: BUnit, b: BUnit) -> bool:
 	var sb := 1 if int(Db.U[b.t].shots) > 0 else 0
 	return sa > sb or (sa == sb and a.total() < b.total())
 
+# ---------- повтор бою ----------
+func _snap_units(full := false) -> Array:
+	var a := []
+	for u in units: a.append([u.t, u.side, u.c, u.r, u.count, u.n0, u.top] if full else [u.c, u.r, u.count, u.top])
+	return a
+
+func _rec_state() -> void:
+	if replaying or rec.is_empty(): return
+	var st := _snap_units()
+	for i in range(rec.size() - 1, -1, -1):
+		if rec[i][0] == "st":
+			if rec[i][1] == st: return
+			break
+	while _rec_n < units.size():
+		var u: BUnit = units[_rec_n]; rec.append(["add", [u.t, u.side, u.c, u.r, u.count, u.n0, u.top]]); _rec_n += 1
+	rec.append(["st", st])
+
+func _ri(u: BUnit) -> int:
+	return units.find(u)
+
+func play_replay() -> void:
+	if rec.size() < 2 or replaying: return
+	replaying = true; _rep_stop = false
+	result_panel.visible = false
+	view.clear_units(); log_box.clear()
+	add_log("[b]Повтор бою[/b] (Esc — завершити)", "")
+	_rep_units = []
+	var init: Array = rec[0][1]
+	for d in init:
+		var u := BUnit.new(d[0], d[1], d[2], d[3], d[5]); u.count = d[4]; u.top = d[6]
+		_rep_units.append(u); view.add_unit(u)
+	for e in rec.slice(1):
+		if _rep_stop: break
+		match e[0]:
+			"add":
+				var d: Array = e[1]
+				var u := BUnit.new(d[0], d[1], d[2], d[3], d[5]); u.count = d[4]; u.top = d[6]
+				_rep_units.append(u); view.add_unit(u)
+			"mv":
+				if e[1] < _rep_units.size():
+					var u: BUnit = _rep_units[e[1]]; u.c = e[2]; u.r = e[3]
+					await view.move_unit(u, Vector2i(e[2], e[3]))
+			"at":
+				if e[1] < _rep_units.size() and e[2] < _rep_units.size():
+					await view.attack(_rep_units[e[1]], _rep_units[e[2]])
+			"sh":
+				if e[1] < _rep_units.size() and e[2] < _rep_units.size():
+					await view.shoot(_rep_units[e[1]], _rep_units[e[2]], e[3])
+			"log":
+				add_log(e[1], e[2])
+			"st":
+				for i in mini(e[1].size(), _rep_units.size()):
+					var u: BUnit = _rep_units[i]; var d: Array = e[1][i]
+					var moved: bool = u.c != d[0] or u.r != d[1]
+					u.c = d[0]; u.r = d[1]; u.count = d[2]; u.top = d[3]
+					view.update_unit(u)
+					if moved and view.squads.has(u): view.squads[u].root.position = view.hex_pos(u.c, u.r)
+				for u in _rep_units: if u.count > 0: view.idle(u)
+				await _pause(0.35)
+	add_log("[b]Кінець повтору[/b]", "")
+	replaying = false
+	result_panel.visible = true
+
 func move_to(s: BUnit, v: Vector2i) -> void:
+	if not replaying: rec.append(["mv", _ri(s), v.x, v.y])
 	s.c = v.x; s.r = v.y
 	await view.move_unit(s, v)
 	refresh()
@@ -845,6 +939,7 @@ func do_melee(s: BUnit, f: BUnit, spot: Vector2i) -> void:
 	var mvd := dist(pos(s), spot) + s.mv
 	if spot != pos(s):
 		await move_to(s, spot)
+	rec.append(["at", _ri(s), _ri(f)])
 	await view.attack(s, f)
 	melee(s, f, mvd)
 	refresh()
@@ -853,6 +948,7 @@ func do_melee(s: BUnit, f: BUnit, spot: Vector2i) -> void:
 
 func do_shoot(s: BUnit, f: BUnit) -> void:
 	Snd.sfx("magic" if s.has("magic") else "arrow", 0.7)
+	rec.append(["sh", _ri(s), _ri(f), s.has("magic")])
 	await view.shoot(s, f, s.has("magic"))
 	shoot(s, f)
 	refresh()
@@ -1111,7 +1207,7 @@ func _end_battle(res: String) -> void:
 		view.victory("me"); Snd.jingle("victory"); Snd.say("victory")
 	elif res == "lose":
 		view.victory("foe")
-	if "--autotest" in OS.get_cmdline_user_args() or "--mapshot" in OS.get_cmdline_user_args() or "--skshot" in OS.get_cmdline_user_args() or "--popshot" in OS.get_cmdline_user_args() or "--newshot" in OS.get_cmdline_user_args() or "--newshot2" in OS.get_cmdline_user_args() or "--balance" in OS.get_cmdline_user_args() or "--siegetest" in OS.get_cmdline_user_args() or "--newshot5" in OS.get_cmdline_user_args():
+	if "--autotest" in OS.get_cmdline_user_args() or "--mapshot" in OS.get_cmdline_user_args() or "--skshot" in OS.get_cmdline_user_args() or "--popshot" in OS.get_cmdline_user_args() or "--newshot" in OS.get_cmdline_user_args() or "--newshot2" in OS.get_cmdline_user_args() or "--balance" in OS.get_cmdline_user_args() or "--siegetest" in OS.get_cmdline_user_args() or "--newshot5" in OS.get_cmdline_user_args() or "--botplay" in OS.get_cmdline_user_args():
 		await _pause(0.2)
 		finished.emit(over)
 
@@ -1164,6 +1260,9 @@ func _input(e: InputEvent) -> void:
 	if not visible:
 		return
 	if e is InputEventKey and e.pressed:
+		if replaying:
+			if e.keycode == KEY_ESCAPE: _rep_stop = true
+			get_viewport().set_input_as_handled(); return
 		_key(e)
 		return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_RIGHT:
@@ -1244,6 +1343,7 @@ func _move_cursor(k: String) -> void:
 func add_log(t: String, side: String) -> void:
 	var col := "#9cc8ff" if side == "me" else ("#ff9e8a" if side == "foe" else "#e8c77a")
 	log_box.append_text("[color=%s]%s[/color]\n" % [col, t])
+	if not replaying and rec.size() > 0: rec.append(["log", t, side])
 
 func float_txt(u: BUnit, txt: String, col: Color, dy := 0.0) -> void:
 	view.float_text(u, txt, col, dy)
@@ -1255,6 +1355,8 @@ func fx_boom(u: BUnit, col: Color) -> void:
 	view.boom(u, col)
 
 func refresh() -> void:
+	if replaying: return
+	_rec_state()
 	var s := cur()
 	var mine := over == "" and s != null and s.side == "me" and not busy and not auto_b
 	for u in units:

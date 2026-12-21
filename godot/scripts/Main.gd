@@ -76,7 +76,7 @@ func _menu3d(on: bool) -> void:
 
 func _menu_tick(delta: float) -> void:
 	if menu_view != null and is_instance_valid(menu_view):
-		if not menu_pc.visible and not (dlg != null and is_instance_valid(dlg)): _menu3d(false); return
+		if not menu_pc.is_visible_in_tree() and not (dlg != null and is_instance_valid(dlg)): _menu3d(false); return
 		menu_view.orbit(delta * 4.0)
 
 func _mbtn(vb: Control, txt: String, cb: Callable) -> Button:
@@ -226,6 +226,7 @@ func _process(delta: float) -> void:
 		G.play_t += delta
 
 func _make_map() -> void:
+	_menu3d(false)
 	if map:
 		map.set_world(false); map.queue_free()
 	map = preload("res://scripts/Map3D.gd").new()
@@ -288,6 +289,7 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 	battle.ranks = G.ranks()
 	G.autosave()
 	battle.siege = key.ends_with(":fort")
+	battle.siege_def = key.contains(":raid:")
 	battle.pet_t = "" if (G.pet.is_empty() or key.begins_with("arena:")) else str(G.pet.t)
 	battle.pet_n = G.pet_count()
 	battle.fatigue = G.fatigue
@@ -317,6 +319,7 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 	Engine.time_scale = float(Snd.cfg.speed)
 	Snd.say("boss" if key.ends_with(":boss") else "battle_start")
 	battle.start(G.army, st, title)
+	if "--botplay" in OS.get_cmdline_user_args(): battle._set_auto(true); Engine.time_scale = 8.0
 	Db.apply_biome(battle.view, map.biome)
 
 const GOLD := Color("#e8c77a")
@@ -453,6 +456,8 @@ func _build_setup() -> void:
 		_balance.call_deferred()
 	if "--siegetest" in OS.get_cmdline_user_args():
 		_siegetest.call_deferred()
+	if "--botplay" in OS.get_cmdline_user_args():
+		_botplay.call_deferred()
 	if "--vocheck" in OS.get_cmdline_user_args():
 		G.hero_id = "zoryana"
 		print("VOCHECK intro ", Snd.speak(G.INTRO1[0]), " tip ", ResourceLoader.exists(Snd.vpath("x")), " hero ", ResourceLoader.exists("res://assets/audio/voice/tts/hero_f/chest_1.ogg"))
@@ -461,6 +466,8 @@ func _build_setup() -> void:
 		var f := FileAccess.open(OS.get_environment("ZV_DUMP"), FileAccess.WRITE)
 		f.store_string(JSON.stringify(G.voice_lines(), " ")); f.close()
 		print("VOICE LINES ", G.voice_lines().size()); get_tree().quit(); return
+	if "--newshot8" in OS.get_cmdline_user_args():
+		_newshot8.call_deferred()
 	if "--newshot7" in OS.get_cmdline_user_args():
 		_newshot7.call_deferred()
 	if "--newshot6" in OS.get_cmdline_user_args():
@@ -536,6 +543,162 @@ func _siegetest() -> void:
 	print("SIEGE ", res, " forts ", G.forts, " gold ", G.gold, " bag ", G.bag.size(), " fortobj ", map.objs.get(fv, {}).get("kind", "-"))
 	G.play_t += 700.0; map._world_tick()
 	print("INCOME gold ", G.gold)
+	get_tree().quit()
+
+# ---------- бот-тестер: сам проходить гру й шукає застрягання ----------
+var _bot_log := []
+var _bot_st := 0
+func _blog(t: String) -> void:
+	var line := "[%5ds] %s" % [int(Time.get_ticks_msec() / 1000), t]
+	print("BOT ", line); _bot_log.append(line)
+
+func _bot_power(st: Array) -> float:
+	return map._power(st)
+
+func _botplay() -> void:
+	await get_tree().create_timer(0.3).timeout
+	var max_min := float(OS.get_environment("ZV_BOT_MIN")) if OS.get_environment("ZV_BOT_MIN") != "" else 20.0
+	G.slot = 2; G.new_game(); G.diff = 1; G.tut = {"start": true}
+	Snd.cfg.fastwalk = true; Snd.cfg.tips = false
+	_make_map(); await get_tree().create_timer(1.5).timeout
+	Engine.time_scale = 4.0
+	var t_end := Time.get_ticks_msec() + int(max_min * 60000.0)
+	var idle := 0; var last_sig := ""; var lands := {}; var battles := 0; var wins := 0
+	_blog("старт: земля %d, армія %s" % [G.land, str(G.army)])
+	while Time.get_ticks_msec() < t_end:
+		await get_tree().create_timer(0.25).timeout
+		if OS.get_environment("ZV_BOT_DBG") != "": print("BOTTICK bv ", battle.visible, " mv ", map.visible if map else null, " busy ", map.busy if map else null, " key ", map_key)
+		if battle.visible:
+			continue
+		if map == null or not is_instance_valid(map) or not map.visible:
+			continue
+		# закрити все, що заважає
+		if map.panel.visible: map._hide_panel()
+		if map.popup_open(): map._pop_queue.clear(); map.pop_pc.visible = false
+		if map.castle_open(): map.close_castle()
+		if map.dlg and is_instance_valid(map.dlg): map.dlg.queue_free()
+		if map.busy: continue
+		if Time.get_ticks_msec() - _bot_st > 60000:
+			_bot_st = Time.get_ticks_msec(); _blog("стан: земля %d, рівень %d, золото %d, боїв %d (перемог %d), зачищено %d" % [G.land, G.lvl, G.gold, battles, wins, G.done.size()])
+		if G.sp + G.hsp > 0: _bot_skills()
+		if not lands.has(G.land):
+			lands[G.land] = true
+			_blog("ЗЕМЛЯ %d «%s» · рівень %d · сила армії %d · золото %d · боїв %d (перемог %d)" % [G.land, Db.REGS[G.land].name, G.lvl, int(_bot_power(G.army)), G.gold, battles, wins])
+		var sig := "%d|%d|%d|%d|%s" % [G.land, G.done.size(), G.gold, G.lvl, str(map.hero_pos)]
+		if sig == last_sig: idle += 1
+		else: idle = 0; last_sig = sig
+		if idle > 60:
+			_blog("ЗАСТРЯГ на землі %d біля %s: немає доступних цілей і шляху далі" % [G.land, str(map.hero_pos)]); break
+		var act := _bot_pick()
+		if OS.get_environment("ZV_BOT_DBG") != "": print("BOTDBG ", act, " hero ", map.hero_pos, " busy ", map.busy)
+		match act[0]:
+			"go":
+				map.go_to(act[1])
+			"fight":
+				var o: Dictionary = map.objs[act[1]]
+				var nb := _bot_adj(act[1])
+				if nb.x > -999 and nb != map.hero_pos:
+					map.go_to(nb); continue
+				battles += 1
+				var g: Dictionary = map.foe_group(o)
+				var key: String = o.key
+				map.start_battle.emit(key, g.st, "бот")
+				while battle.visible or map_key != "": await get_tree().create_timer(0.3).timeout
+				Engine.time_scale = 4.0
+				if G.done.has(key): wins += 1
+				else: _blog("поразка/відступ: %s (%s) на землі %d, рівень %d" % [o.get("qname", key), str(g.st), G.land, G.lvl])
+			"castle":
+				var nb2 := _bot_adj(map.castle)
+				if nb2 != map.hero_pos and nb2.x > -999: map.go_to(nb2); continue
+				map.open_castle(); await get_tree().create_timer(0.3).timeout
+				if map.castle_open(): map.buy_max(); map.close_castle()
+				idle += 6
+			"portal":
+				var to: int = map.objs[act[1]].to
+				var nb3 := _bot_adj(act[1])
+				if nb3 != map.hero_pos and nb3.x > -999: map.go_to(nb3); continue
+				G.from_land = G.land; G.land = to; G.save(); map.travel.emit(to)
+				await get_tree().create_timer(1.5).timeout
+			"wait":
+				pass
+		if G.won or G.ending != "":
+			_blog("ГРУ ПРОЙДЕНО!"); break
+	Engine.time_scale = 1.0
+	_blog("ПІДСУМОК: земель відвідано %d, остання %d, рівень %d, боїв %d, перемог %d, час гри %s" % [lands.size(), G.land, G.lvl, battles, wins, G.clock_str(G.play_t)])
+	var f := FileAccess.open("user://bot_report.txt", FileAccess.WRITE)
+	if f: f.store_string("\n".join(_bot_log)); f.close()
+	get_tree().quit()
+
+func _bot_adj(v: Vector2i) -> Vector2i:
+	var best := Vector2i(-999, -999); var bd := 1 << 30
+	for i in 6:
+		var n: Vector2i = map.nbr(v, i)
+		if n == map.hero_pos: return n
+		if not map.passable(n) or (map.objs.has(n) and not G.done.has(map.objs[n].get("key", "~"))): continue
+		var p: Array = map.find_path(map.hero_pos, n)
+		if p.size() > 0 and p.size() < bd: bd = p.size(); best = n
+	return best
+
+func _bot_skills() -> void:
+	for pass_i in 3:
+		for sk in G.SK:
+			if G.sp + G.hsp <= 0: return
+			G.sk_learn(str(sk.id))
+
+func _bot_pick() -> Array:
+	var my := maxf(1.0, _bot_power(G.army))
+	var best := []; var bd := 1e9
+	var guard := []; var portals := []
+	for v in map.objs:
+		var o: Dictionary = map.objs[v]
+		if o.has("key") and G.done.has(o.key): continue
+		if o.kind in ["chest", "flag", "art"]:
+			var p: Array = map.find_path(map.hero_pos, v)
+			if p.size() > 0 and p.size() < bd: bd = p.size(); best = ["go", v]
+		elif o.kind == "foe" and map.quest_active(o) and not o.get("boss", false):
+			var r := _bot_power(map.foe_group(o).st) / my
+			if o.get("guard", false): guard = [v, r]; continue
+			if r < 0.75:
+				var nb := _bot_adj(v)
+				if nb.x > -999:
+					var d := float(map.find_path(map.hero_pos, nb).size()) + 2.0
+					if d < bd: bd = d; best = ["fight", v]
+		elif o.kind == "portal":
+			portals.append(v)
+	if not best.is_empty(): return best
+	if not guard.is_empty() and guard[1] < 1.0 and _bot_adj(guard[0]).x > -999: return ["fight", guard[0]]
+	var guard_dead := guard.is_empty()
+	if guard_dead and portals.size() > 0:
+		portals.sort_custom(func(a, b): return (1 if G.visited.has(map.objs[a].to) else 0) * 100 + int(Db.REGS[map.objs[a].to].lvl) < (1 if G.visited.has(map.objs[b].to) else 0) * 100 + int(Db.REGS[map.objs[b].to].lvl))
+		for pv in portals:
+			if _bot_adj(pv).x > -999: return ["portal", pv]
+	if G.gold > 300: return ["castle", map.castle]
+	# бос останньої землі
+	for v in map.objs:
+		var o2: Dictionary = map.objs[v]
+		if o2.kind == "foe" and o2.get("boss", false) and not G.done.has(o2.key) and _bot_adj(v).x > -999 and _bot_power(map.foe_group(o2).st) / my < 1.1: return ["fight", v]
+	return ["wait"]
+
+func _newshot8() -> void:
+	await get_tree().create_timer(0.3).timeout
+	G.slot = 1; G.new_game(); G.gold = 5000; G.lvl = 6; G.army = [["knight", 40], ["archer", 80], ["priest", 20]]
+	G.land = 0; _make_map(); await get_tree().create_timer(2.0).timeout; map._hide_panel()
+	map.start_raid(); await _snap("s_raidpanel"); map._hide_panel()
+	print("RAID key ", map._raid_key, " cell ", map._raid_cell)
+	map.open_castle()
+	await get_tree().create_timer(2.0).timeout
+	print("SIEGE_DEF ", battle.siege_def, " walls ", battle.walls.size(), " me struct ", battle.units.filter(func(u): return u.side == "me" and u.has("struct")).size())
+	await _snap("s_raidbattle")
+	battle._set_auto(true); Engine.time_scale = 6.0
+	while battle.over == "": await get_tree().create_timer(0.5).timeout
+	Engine.time_scale = 1.0
+	print("RESULT ", battle.over, " rec ", battle.rec.size())
+	battle.play_replay(); await get_tree().create_timer(3.0).timeout
+	await _snap("s_replay")
+	print("REPLAYING ", battle.replaying)
+	battle._rep_stop = true
+	while battle.replaying: await get_tree().create_timer(0.3).timeout
+	print("REPLAY DONE panel ", battle.result_panel.visible)
 	get_tree().quit()
 
 func _newshot7() -> void:
@@ -1224,6 +1387,7 @@ func _start() -> void:
 	map_key = ""
 	battle.ranks = {}
 	battle.hb = {}
+	battle.siege_def = false
 	_hero_stats(int(lvl_spin.value))
 	setup_box.get_parent().get_parent().visible = false
 	menu_bg.visible = false
