@@ -46,10 +46,18 @@ for g in ["m", "f"]:
         for i, t in enumerate(arr, 1):
             jobs.append(("hero_" + g, t, "hero_%s/%s_%d.ogg" % (g, key, i)))
 
-seen = set(); todo = {}
+seen = set(); todo = {}; cached = 0
 for v, t, rel in jobs:
     if rel in seen or not t: continue
-    seen.add(rel); todo.setdefault(v, []).append((t, rel))
+    seen.add(rel)
+    if os.path.exists(os.path.join(out, rel)): cached += 1; continue   # уже є з кешу попередньої збірки
+    todo.setdefault(v, []).append((t, rel))
+print("З кешу:", cached, "нових:", sum(len(x) for x in todo.values()))
+# прибрати репліки, яких у грі вже немає
+for dp, dn, fn in os.walk(out):
+    for f in fn:
+        rel = os.path.relpath(os.path.join(dp, f), out)
+        if f.endswith(".ogg") and rel not in seen: os.remove(os.path.join(dp, f))
 
 tmp = tempfile.mkdtemp()
 try:

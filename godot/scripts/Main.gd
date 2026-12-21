@@ -272,6 +272,71 @@ func _on_sub(t: String) -> void:
 	_subs.size = Vector2(w, 0); _subs.reset_size()
 	_subs.position = Vector2((vs.x - _subs.size.x) / 2.0, vs.y - _subs.size.y - 70.0)
 
+# ---------- геймпад: підказки кнопок (як на Steam Deck) і фокус у вікнах ----------
+var pad_mode := false
+var _pad_bar: PanelContainer
+var _pad_lbl: Label
+func _build_padbar() -> void:
+	var cl := CanvasLayer.new(); cl.layer = 55; add_child(cl)
+	_pad_bar = PanelContainer.new(); cl.add_child(_pad_bar)
+	var sb := StyleBoxFlat.new(); sb.bg_color = Color(0.05, 0.04, 0.03, 0.78); sb.set_corner_radius_all(6); sb.content_margin_left = 12; sb.content_margin_right = 12; sb.content_margin_top = 4; sb.content_margin_bottom = 4
+	_pad_bar.add_theme_stylebox_override("panel", sb)
+	_pad_lbl = Label.new(); _pad_lbl.add_theme_font_size_override("font_size", 15); _pad_lbl.add_theme_color_override("font_color", Color("#f2e6c8")); _pad_bar.add_child(_pad_lbl)
+	_pad_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE; _pad_bar.visible = false
+
+func _modal_open() -> bool:
+	if dlg != null and is_instance_valid(dlg): return true
+	if menu_pc.is_visible_in_tree() or setup_pc.is_visible_in_tree(): return true
+	if battle.visible: return battle.result_panel.visible
+	if map and is_instance_valid(map) and map.visible:
+		return map.panel.visible or map.castle_open() or map.hero_open() or map.shop_open() or map.panels_open() or map.popup_open() or map.overview_open()
+	return false
+
+func _pad_tick() -> void:
+	if _pad_bar == null: return
+	_pad_bar.visible = pad_mode
+	if not pad_mode: return
+	var t := ""
+	if _modal_open(): t = "Ⓐ Вибрати   Ⓑ Назад   ✚ Перехід між кнопками"
+	elif battle.visible: t = "Ⓐ Дія   Ⓑ Скасувати   Ⓧ Захист   Ⓨ Чекати   L1/R1 Закляття   R2 Вміння загону   L2 Автобій"
+	elif map and is_instance_valid(map) and map.visible: t = "Ⓐ Іти   Ⓧ До цілі   Ⓨ Герой   L1 Армія   R1 Навички   L3 Журнал   R3 Порада   ⧉ Карта   ☰ Меню"
+	_pad_lbl.text = t
+	_pad_bar.reset_size()
+	var vs := get_viewport_rect().size
+	_pad_bar.position = Vector2((vs.x - _pad_bar.size.x) / 2.0, vs.y - _pad_bar.size.y - 4)
+	# фокус на першій кнопці відкритого вікна, щоб ним можна було керувати хрестовиною
+	if _modal_open():
+		var fo := get_viewport().gui_get_focus_owner()
+		if fo == null or not fo.is_visible_in_tree():
+			var b := _first_button(_modal_root())
+			if b: b.grab_focus()
+
+func _modal_root() -> Node:
+	if dlg != null and is_instance_valid(dlg): return dlg
+	if battle.visible: return battle.result_panel
+	if map and is_instance_valid(map) and map.visible:
+		for c in [map.pop_pc, map.castle_pc, map.hero_pc, map.shop_pc, map.dlg, map.army_pc, map.skills_pc, map.overview]:
+			if c != null and is_instance_valid(c) and c is Control and (c as Control).is_visible_in_tree(): return c
+		if map.panel.visible: return map.panel
+	return self
+
+func _first_button(n: Node) -> BaseButton:
+	for c in n.get_children():
+		if c is BaseButton and (c as BaseButton).is_visible_in_tree() and not (c as BaseButton).disabled and (c as Control).focus_mode != Control.FOCUS_NONE:
+			return c
+		var r := _first_button(c)
+		if r: return r
+	return null
+
+func _pad_back() -> bool:
+	if map == null or not is_instance_valid(map) or not map.visible: return false
+	if map.hero_open(): map.hero_pc.visible = false; map.refresh(); return true
+	if map.shop_open(): map.shop_pc.visible = false; map.refresh(); return true
+	if map.overview_open(): map.overview.visible = false; return true
+	if map.army_pc != null and map.army_pc.visible: map.army_pc.visible = false; map.refresh(); return true
+	if map.skills_pc != null and map.skills_pc.visible: map.skills_pc.visible = false; map.refresh(); return true
+	return false
+
 func _crash_note() -> void:
 	if not Snd.crashed: return
 	Snd.crashed = false
