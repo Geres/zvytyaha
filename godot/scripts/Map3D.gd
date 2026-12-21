@@ -1889,7 +1889,7 @@ func _medal_next() -> void:
 	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; hb.add_child(ic)
 	var rt := RichTextLabel.new(); rt.bbcode_enabled = true; rt.fit_content = true; rt.scroll_active = false; rt.custom_minimum_size = Vector2(380, 0); rt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rt.add_theme_font_size_override("normal_font_size", 17); rt.add_theme_font_size_override("bold_font_size", 22)
-	rt.text = "[b][color=#%s]Медаль: %s[/color][/b]\n%s · +0,5%% золота, +%d лідерства · [color=#9fe08a]%s[/color]%s" % [col.lightened(0.2).to_html(false), m[0], G.TIER_N[tier].capitalize(), G.MEDAL_LEAD, str(m[4]) if m.size() > 4 else "",
+	rt.text = "[b][color=#%s]Медаль: %s[/color][/b]\n%s · +0,5%% золота, +%d лідерства · [color=#9fe08a]%s[/color]%s" % [col.lightened(0.2).to_html(false), m[0], G.TIER_N[tier].capitalize(), G.MEDAL_LEAD * tier, str(m[4]) if m.size() > 4 else "",
 		("\n[color=#ffe08a]Новий титул: «%s» — оберіть у Журналі → Досягнення[/color]" % m[3]) if str(m[3]) != "" else ""]
 	hb.add_child(rt)
 	add_child(pc); pc.reset_size()

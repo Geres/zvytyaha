@@ -335,7 +335,7 @@ func build_journal(map, tab := "q") -> void:
 			for a in G.ACH: if G.ach_tier(a[0]) > 0: hbt[a[6]] = float(hbt.get(a[6], 0.0)) + float(a[7]) * G.ach_tier(a[0])
 			var hbl := []
 			for k in hbt: hbl.append(G.hb_text(k, hbt[k]))
-			_rt(vb, "[color=#bfb39a]Кожен рівень медалі — [b]+0,5%% золота і +%d лідерства[/b] та бонус героєві. Золота медаль відкриває титул.[/color]\n[color=#c08850]● бронза %d[/color]   [color=#c8d0d8]● срібло %d[/color]   [color=#ffd24a]● золото %d[/color]   з %d · разом: +%s%% золота, +%d лідерства%s" % [G.MEDAL_LEAD, bron, silv, gold_n, G.ACH.size(), str(snappedf(0.5 * pts, 0.1)).replace(".", ","), G.MEDAL_LEAD * pts,
+			_rt(vb, "[color=#bfb39a]Кожен рівень медалі — [b]+0,5%% золота і +%d лідерства[/b] (бронза 100, срібло 200, золото 300) та бонус героєві. Золота медаль відкриває титул.[/color]\n[color=#c08850]● бронза %d[/color]   [color=#c8d0d8]● срібло %d[/color]   [color=#ffd24a]● золото %d[/color]   з %d · разом: +%s%% золота, +%d лідерства%s" % [G.MEDAL_LEAD, bron, silv, gold_n, G.ACH.size(), str(snappedf(0.5 * pts, 0.1)).replace(".", ","), G.MEDAL_LEAD * pts,
 				("\n[color=#9fe08a]Герой: %s[/color]" % ", ".join(hbl)) if hbl.size() > 0 else ""])
 			# титули
 			var opn: Array = G.titles_open()

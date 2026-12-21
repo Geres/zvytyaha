@@ -588,7 +588,7 @@ const ACH := [
 const TIER_N := ["", "бронза", "срібло", "золото"]
 const TIER_C := ["#5a5040", "#c08850", "#c8d0d8", "#ffd24a"]
 var title_on := ""            # обраний титул героя
-const MEDAL_LEAD := 10        # лідерства за кожен рівень медалі
+const MEDAL_LEAD := 100       # лідерства за кожен рівень медалі: бронза 100, срібло 200, золото 300
 const HB_N := {"hatk": "атака героя +%s", "hdef": "захист героя +%s", "hhp": "здоров'я героя +%s", "hdmg": "шкода героя +%s%%", "int": "інтелект +%s", "mana": "мана +%s", "crit": "критичний удар військ +%s%%", "xp": "досвід +%s%%"}
 static func hb_text(key: String, v: float) -> String:
 	var pct := key in ["hdmg", "crit", "xp"]
