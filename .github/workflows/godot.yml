@@ -2,7 +2,7 @@ name: Збірка Godot-версії (Steam Deck і Windows)
 on:
   push:
     branches: [main]
-    paths: ['godot/**', '.github/workflows/godot.yml']
+    paths: ['godot/**', 'steamdeck/**', '.github/workflows/godot.yml']
   workflow_dispatch:
 permissions:
   contents: write
@@ -11,6 +11,8 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      HAS_REL: ${{ secrets.RELEASES_TOKEN != '' && 'yes' || 'no' }}
     steps:
       - uses: actions/checkout@v4
       - name: Завантажити Godot і шаблон експорту для Linux
@@ -46,6 +48,32 @@ jobs:
       - name: Опублікувати реліз
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: godot
+          name: Звитяга на Godot (тестова версія)
+          prerelease: true
+          make_latest: false
+          body: |
+            Тестова версія «Звитяги» на рушії Godot 4.
+            **Zvytyaha.exe** — для ПК з Windows: завантажте й запустіть.
+            **Steam Deck — встановлення в кілька кліків:** у режимі робочого стола завантажте файл Install-Zvytyaha.desktop, двічі клацніть по ньому й підтвердіть запуск. Гра встановиться в ~/Games/Zvytyaha і з'явиться в Steam («Не зі Steam»). Запускається через лаунчер, який сам оновлює гру — додавати її в Steam повторно не треба.
+            **Zvytyaha-Godot.x86_64** — сам файл гри для Linux.
+            **Zvytyaha-macOS.zip** — для Mac (Intel і Apple Silicon): розпакуйте, перший запуск — правою кнопкою → «Відкрити» (гра не підписана сертифікатом Apple).
+            Гра сама перевіряє оновлення при запуску і пропонує завантажити нову версію (тримайте файл у теці, куди можна записувати).
+          files: |
+            godot/build/Zvytyaha.exe
+            godot/build/Zvytyaha-Godot.x86_64
+            godot/build/Zvytyaha-macOS.zip
+            godot/build/zvytyaha-launcher.sh
+            godot/build/install-steamdeck.sh
+            godot/build/Install-Zvytyaha.desktop
+            godot/build/zvytyaha-icon.png
+            godot/build/version.json
+      - name: Опублікувати у публічний репозиторій оновлень
+        if: ${{ env.HAS_REL == 'yes' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: Geres/zvytyaha-releases
+          token: ${{ secrets.RELEASES_TOKEN }}
           tag_name: godot
           name: Звитяга на Godot (тестова версія)
           prerelease: true

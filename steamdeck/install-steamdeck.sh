@@ -3,7 +3,7 @@
 # ставить лаунчер у ~/Games/Zvytyaha, завантажує гру й додає її в Steam (бібліотека → «Не зі Steam»).
 set -e
 DIR="$HOME/Games/Zvytyaha"
-REL="https://github.com/Geres/zvytyaha/releases/download/godot"
+REL="https://github.com/Geres/zvytyaha-releases/releases/download/godot"
 mkdir -p "$DIR"
 say() { command -v zenity >/dev/null && zenity --info --no-wrap --title="Звитяга" --text="$1" 2>/dev/null || echo "$1"; }
 
