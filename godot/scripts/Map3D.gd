@@ -1248,13 +1248,18 @@ var _rep := {}
 
 func _move_cursor(k: String) -> void:
 	cursor_on = true
-	var c := cursor.x; var r := cursor.y
-	match k:
-		"l": c -= 1
-		"r": c += 1
-		"u": r -= 1
-		"d": r += 1
-	cursor = Vector2i(clampi(c, 0, MW - 1), clampi(r, 0, MH - 1))
+	# напрямок — відносно камери: «вгору» на хрестовині = вглиб екрана, хоч як повернута камера
+	var y := deg_to_rad(yaw)
+	var fwd := Vector3(-sin(y), 0, -cos(y)); var rgt := Vector3(cos(y), 0, -sin(y))
+	var want: Vector3 = {"u": fwd, "d": -fwd, "l": -rgt, "r": rgt}[k]
+	var best := cursor; var bd := -2.0
+	for i in 6:
+		var n := nbr(cursor, i)
+		if n.x < 0 or n.y < 0 or n.x >= MW or n.y >= MH: continue
+		var off := hex_pos(n) - hex_pos(cursor); off.y = 0
+		var dt := off.normalized().dot(want)
+		if dt > bd: bd = dt; best = n
+	cursor = best
 	_preview(cursor)
 	refresh()
 
@@ -3555,7 +3560,7 @@ func _input(e: InputEvent) -> void:
 			if e.button_index == JOY_BUTTON_B: _hide_panel()
 			return
 		match e.button_index:
-			JOY_BUTTON_A: go_to(cursor)
+			JOY_BUTTON_A: get_viewport().set_input_as_handled(); go_to(cursor)
 			JOY_BUTTON_START: open_map_menu()
 			JOY_BUTTON_X: if not photo: auto_go()
 			JOY_BUTTON_LEFT_STICK: open_journal()

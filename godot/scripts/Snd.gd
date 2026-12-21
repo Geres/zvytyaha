@@ -21,6 +21,7 @@ const FLAG := "user://running.flag"
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	pad_ui_map()
 	if OS.get_cmdline_user_args().is_empty():
 		crashed = FileAccess.file_exists(FLAG)
 		var ff := FileAccess.open(FLAG, FileAccess.WRITE)
@@ -224,7 +225,10 @@ func _ensure_voice() -> void:
 	if not _voice.finished.is_connected(_vnext): _voice.finished.connect(_vnext)
 
 ## Геймпад: опитуємо ВСІ підключені контролери (на Steam Deck вбудований зазвичай має номер 1, не 0).
-static func joy_btn(b: int) -> bool:
+## кнопки, які прийшли подіями (на випадок, коли пристрій не в списку під'єднаних — віртуальний контролер Steam)
+var _held := {}
+func joy_btn(b: int) -> bool:
+	if _held.get(b, false): return true
 	for d in Input.get_connected_joypads():
 		if Input.is_joy_button_pressed(d, b): return true
 	return false
@@ -292,3 +296,19 @@ func _vnext() -> void:
 ## Музика для біому карти.
 func map_music(biome: String) -> void:
 	music("dark" if biome in ["dead", "volcano", "swamp"] else ("map2" if biome in ["forest", "snow", "hills"] else "map1"))
+
+## Godot 4.7: у типових діях інтерфейсу немає кнопок геймпада A/B — додаємо самі,
+## інакше A не натискає кнопки в меню й вікнах (саме це було на Steam Deck)
+func pad_ui_map() -> void:
+	for spec in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B], ["ui_up", JOY_BUTTON_DPAD_UP], ["ui_down", JOY_BUTTON_DPAD_DOWN], ["ui_left", JOY_BUTTON_DPAD_LEFT], ["ui_right", JOY_BUTTON_DPAD_RIGHT]]:
+		if not InputMap.has_action(spec[0]): continue
+		var has := false
+		for ev in InputMap.action_get_events(spec[0]):
+			if ev is InputEventJoypadButton and (ev as InputEventJoypadButton).button_index == spec[1]: has = true
+		if not has:
+			var j := InputEventJoypadButton.new(); j.button_index = spec[1]; j.device = -1
+			InputMap.action_add_event(spec[0], j)
+
+func _input(e: InputEvent) -> void:
+	if e is InputEventJoypadButton:
+		_held[(e as InputEventJoypadButton).button_index] = e.pressed

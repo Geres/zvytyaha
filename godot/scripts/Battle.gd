@@ -1584,7 +1584,7 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventJoypadButton and e.pressed:
 		cursor_on = true
 		if over != "":
-			if e.button_index == JOY_BUTTON_A: finished.emit(over)
+			if e.button_index == JOY_BUTTON_A: get_viewport().set_input_as_handled(); finished.emit(over)
 			return
 		if deploying and e.button_index in [JOY_BUTTON_START, JOY_BUTTON_X]:
 			_end_deploy(); return
@@ -1647,13 +1647,20 @@ func _cycle_spell(d: int) -> void:
 
 func _move_cursor(k: String) -> void:
 	cursor_on = true
-	var c := cursor.x; var r := cursor.y
-	match k:
-		"l": c -= 1
-		"r": c += 1
-		"u", "d":
-			r += -1 if k == "u" else 1
-	cursor = Vector2i(clampi(c, 0, C - 1), clampi(r, 0, RW - 1))
+	# напрямок відносно камери (камеру можна обертати)
+	var y := deg_to_rad(view.yaw if view else 0.0)
+	var fwd := Vector3(-sin(y), 0, -cos(y)); var rgt := Vector3(cos(y), 0, -sin(y))
+	var want: Vector3 = {"u": fwd, "d": -fwd, "l": -rgt, "r": rgt}[k]
+	var best := cursor; var bd := 0.3
+	var p0: Vector3 = view.hex_pos(cursor.x, cursor.y)
+	for dc in [-1, 0, 1]:
+		for dr in [-1, 0, 1]:
+			var n := Vector2i(cursor.x + dc, cursor.y + dr)
+			if n == cursor or n.x < 0 or n.y < 0 or n.x >= C or n.y >= RW: continue
+			var off: Vector3 = view.hex_pos(n.x, n.y) - p0; off.y = 0
+			var dt := off.normalized().dot(want) - off.length() * 0.01 - absf(dc) * 0.04
+			if dt > bd: bd = dt; best = n
+	cursor = best
 	refresh()
 
 # ---------- відображення ----------

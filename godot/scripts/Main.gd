@@ -745,6 +745,8 @@ func _build_setup() -> void:
 		_castleshot.call_deferred()
 	if "--padshot" in OS.get_cmdline_user_args():
 		_padshot.call_deferred()
+	if "--padmap" in OS.get_cmdline_user_args():
+		_padmap.call_deferred()
 	if "--newshot12" in OS.get_cmdline_user_args():
 		_newshot12.call_deferred()
 	if "--newshot11" in OS.get_cmdline_user_args():
@@ -1024,6 +1026,53 @@ func _castleshot() -> void:
 	map.open_castle(); await get_tree().create_timer(0.5).timeout
 	print("CASTLE size ", map.castle_pc.size, " pos ", map.castle_pc.position)
 	await _snap("c_castle"); Snd.cfg.bigfont = false; get_tree().quit()
+
+func _pjb(b: int, on: bool) -> void:
+	var ev := InputEventJoypadButton.new(); ev.button_index = b; ev.pressed = on; ev.device = 0; Input.parse_input_event(ev)
+
+func _ptap(b: int) -> void:
+	_pjb(b, true); await get_tree().create_timer(0.1).timeout; _pjb(b, false); await get_tree().create_timer(0.35).timeout
+
+## тест геймпада на карті: хрестовина відносно екрана, A — іти, A у вікні — натискає кнопку
+func _padmap() -> void:
+	await get_tree().create_timer(0.3).timeout
+	G.slot = 1; G.new_game(); G.land = 0; _make_map(); await get_tree().create_timer(2.0).timeout; map._hide_panel()
+	map.cursor = map.hero_pos
+	for spec in [[JOY_BUTTON_DPAD_UP, "u"], [JOY_BUTTON_DPAD_DOWN, "d"], [JOY_BUTTON_DPAD_LEFT, "l"], [JOY_BUTTON_DPAD_RIGHT, "r"]]:
+		for yw in [0.0, 90.0, 200.0]:
+			map.yaw = yw; await get_tree().create_timer(0.6).timeout
+			var a: Vector2 = map.cam.unproject_position(map.hex_pos(map.cursor))
+			await _ptap(spec[0])
+			await get_tree().create_timer(0.2).timeout
+			var b: Vector2 = map.cam.unproject_position(map.hex_pos(map.cursor))
+			var d := b - a
+			var ok := false
+			match spec[1]:
+				"u": ok = d.y < -1 and absf(d.y) > absf(d.x) * 0.5
+				"d": ok = d.y > 1 and absf(d.y) > absf(d.x) * 0.5
+				"l": ok = d.x < -1 and absf(d.x) > absf(d.y) * 0.5
+				"r": ok = d.x > 1 and absf(d.x) > absf(d.y) * 0.5
+			print("PADMAP dir %s yaw %d delta %s %s" % [spec[1], int(yw), d, "OK" if ok else "BAD"])
+	map.yaw = 0.0
+	# A — іти до курсора
+	map.cursor = map.hero_pos; map._move_cursor("d"); map._move_cursor("d")
+	var hp0: Vector2i = map.hero_pos
+	await _ptap(JOY_BUTTON_A)
+	await get_tree().create_timer(3.0).timeout
+	print("PADMAP A walk %s -> %s %s" % [hp0, map.hero_pos, "OK" if map.hero_pos != hp0 else "BAD"])
+	# A у вікні
+	var hit := [0]
+	for _i in 6: _pad_back()
+	if map.shop_pc: map.shop_pc.visible = false
+	map._hide_panel(); await get_tree().create_timer(0.3).timeout
+	map._show_panel("Тест", [["Перша", func(): hit[0] = 1; map._hide_panel()], ["Друга", func(): hit[0] = 2; map._hide_panel()]], "")
+	await get_tree().create_timer(0.5).timeout
+	await _ptap(JOY_BUTTON_DPAD_DOWN)
+	await _snap("p_panel")
+	await _ptap(JOY_BUTTON_A)
+	await get_tree().create_timer(0.4).timeout
+	print("PADMAP panel A -> %d %s" % [hit[0], "OK" if hit[0] > 0 else "BAD"])
+	get_tree().quit()
 
 func _padshot() -> void:
 	await get_tree().create_timer(0.5).timeout
