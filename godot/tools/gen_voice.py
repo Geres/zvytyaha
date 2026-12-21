@@ -41,14 +41,22 @@ for v, t, rel in jobs:
     seen.add(rel); todo.setdefault(v, []).append((t, rel))
 
 tmp = tempfile.mkdtemp()
+try:
+    import wave
+    from piper import PiperVoice  # piper-tts 1.2.x
+    _pv = PiperVoice.load(model)
+    def synth(text, spk, ls, path):
+        with wave.open(path, "wb") as wf:
+            _pv.synthesize(text, wf, speaker_id=spk, length_scale=ls, sentence_silence=0.25)
+except ImportError:
+    def synth(text, spk, ls, path):
+        subprocess.run(["piper", "-m", model, "-s", str(spk), "--length-scale", str(ls), "--sentence-silence", "0.25", "-f", path],
+                       input=text.encode("utf-8"), check=True, stdout=subprocess.DEVNULL)
 n = 0
 for v, items in todo.items():
     spk, ls, pitch = VOICES[v]
-    feed = "".join(json.dumps({"text": t.replace("\n", " ").replace("—", ","), "speaker_id": spk,
-                               "output_file": os.path.join(tmp, "%s_%d.wav" % (v, i))}, ensure_ascii=False) + "\n"
-                   for i, (t, rel) in enumerate(items))
-    subprocess.run(["piper", "--model", model, "--json-input", "--length_scale", str(ls), "--sentence_silence", "0.25"],
-                   input=feed.encode("utf-8"), check=True, stdout=subprocess.DEVNULL)
+    for i, (t, rel) in enumerate(items):
+        synth(t.replace("\n", " ").replace("—", ","), spk, ls, os.path.join(tmp, "%s_%d.wav" % (v, i)))
     for i, (t, rel) in enumerate(items):
         dst = os.path.join(out, rel); os.makedirs(os.path.dirname(dst), exist_ok=True)
         af = "asetrate=22050*%.3f,aresample=22050,atempo=%.3f,loudnorm=I=-16" % (pitch, 1 / pitch) if pitch != 1.0 else "loudnorm=I=-16"
