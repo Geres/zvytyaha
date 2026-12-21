@@ -250,6 +250,7 @@ func _model(t: String) -> Dictionary:
 		var sp0: Dictionary = _model(str(Db.ALIAS[t][0])).duplicate()
 		sp0.tint = Color(str(Db.ALIAS[t][1]))
 		if t == "bonedragon": sp0.gray = true
+		if t == "porcupine": sp0.quills = true; sp0.tint = Color.WHITE
 		return sp0
 	var u: Dictionary = Db.U[t]
 	var arch: String = u.get("arch", "man")
@@ -503,7 +504,81 @@ func _beast(spec: Dictionary) -> Node3D:
 				var m2: StandardMaterial3D = mat.duplicate()
 				m2.albedo_color = (m2.albedo_color * spec.tint * 1.15).lerp(spec.tint, 0.55)
 				mi.set_surface_override_material(si, m2)
+	if spec.get("quills", false):
+		_porcupine(holder, meshes, box, k, inst.position)
 	return holder
+
+# ---------- Дикобраз: власна текстура хутра й голки на спині ----------
+var _qtex: ImageTexture
+var _qtip: ImageTexture
+func _quill_tex() -> ImageTexture:
+	if _qtex: return _qtex
+	var w := 128; var img := Image.create(w, w, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new(); rng.seed = 7741
+	var base := Color("#8a6640")
+	for y in w:
+		for x in w:
+			var n := rng.randf() * 0.08
+			img.set_pixel(x, y, base.lightened(n))
+	# смужки-голки: темне стебло, світлий кінчик, лягають навскіс
+	for i in 260:
+		var x0 := rng.randi_range(0, w - 1); var y0 := rng.randi_range(0, w - 1)
+		var ln := rng.randi_range(10, 22)
+		for j in ln:
+			var px := (x0 + j / 3) % w; var py := (y0 + j) % w
+			var f := float(j) / ln
+			var c := Color("#3a2614").lerp(Color("#4a3018"), f) if f < 0.62 else Color("#e8dcc0").lerp(Color("#fff6e0"), (f - 0.62) / 0.38)
+			img.set_pixel(px, py, c)
+			if f < 0.62: img.set_pixel((px + 1) % w, py, c.lightened(0.06))
+	img.generate_mipmaps()
+	_qtex = ImageTexture.create_from_image(img)
+	return _qtex
+
+func _tip_tex() -> ImageTexture:
+	if _qtip: return _qtip
+	var img := Image.create(4, 32, false, Image.FORMAT_RGBA8)
+	for y in 32:
+		var f := float(y) / 31.0   # 0 — кінчик (верх), 1 — основа
+		var c := Color("#fff4dc") if f < 0.28 else (Color("#1a1009") if f < 0.55 else Color("#3a2616").lerp(Color("#d8c8a0"), (f - 0.55) / 0.45 * 0.5))
+		for x in 4: img.set_pixel(x, y, c)
+	_qtip = ImageTexture.create_from_image(img)
+	return _qtip
+
+func _porcupine(holder: Node3D, meshes: Array, box: AABB, k: float, off: Vector3) -> void:
+	var fur := StandardMaterial3D.new()
+	fur.albedo_texture = _quill_tex(); fur.uv1_triplanar = true; fur.uv1_world_triplanar = false
+	fur.uv1_scale = Vector3(1.2, 1.2, 1.2); fur.roughness = 0.85; fur.albedo_color = Color(1.15, 1.1, 1.05)
+	for mi in meshes:
+		for si in mi.mesh.get_surface_count():
+			var mat = mi.get_active_material(si)
+			var nm := String(mat.resource_name).to_lower() if mat else ""
+			if nm.find("eye") >= 0 or nm.find("nose") >= 0 or nm.find("black") >= 0: continue
+			mi.set_surface_override_material(si, fur)
+	var qm := StandardMaterial3D.new(); qm.albedo_texture = _tip_tex(); qm.roughness = 0.6
+	var cone := CylinderMesh.new(); cone.top_radius = 0.0; cone.bottom_radius = 0.022; cone.height = 0.34; cone.radial_segments = 5; cone.rings = 1
+	cone.material = qm
+	var sz := box.size * k
+	var c0 := (box.position + box.size * 0.5) * k + off
+	var top := (box.position.y + box.size.y) * k + off.y
+	# довга вісь тіла — x чи z
+	var along_z := sz.z >= sz.x
+	var L := sz.z if along_z else sz.x
+	var W := sz.x if along_z else sz.z
+	var rng := RandomNumberGenerator.new(); rng.seed = 3313
+	var root := Node3D.new(); root.name = "Quills"; holder.add_child(root)
+	for i in 34:
+		var a := rng.randf_range(-0.42, 0.22)    # уздовж тіла (мінус — до хвоста)
+		var b := rng.randf_range(-0.36, 0.36)    # поперек
+		var hump := 1.0 - (b * b) * 3.0 - pow((a + 0.1) * 2.0, 2) * 0.5
+		var pos := Vector3(c0.x + b * W, top - sz.y * 0.22 + sz.y * 0.16 * hump, c0.z + a * L) if along_z else Vector3(c0.x + a * L, top - sz.y * 0.22 + sz.y * 0.16 * hump, c0.z + b * W)
+		var q := MeshInstance3D.new(); q.mesh = cone
+		var s := rng.randf_range(0.75, 1.25) * clampf(L / 1.1, 0.5, 1.6)
+		q.scale = Vector3(s, s, s)
+		# голка стирчить угору й назад, трохи вбік
+		var back := deg_to_rad(rng.randf_range(38.0, 62.0)); var side := deg_to_rad(b * 70.0)
+		q.rotation = Vector3(-back, 0, -side) if along_z else Vector3(side, 0, back)
+		q.position = pos + q.transform.basis.y * cone.height * s * 0.5
+		root.add_child(q)
 
 # частини спорядження, які показуємо лише тим загонам, кому вони пасують
 const ACCESSORIES := ["Knight_Helmet", "Knight_Cape", "Barbarian_Hat", "Barbarian_Cape", "Mage_Hat", "Mage_Cape", "Rogue_Cape"]

@@ -486,7 +486,8 @@ func voice_lines() -> Array:
 const MAX_COMPS := 2
 const PETS := {"wolf": {"n": "Вовк Сірко", "ds": "Швидкий звір, що кусає слабких.", "base": 4, "per": 3, "price": 1500, "ic": "wolf-head"},
 	"eagle": {"n": "Сокіл Вітрило", "ds": "Літає над полем і атакує стрільців.", "base": 2, "per": 2, "price": 2000, "ic": "eagle-head"},
-	"bear": {"n": "Ведмідь Бурмило", "ds": "Могутній звір, що тримає удар.", "base": 1, "per": 1, "price": 2500, "ic": "bear-head"}}
+	"bear": {"n": "Ведмідь Бурмило", "ds": "Могутній звір, що тримає удар.", "base": 1, "per": 1, "price": 2500, "ic": "bear-head"},
+	"porcupine": {"n": "Дикобраз Шпичак", "ds": "Стрілець: метає голки здалеку й ходить одним із перших (ініціатива 10).", "base": 3, "per": 2, "price": 2200, "ic": "arrow-cluster"}}
 func pet_count() -> int:
 	if pet.is_empty(): return 0
 	var d: Dictionary = PETS[pet.t]

@@ -745,6 +745,8 @@ func _build_setup() -> void:
 		_castleshot.call_deferred()
 	if "--padshot" in OS.get_cmdline_user_args():
 		_padshot.call_deferred()
+	if "--petshot" in OS.get_cmdline_user_args():
+		_petshot.call_deferred()
 	if "--padmap" in OS.get_cmdline_user_args():
 		_padmap.call_deferred()
 	if "--newshot12" in OS.get_cmdline_user_args():
@@ -1026,6 +1028,25 @@ func _castleshot() -> void:
 	map.open_castle(); await get_tree().create_timer(0.5).timeout
 	print("CASTLE size ", map.castle_pc.size, " pos ", map.castle_pc.position)
 	await _snap("c_castle"); Snd.cfg.bigfont = false; get_tree().quit()
+
+func _petshot() -> void:
+	await get_tree().create_timer(0.3).timeout
+	G.slot = 1; G.new_game(); G.land = 0; G.pet = {"t": "porcupine", "lvl": 5, "xp": 0}
+	_make_map(); await get_tree().create_timer(2.0).timeout; map._hide_panel()
+	map.start_battle.emit("x:test", [["wolf", 20], ["goblin", 30]], "test")
+	await get_tree().create_timer(3.0).timeout
+	var ord := []
+	for u in battle.order: ord.append("%s(%d)" % [u.t, u.count])
+	print("PETSHOT order ", ord)
+	await _snap("pet_battle")
+	for u in battle.units:
+		if u.t == "porcupine":
+			var v = battle.view; v.target = v.hex_pos(u.c, u.r); v.dist = 7.0; v.pitch = 38.0
+			for yw in [0.0, 120.0, 240.0]:
+				v.yaw = yw; v.update_camera(); await _snap("pet_close%d" % int(yw))
+			break
+	var d := _dialog(); d.build_comps(map); await _snap("pet_comps")
+	get_tree().quit()
 
 func _pjb(b: int, on: bool) -> void:
 	var ev := InputEventJoypadButton.new(); ev.button_index = b; ev.pressed = on; ev.device = 0; Input.parse_input_event(ev)

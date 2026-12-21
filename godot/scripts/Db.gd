@@ -42,7 +42,7 @@ func _ready() -> void:
 	FIG = JSON.parse_string(FileAccess.get_file_as_string("res://data/figs.json"))
 
 ## нові елітні загони показуються моделлю й портретом схожого загону (з іншим відтінком)
-const ALIAS := {"lionguard": ["royalguard", "#ffe08a"], "moonarcher": ["ranger", "#b8c8ff"], "anvilguard": ["dwarf", "#c8c8d0"], "orcjugger": ["troll", "#c09070"],
+const ALIAS := {"porcupine": ["panther", "#7a5434"], "lionguard": ["royalguard", "#ffe08a"], "moonarcher": ["ranger", "#b8c8ff"], "anvilguard": ["dwarf", "#c8c8d0"], "orcjugger": ["troll", "#c09070"],
 	"bonedragon": ["dragon", "#f0ead8"], "archdevil": ["pitlord", "#ff9090"], "frostwitch": ["shaman", "#d0f0ff"], "kingbasilisk": ["basilisk", "#c0e090"],
 	"ram": ["flamecannon", "#a07850"], "catapult": ["ballista", "#d0b080"]}
 func look_of(t: String) -> String:
