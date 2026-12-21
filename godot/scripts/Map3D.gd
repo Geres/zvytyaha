@@ -2617,7 +2617,7 @@ func _raid_tick() -> void:
 	if "--pathtest" in OS.get_cmdline_user_args() or G.land == G.BOSS_LAND or G.lvl < 4: return
 	if _raid_key != "":
 		if G.play_t >= _raid_until: _raid_lost("Ви не встигли — вороги пограбували замок.")
-		elif int(_raid_until - G.play_t) % 30 < 2 and not panel.visible: _hint("Замок в облозі! Лишилось %s, щоб прийти на захист." % G.clock_str(_raid_until - G.play_t))
+		elif int(_raid_until - G.play_t) % 60 < 2 and not panel.visible: _hint("Замок в облозі! Лишилось %s, щоб прийти на захист." % G.clock_str(_raid_until - G.play_t))
 		return
 	if G.raid_t <= 0.0: G.raid_t = G.play_t + 1500.0; return
 	if G.play_t < G.raid_t or busy or panel.visible: return
@@ -2633,11 +2633,11 @@ func start_raid() -> void:
 	var gk: Array = R.groups.keys()
 	var st := []
 	for a in R.groups[gk[gk.size() - 1]].st: st.append([a[0], int(ceil(int(a[1]) * 1.5))])
-	_raid_key = "%d:raid:%d" % [G.land, int(G.play_t)]; _raid_cell = cell; _raid_until = G.play_t + 150.0
+	_raid_key = "%d:raid:%d" % [G.land, int(G.play_t)]; _raid_cell = cell; _raid_until = G.play_t + 600.0
 	objs[cell] = {"kind": "foe", "wboss": true, "raid": true, "key": _raid_key, "qname": "Облога замку", "st": st, "home": cell, "gold": 900 * (t + 1), "exp": 700 * (t + 1)}
 	_spawn_obj(cell)
 	Snd.sfx("roar")
-	_show_panel("[b][color=#ff8a7a]Облога замку![/color][/b]\nВороже військо підійшло до стін замку «%s». Поверніться до замку протягом %s і захистіть його: ви битиметеся за стінами з брамою й вежами.\nНе встигнете — вороги пограбують скарбницю." % [R.castle, G.clock_str(150.0)],
+	_show_panel("[b][color=#ff8a7a]Облога замку![/color][/b]\nВороже військо підійшло до стін замку «%s». Поверніться до замку протягом %s і захистіть його: ви битиметеся за стінами з брамою й вежами.\nНе встигнете — вороги пограбують скарбницю." % [R.castle, G.clock_str(600.0)],
 		[["Іти до замку (A)", func(): _hide_panel(); go_to(castle)], ["Гаразд (B)", _hide_panel]], "castle")
 	if minimap: minimap.queue_redraw()
 
