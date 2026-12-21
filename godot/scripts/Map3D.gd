@@ -1156,6 +1156,7 @@ func _update_camera(snap := false) -> void:
 var _tip_lbl: PanelContainer
 var _tip_txt: RichTextLabel
 var _tip_pos := Vector2.ZERO
+var _tip_last := Vector2i(-9, -9)
 func _hover_tip(v: Vector2i) -> void:
 	if _tip_lbl == null:
 		_tip_lbl = PanelContainer.new(); _tip_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(_tip_lbl)
@@ -1164,6 +1165,8 @@ func _hover_tip(v: Vector2i) -> void:
 		_tip_txt = RichTextLabel.new(); _tip_txt.bbcode_enabled = true; _tip_txt.fit_content = true; _tip_txt.custom_minimum_size = Vector2(260, 0); _tip_txt.add_theme_font_size_override("normal_font_size", 14); _tip_txt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_tip_lbl.add_child(_tip_txt)
 	var t := _tip_text(v)
+	if v != _tip_last and objs.has(v) and str(objs[v].get("kind", "")) == "foe" and not G.done.has(objs[v].get("key", "~")): Snd.rumble(0.12, 0.0, 0.04)
+	_tip_last = v
 	_tip_lbl.visible = t != "" and not panel.visible and not castle_open()
 	if t == "": return
 	_tip_txt.text = t
@@ -1895,6 +1898,7 @@ func _medal_next() -> void:
 	add_child(pc); pc.reset_size()
 	var vs := get_viewport_rect().size
 	pc.position = Vector2((vs.x - pc.size.x) / 2.0, vs.y + 10)   # виїжджає знизу, не закриває заголовки вікон
+	Snd.rumble(0.3, 0.5 if tier >= 3 else 0.2, 0.25)
 	if tier < 3: Snd.sfx("gem")
 	else: Snd.jingle("victory")
 	var tw := create_tween()
@@ -2508,8 +2512,17 @@ func battle_done(key: String, res: String, survivors: Array) -> void:
 # ---------- інтерфейс ----------
 # ---------- меню на карті ----------
 var dlg: Control
+var menu_paused := false
 func open_map_menu() -> void:
-	_show_panel("[b][color=#e8c77a]Меню[/color][/b]\nГра зберігається автоматично після кожного кроку; автозбереження робиться й перед кожним боєм.",
+	G.save()
+	menu_paused = true
+	var qs := G.active_quests()
+	var ql := ""
+	for q in qs.slice(0, 3): ql += "\n  • %s%s" % [q.title, " [color=#8fe08a](здати)[/color]" if q.state == "ready" else " [color=#9c917c](%d/%d)[/color]" % [int(q.prog), int(q.need)]]
+	var men := 0
+	for st in G.army: men += int(st[1])
+	_show_panel("[b][color=#e8c77a]Пауза[/color][/b] · %s · гру збережено\n[color=#bfb39a]Герой %d рівня%s · золото %d · військо %d (%d загонів) · медалей %d · у грі %s%s[/color]\n[b]Завдання:[/b]%s" % [R.name, G.lvl,
+		(" «%s»" % G.title_on) if G.title_on != "" else "", G.gold, men, G.army.size(), G.medal_points(), G.clock_str(G.play_t), ("  · від батареї" if Snd.on_battery else ""), ql if ql != "" else " [color=#9c917c]немає — їх дають села й таверни[/color]"],
 		[["Продовжити (B)", _hide_panel], ["Журнал (J)", func(): _hide_panel(); open_journal()], ["Порада (H)", func(): _hide_panel(); advisor()], ["Скасувати хід (Z)", func(): _hide_panel(); undo_step()], ["Обоз", func(): _hide_panel(); _dlg_call("build_wagon")], ["Режим фото (P)", func(): _hide_panel(); photo_mode(true)], ["Зберегти…", func(): _hide_panel(); want_save.emit()], ["Налаштування", func(): _hide_panel(); want_settings.emit()],
 		 ["Головне меню", func(): _hide_panel(); G.save(); to_menu.emit()]])
 
@@ -3434,6 +3447,7 @@ func _show_panel(txt: String, btns: Array, portrait := "") -> void:
 	if panel_btns.get_child_count() > 0: panel_btns.get_child(0).grab_focus()
 
 func _hide_panel() -> void:
+	menu_paused = false
 	panel.visible = false
 	Snd.hush()
 
@@ -3572,7 +3586,11 @@ func _input(e: InputEvent) -> void:
 		else: open_skills()
 		get_viewport().set_input_as_handled(); return
 	if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_Y and not castle_open() and not panel.visible:
-		open_hero(); get_viewport().set_input_as_handled(); return
+		# коротко — герой, затиснути — кругове меню (DeckUI)
+		var dk := get_tree().root.find_child("DeckUI", true, false)
+		if dk: dk.y_down("map")
+		else: open_hero()
+		get_viewport().set_input_as_handled(); return
 	if castle_open():
 		if (e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE) or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_B):
 			close_castle(); get_viewport().set_input_as_handled()

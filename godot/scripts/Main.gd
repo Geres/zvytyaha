@@ -441,12 +441,23 @@ func _slots_dialog(saving: bool) -> void:
 func open_settings() -> void:
 	var d := _dialog(); d.build_settings()
 
+var _asave_t := 0.0
+## Steam Deck: кнопка Steam, сон чи перемикання вікна — одразу зберігаємо
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST]:
+		if map and is_instance_valid(map) and map.visible and not map.busy and G.slot >= 0 and OS.get_cmdline_user_args().is_empty():
+			G.save(); _asave_t = 0.0
+
 func _process(delta: float) -> void:
 	_menu_tick(delta)
 	_pad_tick()
 	# час гри іде на карті й у боях пригоди (не в меню і не в тестовому бою)
-	if map and is_instance_valid(map) and (map.visible or (battle.visible and map_key != "")):
+	if map and is_instance_valid(map) and (map.visible or (battle.visible and map_key != "")) and not (map.menu_paused and map.panel.visible):
 		G.play_t += delta
+		# автозбереження кожні 3 хвилини на карті (Steam Deck може заснути будь-коли)
+		_asave_t += delta
+		if _asave_t > 180.0 and map.visible and not map.busy:
+			_asave_t = 0.0; G.save()
 		if bool(Snd.cfg.get("cloud_auto", false)) and str(Snd.cfg.get("gh_token", "")) != "" and map.visible and Time.get_ticks_msec() - _cloud_t > 300000:
 			_cloud_t = Time.get_ticks_msec(); G.save(); Cloud.upload(self)
 
@@ -746,6 +757,10 @@ func _build_setup() -> void:
 		_castleshot.call_deferred()
 	if "--padshot" in OS.get_cmdline_user_args():
 		_padshot.call_deferred()
+	if "--radialtest" in OS.get_cmdline_user_args():
+		_radialtest.call_deferred()
+	if "--artshot" in OS.get_cmdline_user_args():
+		_artshot.call_deferred()
 	if "--deckpanels" in OS.get_cmdline_user_args():
 		_deckpanels.call_deferred()
 	if "--decktest" in OS.get_cmdline_user_args():
@@ -1088,6 +1103,73 @@ func _decktest() -> void:
 			for b in n.get_children(): if b is BaseButton and (b as BaseButton).button_pressed: cur = b.text
 	print("DECK tab after R1: ", cur)
 	await _snap("deck_tab")
+	get_tree().quit()
+
+func _jax(ax: int, v: float) -> void:
+	var ev := InputEventJoypadMotion.new(); ev.axis = ax; ev.axis_value = v; ev.device = 0; Input.parse_input_event(ev)
+
+func _radialtest() -> void:
+	await get_tree().create_timer(0.3).timeout
+	Snd.cfg.bigui = true
+	G.slot = 1; G.new_game(); G.land = 0
+	_make_map(); await get_tree().create_timer(2.0).timeout; map._hide_panel()
+	var dk = find_child("DeckUI", false, false)
+	# короткий Y — герой
+	await _ptap(JOY_BUTTON_Y); await get_tree().create_timer(0.3).timeout
+	print("RADIAL tap Y hero: ", "OK" if map.hero_open() else "BAD"); map.hero_pc.visible = false; map.refresh()
+	await get_tree().create_timer(0.3).timeout
+	# затиснути Y — кругове меню, стік на «Журнал» (4-й із 9), відпустити
+	_pjb(JOY_BUTTON_Y, true); await get_tree().create_timer(0.6).timeout
+	var a := -PI / 2.0 + TAU * 3 / 9.0
+	_jax(JOY_AXIS_RIGHT_X, cos(a)); _jax(JOY_AXIS_RIGHT_Y, sin(a)); await get_tree().create_timer(0.3).timeout
+	await _snap("radial_map")
+	print("RADIAL open: ", dk._radial != null, " sel ", dk._r_sel)
+	_jax(JOY_AXIS_RIGHT_X, 0.0); _jax(JOY_AXIS_RIGHT_Y, 0.0)
+	_pjb(JOY_BUTTON_Y, false); await get_tree().create_timer(0.6).timeout
+	print("RADIAL journal opened: ", "OK" if (map.dlg != null and is_instance_valid(map.dlg)) else "BAD")
+	if map.dlg and is_instance_valid(map.dlg): map.dlg.queue_free()
+	await get_tree().create_timer(0.3).timeout
+	# пауза
+	map.open_map_menu(); await get_tree().create_timer(0.4).timeout; await _snap("pause_menu"); map._hide_panel()
+	# армія у великому інтерфейсі
+	G.army = [["knight", 12], ["archer", 30], ["monk", 15], ["sword", 40], ["priest", 9]]
+	map.open_army(); await get_tree().create_timer(0.4).timeout; await _snap("bigui_army"); map.army_pc.visible = false
+	# бій: затиснути Y — заклинання
+	G.army = [["knight", 12], ["archer", 30]]
+	map.start_battle.emit("x:test", [["wolf", 20]], "test"); await get_tree().create_timer(3.0).timeout
+	for i in 8:
+		var cu = battle.cur()
+		if cu != null and cu.side == "me" and not battle.busy: break
+		await get_tree().create_timer(1.0).timeout
+	_pjb(JOY_BUTTON_Y, true); await get_tree().create_timer(0.6).timeout
+	await _snap("radial_battle")
+	print("RADIAL battle items: ", dk._r_items.size())
+	_pjb(JOY_BUTTON_B, true); _pjb(JOY_BUTTON_B, false); _pjb(JOY_BUTTON_Y, false)
+	await get_tree().create_timer(0.3).timeout
+	print("RADIAL closed by B: ", "OK" if dk._radial == null else "BAD")
+	get_tree().quit()
+
+## чисті кадри без інтерфейсу для обкладинок Steam
+func _hide_ui(root: Node, keep: Node) -> void:
+	for c in root.get_children():
+		if c == keep: continue
+		if c is CanvasItem: (c as CanvasItem).visible = false
+func _artshot() -> void:
+	await get_tree().create_timer(0.3).timeout
+	G.slot = 1; G.new_game(); G.land = 3; G.lvl = 20
+	_make_map(); await get_tree().create_timer(2.5).timeout; map._hide_panel()
+	_hide_ui(self, map); _hide_ui(map, null)
+	Snd.cfg.weather = false
+	for spec in [[20.0, 48.0, 22.0, "a"], [140.0, 40.0, 26.0, "b"], [260.0, 52.0, 20.0, "c"]]:
+		map.yaw = spec[0]; map.pitch = spec[1]; map.dist = spec[2]
+		await get_tree().create_timer(1.6).timeout
+		await _snap("art_map_" + spec[3])
+	map.start_battle.emit("x:art", [["dragon", 3], ["troll", 20], ["orc", 40]], "art")
+	await get_tree().create_timer(3.5).timeout
+	_hide_ui(self, battle); _hide_ui(battle, null)
+	var v = battle.view; v.pitch = 32.0; v.dist = v.dist * 0.8; v.yaw = 25.0; v.update_camera()
+	await get_tree().create_timer(1.0).timeout
+	await _snap("art_battle")
 	get_tree().quit()
 
 func _deckpanels() -> void:

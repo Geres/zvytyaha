@@ -17,12 +17,14 @@ HAVE_ZENITY=0
 note() { [ "$HAVE_ZENITY" = "1" ] && zenity --info --no-wrap --title="Звитяга" --text="$1" --timeout=4 2>/dev/null; echo "$1" >&2; }
 
 # лаунчер оновлює сам себе (нова версія діє з наступного запуску; ярлик у Steam не змінюється)
-if curl -fsSL --max-time 8 "$REL/zvytyaha-launcher.sh" -o "$DIR/.launcher.new" 2>/dev/null && head -1 "$DIR/.launcher.new" | grep -q '^#!/bin/bash'; then
-  cmp -s "$DIR/.launcher.new" "$0" || { chmod +x "$DIR/.launcher.new"; mv -f "$DIR/.launcher.new" "$DIR/zvytyaha-launcher.sh"; }
+# (у фоні — запуск гри не чекає на мережу)
+( if curl -fsSL --max-time 8 "$REL/zvytyaha-launcher.sh" -o "$DIR/.launcher.new" 2>/dev/null && head -1 "$DIR/.launcher.new" | grep -q '^#!/bin/bash'; then
+  cmp -s "$DIR/.launcher.new" "$DIR/zvytyaha-launcher.sh" || { chmod +x "$DIR/.launcher.new"; mv -f "$DIR/.launcher.new" "$DIR/zvytyaha-launcher.sh"; }
 fi
-rm -f "$DIR/.launcher.new"
+rm -f "$DIR/.launcher.new" ) &
 
-remote=$(curl -fsSL --max-time 10 "$REL/version.json?t=$(date +%s)" 2>/dev/null)
+# без мережі не чекаємо довго: 2 с на з'єднання, 5 с усього
+remote=$(curl -fsSL --connect-timeout 2 --max-time 5 "$REL/version.json?t=$(date +%s)" 2>/dev/null)
 rbuild=$(printf '%s' "$remote" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("build",0))' 2>/dev/null || echo 0)
 lbuild=$(cat "$DIR/build.txt" 2>/dev/null || echo 0)
 
@@ -39,6 +41,24 @@ if [ ! -x "$GAME" ] || { [ "$rbuild" -gt 0 ] 2>/dev/null && [ "$rbuild" -gt "$lb
   else
     rm -f "$tmp"
     [ -x "$GAME" ] || { note "Не вдалося завантажити гру. Перевірте інтернет і спробуйте ще раз."; exit 1; }
+  fi
+fi
+
+# обкладинки в бібліотеці Steam (один раз; видно після перезапуску Steam)
+if [ -n "$remote" ] && [ ! -f "$DIR/art/.done" ] && command -v python3 >/dev/null; then
+  mkdir -p "$DIR/art"
+  ok=1; for f in cover wide hero logo; do curl -fsSL --connect-timeout 2 --max-time 15 "$REL/steam_$f.png" -o "$DIR/art/$f.png" 2>/dev/null || ok=0; done
+  if [ "$ok" = "1" ]; then
+    python3 - "$DIR" <<'PY' && touch "$DIR/art/.done"
+import os, sys, glob, zlib, shutil
+d = sys.argv[1]
+appid = zlib.crc32(('"%s/zvytyaha-launcher.sh"' % d + "Звитяга").encode()) | 0x80000000
+for cfg in set(os.path.realpath(p) for p in glob.glob(os.path.expanduser("~/.local/share/Steam/userdata/*/config")) + glob.glob(os.path.expanduser("~/.steam/steam/userdata/*/config"))):
+    if "/0/" in cfg: continue
+    gd = os.path.join(cfg, "grid"); os.makedirs(gd, exist_ok=True)
+    for src, suf in (("cover", "p"), ("wide", ""), ("hero", "_hero"), ("logo", "_logo")):
+        shutil.copyfile(os.path.join(d, "art", src + ".png"), os.path.join(gd, "%d%s.png" % (appid, suf)))
+PY
   fi
 fi
 

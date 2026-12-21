@@ -7,7 +7,7 @@ const SFX := "res://assets/audio/sfx/"
 
 signal changed
 signal subtitle(text: String)   # поточна репліка озвучки ("" — сховати)
-var cfg := {"music": 0.6, "sfx": 0.8, "speed": 1.0, "fullscreen": true, "shadows": true, "minimap": true, "weather": true, "tips": true, "eco": false, "fastwalk": false, "fog": true, "voice": 0.9, "subs": true, "bigfont": false, "fps": false, "keys": {}, "gh_token": "", "gist": "", "quality": 2, "cloud_auto": false, "deploy": true, "kid": false}
+var cfg := {"music": 0.6, "sfx": 0.8, "speed": 1.0, "fullscreen": true, "shadows": true, "minimap": true, "weather": true, "tips": true, "eco": false, "fastwalk": false, "fog": true, "voice": 0.9, "subs": true, "bigfont": false, "fps": false, "keys": {}, "gh_token": "", "gist": "", "quality": 2, "cloud_auto": false, "deploy": true, "kid": false, "rumble": true, "gyro": false, "gyro_sens": 1.0, "bigui": false, "power_auto": true, "duck": true, "dev_vol": {}}
 var _a: AudioStreamPlayer
 var _b: AudioStreamPlayer
 var _cur := ""
@@ -28,7 +28,7 @@ func _ready() -> void:
 		if ff: ff.store_string(Time.get_datetime_string_from_system())
 	# Steam Deck: за замовчуванням легша графіка
 	if OS.get_environment("SteamDeck") == "1" or OS.get_environment("SteamOS") != "":
-		cfg.shadows = false; cfg.eco = true
+		cfg.shadows = false; cfg.eco = false; cfg.bigui = true; cfg.power_auto = true
 	# браузер і телефони/планшети: середня якість за замовчуванням
 	if OS.has_feature("web") or OS.has_feature("mobile"):
 		cfg.quality = 1; cfg.shadows = false
@@ -94,15 +94,58 @@ func apply() -> void:
 		_a.volume_db = v if _a == _active() else _a.volume_db
 		_b.volume_db = v if _b == _active() else _b.volume_db
 		_stinger.volume_db = _db(float(cfg.music))
-	Engine.max_fps = 30 if bool(cfg.eco) else 0
+	Engine.max_fps = 30 if bool(cfg.eco) else (_power_fps if bool(cfg.get("power_auto", true)) else 0)
+	_apply_dev_vol()
 	_apply_quality()
 	if not OS.get_cmdline_user_args().is_empty() or _headless(): return
 	var want := DisplayServer.WINDOW_MODE_FULLSCREEN if bool(cfg.fullscreen) else DisplayServer.WINDOW_MODE_WINDOWED
 	if DisplayServer.window_get_mode() != want and not (want == DisplayServer.WINDOW_MODE_FULLSCREEN and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN):
 		DisplayServer.window_set_mode(want)
 
+# ---------- живлення: від батареї 40 кадрів, від мережі 60 (Steam Deck, ноутбуки) ----------
+var _power_fps := 0
+var _power_t := 0.0
+var on_battery := false
+func _power_tick() -> void:
+	var bat := false; var found := false
+	var d := DirAccess.open("/sys/class/power_supply")
+	if d:
+		for n in d.get_directories():
+			var st := "/sys/class/power_supply/%s/status" % n
+			if n.begins_with("BAT") and FileAccess.file_exists(st):
+				found = true
+				var f := FileAccess.open(st, FileAccess.READ)
+				if f and f.get_as_text().strip_edges() == "Discharging": bat = true
+	var want := (40 if bat else 60) if found else 0
+	on_battery = bat
+	if want != _power_fps:
+		_power_fps = want
+		if bool(cfg.get("power_auto", true)) and not bool(cfg.eco): Engine.max_fps = _power_fps
+		changed.emit()
+
+# ---------- гучність окремо для кожного пристрою виводу (динаміки / навушники) ----------
+var _dev := ""
+func dev_name() -> String:
+	return AudioServer.get_output_device()
+func _apply_dev_vol() -> void:
+	var dv: Dictionary = cfg.get("dev_vol", {})
+	var k := dev_name()
+	AudioServer.set_bus_volume_db(0, _db(float(dv.get(k, 1.0))) if float(dv.get(k, 1.0)) < 0.999 else 0.0)
+
+var _duck := 0.0
 var _fps_lbl: Label
 func _process(_d: float) -> void:
+	_power_t -= _d
+	if _power_t <= 0.0:
+		_power_t = 5.0; _power_tick()
+		var dn := dev_name()
+		if dn != _dev: _dev = dn; _apply_dev_vol()
+	# приглушення музики, поки звучить озвучка
+	var want_duck := 1.0 if (bool(cfg.get("duck", true)) and _voice != null and _voice.playing) else 0.0
+	if absf(want_duck - _duck) > 0.01 and _a:
+		_duck = move_toward(_duck, want_duck, _d * 3.0)
+		var v := _db(float(cfg.music)) - 10.0 * _duck
+		_active().volume_db = v
 	if bool(cfg.get("fps", false)):
 		if _fps_lbl == null:
 			var cl := CanvasLayer.new(); cl.layer = 100; add_child(cl)
@@ -232,6 +275,12 @@ func joy_btn(b: int) -> bool:
 	for d in Input.get_connected_joypads():
 		if Input.is_joy_button_pressed(d, b): return true
 	return false
+
+## вібрація геймпада (Steam Deck); вимикається в налаштуваннях
+func rumble(weak: float, strong: float, dur: float) -> void:
+	if not bool(cfg.get("rumble", true)): return
+	for d in Input.get_connected_joypads():
+		Input.start_joy_vibration(d, clampf(weak, 0, 1), clampf(strong, 0, 1), dur)
 
 var _axes := {}
 func joy_axis(ax: int) -> float:

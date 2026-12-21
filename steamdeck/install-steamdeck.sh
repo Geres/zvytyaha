@@ -10,6 +10,9 @@ say() { command -v zenity >/dev/null && zenity --info --no-wrap --title="Зви�
 curl -fsSL "$REL/zvytyaha-launcher.sh" -o "$DIR/zvytyaha-launcher.sh"
 chmod +x "$DIR/zvytyaha-launcher.sh"
 curl -fsSL "$REL/zvytyaha-icon.png" -o "$DIR/icon.png" || true
+# обкладинки для бібліотеки Steam
+mkdir -p "$DIR/art"
+for f in cover wide hero logo; do curl -fsSL "$REL/steam_$f.png" -o "$DIR/art/$f.png" || true; done
 
 # перше завантаження гри (з вікном прогресу)
 ZV_INSTALL_ONLY=1 bash -c "sed 's/^exec .*/exit 0/' '$DIR/zvytyaha-launcher.sh' | bash"
@@ -31,7 +34,7 @@ if pgrep -x steam >/dev/null; then
   for i in $(seq 1 30); do pgrep -x steam >/dev/null || break; sleep 1; done
 fi
 python3 - "$DIR" <<'PY'
-import os, sys, glob, struct, zlib
+import os, sys, glob, struct, zlib, shutil
 d = sys.argv[1]
 exe = '"%s/zvytyaha-launcher.sh"' % d
 name = "Звитяга"
@@ -70,9 +73,18 @@ for cfg in users:
         except Exception: data = {"shortcuts": {}}
         if "shortcuts" not in data: data = {"shortcuts": data}
     sc = data["shortcuts"]
-    if any(isinstance(v, dict) and "zvytyaha-launcher" in str(v.get("Exe", v.get("exe", ""))) for v in sc.values()):
-        print("вже є в Steam:", p); continue
+    old = [v for v in sc.values() if isinstance(v, dict) and "zvytyaha-launcher" in str(v.get("Exe", v.get("exe", "")))]
     appid = (zlib.crc32((exe + name).encode()) | 0x80000000)
+    if old:
+        try: appid = int(old[0].get("appid", appid)) & 0xFFFFFFFF
+        except Exception: pass
+    # обкладинки: <appid>p.png — вертикальна, <appid>.png — широка, _hero — фон, _logo — логотип
+    gd = os.path.join(cfg, "grid"); os.makedirs(gd, exist_ok=True)
+    for src, suf in (("cover", "p"), ("wide", ""), ("hero", "_hero"), ("logo", "_logo")):
+        sp = os.path.join(d, "art", src + ".png")
+        if os.path.exists(sp): shutil.copyfile(sp, os.path.join(gd, "%d%s.png" % (appid, suf)))
+    if old:
+        print("вже є в Steam, обкладинки оновлено:", p); continue
     sc[str(len(sc))] = {"appid": appid, "AppName": name, "Exe": exe, "StartDir": '"%s"' % d, "icon": d + "/icon.png", "ShortcutPath": "",
         "LaunchOptions": "", "IsHidden": 0, "AllowDesktopConfig": 1, "AllowOverlay": 1, "OpenVR": 0, "Devkit": 0, "DevkitGameID": "",
         "DevkitOverrideAppID": 0, "LastPlayTime": 0, "FlatpakAppID": "", "tags": {}}

@@ -401,6 +401,7 @@ func roll(a: BUnit, b: BUnit, mult: float, rg: bool) -> int:
 	return maxi(1, roundi(base * mod * mult))
 
 func strike(a: BUnit, b: BUnit, mult: float, verb: String, rg := false) -> void:
+	if not replaying and not auto_b and (a.side == "me" or b.side == "me"): Snd.rumble(0.18 if b.side == "foe" else 0.1, 0.0 if b.side == "foe" else 0.35, 0.07)
 	fx_hit(a, b, rg)
 	if b.has("evade") and not a.has("sniper") and act_on.get(a, "") != "aim" and randf() < 0.2:   # снайпер ніколи не промахується
 		float_txt(b, "Ухилення", Color("#e2e8ff"))
@@ -1217,12 +1218,18 @@ var _slowmo := false
 func _juice(big: bool) -> void:
 	if replaying or "--autotest" in OS.get_cmdline_user_args() or "--botplay" in OS.get_cmdline_user_args(): return
 	if view.has_method("shake"): view.shake(0.18 if big else 0.08)
+	Snd.rumble(0.5 if big else 0.25, 0.9 if big else 0.3, 0.22 if big else 0.1)
 	if big and not _slowmo:
 		_slowmo = true
 		var base := Engine.time_scale
 		Engine.time_scale = base * 0.35
 		await get_tree().create_timer(0.35, true, false, true).timeout
 		Engine.time_scale = base; _slowmo = false
+
+func _win_rumble() -> void:
+	for i in 3:
+		Snd.rumble(0.4, 0.7, 0.09)
+		await get_tree().create_timer(0.16).timeout
 
 func combo(x: BUnit, kind: String) -> float:
 	var k := 1.0; var nm := ""
@@ -1509,8 +1516,9 @@ func _end_battle(res: String) -> void:
 	refresh()
 	if res == "win":
 		view.victory("me"); Snd.jingle("victory"); Snd.say("victory")
+		_win_rumble()
 	elif res == "lose":
-		view.victory("foe")
+		view.victory("foe"); Snd.rumble(0.2, 0.6, 0.6)
 	if "--autotest" in OS.get_cmdline_user_args() or "--mapshot" in OS.get_cmdline_user_args() or "--skshot" in OS.get_cmdline_user_args() or "--popshot" in OS.get_cmdline_user_args() or "--newshot" in OS.get_cmdline_user_args() or "--newshot2" in OS.get_cmdline_user_args() or "--balance" in OS.get_cmdline_user_args() or "--siegetest" in OS.get_cmdline_user_args() or "--newshot5" in OS.get_cmdline_user_args() or "--botplay" in OS.get_cmdline_user_args():
 		await _pause(0.2)
 		finished.emit(over)
@@ -1596,7 +1604,10 @@ func _input(e: InputEvent) -> void:
 			JOY_BUTTON_B:
 				spell_mode = ""; hint = ""; refresh()
 			JOY_BUTTON_X: _on_def()
-			JOY_BUTTON_Y: _on_wait()
+			JOY_BUTTON_Y:
+				var dk := get_tree().root.find_child("DeckUI", true, false)
+				if dk: dk.y_down("battle")
+				else: _on_wait()
 			JOY_BUTTON_LEFT_SHOULDER: _cycle_spell(-1)
 			JOY_BUTTON_RIGHT_SHOULDER: _cycle_spell(1)
 		refresh()

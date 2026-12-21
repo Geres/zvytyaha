@@ -71,6 +71,7 @@ jobs:
           if [ -f godot/build/web/index.html ]; then (cd godot/build/web && zip -q -r ../Zvytyaha-Web.zip .); fi
           cp steamdeck/zvytyaha-launcher.sh steamdeck/install-steamdeck.sh steamdeck/Install-Zvytyaha.desktop godot/build/
           cp godot/icon.png godot/build/zvytyaha-icon.png
+          for f in cover wide hero logo; do cp steamdeck/art/$f.png godot/build/steam_$f.png; done
           ls -la godot/build
           python3 -c "import json,os; v=json.load(open('godot/data/version.json')); v['size']={f: os.path.getsize('godot/build/'+f) for f in ['Zvytyaha.exe','Zvytyaha-Godot.x86_64','Zvytyaha-macOS.zip'] if os.path.exists('godot/build/'+f)}; json.dump(v, open('godot/build/version.json','w'), ensure_ascii=False)"
           cat godot/build/version.json
@@ -97,5 +98,9 @@ jobs:
             godot/build/install-steamdeck.sh
             godot/build/Install-Zvytyaha.desktop
             godot/build/zvytyaha-icon.png
+            godot/build/steam_cover.png
+            godot/build/steam_wide.png
+            godot/build/steam_hero.png
+            godot/build/steam_logo.png
             godot/build/version.json
             godot/build/Zvytyaha-Web.zip

@@ -53,11 +53,15 @@ func _draw() -> void:
 		else: draw_rect(Rect2(Vector2(lx, ly - 6), Vector2(6, 6)), it[1])
 		draw_string(Db.font(false), Vector2(lx + 9, ly), it[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#d8ccb0"))
 		lx += 12.0 + Db.font(false).get_string_size(it[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 6.0
-	draw_string(Db.font(false), Vector2(8, size.y - 22), "Клацніть по мінікарті, щоб іти туди", HORIZONTAL_ALIGNMENT_LEFT, size.x - 16, 9, Color("#9c917c"))
+	draw_string(Db.font(false), Vector2(8, size.y - 22), "Клац — іти туди · подвійний — уся карта", HORIZONTAL_ALIGNMENT_LEFT, size.x - 16, 9, Color("#9c917c"))
 
+var _tap_t := 0
 func _gui_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and (e.double_click or Time.get_ticks_msec() - _tap_t < 350):
+		accept_event(); _tap_t = 0
+		map.open_overview(); return
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		accept_event()
+		accept_event(); _tap_t = Time.get_ticks_msec()
 		var best := Vector2i(-1, -1); var bd := 1e9
 		for v in map.ter:
 			var d: float = _cell_pos(v).distance_to(e.position)
