@@ -1999,12 +1999,14 @@ func open_castle() -> void:
 		_raid_fight(); return
 	if castle_pc == null:
 		castle_pc = PanelContainer.new(); castle_pc.position = Vector2(150, 64); castle_pc.size = Vector2(840, 680); add_child(castle_pc)
+		castle_pc.clip_contents = true
 		var vb := VBoxContainer.new(); vb.add_theme_constant_override("separation", 8); castle_pc.add_child(vb)
 		castle_head = RichTextLabel.new(); castle_head.bbcode_enabled = true; castle_head.fit_content = true
 		castle_head.add_theme_font_size_override("normal_font_size", 18); vb.add_child(castle_head)
 		var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; vb.add_child(sc)
 		castle_list = VBoxContainer.new(); castle_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL; castle_list.add_theme_constant_override("separation", 6); sc.add_child(castle_list)
-		var hbc := HBoxContainer.new(); hbc.add_theme_constant_override("separation", 8); vb.add_child(hbc)
+		# кнопки переносяться в другий рядок, щоб вікно не ставало ширшим за екран (Steam Deck)
+		var hbc := HFlowContainer.new(); hbc.add_theme_constant_override("h_separation", 8); hbc.add_theme_constant_override("v_separation", 6); vb.add_child(hbc)
 		var bld_b := Button.new(); bld_b.text = "Будівництво замку"; bld_b.custom_minimum_size = Vector2(0, 48); bld_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bld_b.pressed.connect(func(): open_build()); hbc.add_child(bld_b)
 		var tw_b := Button.new(); tw_b.text = "Поселення"; tw_b.custom_minimum_size = Vector2(0, 48); tw_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2019,6 +2021,9 @@ func open_castle() -> void:
 		ar_b.pressed.connect(func(): open_arena()); hbc.add_child(ar_b)
 		var close := Button.new(); close.text = "Вийти із замку (B)"; close.custom_minimum_size = Vector2(0, 48); close.size_flags_horizontal = Control.SIZE_EXPAND_FILL; close.pressed.connect(close_castle); hbc.add_child(close)
 	castle_pc.visible = true
+	var vs := get_viewport_rect().size
+	castle_pc.size = Vector2(minf(900.0, vs.x - 300.0), minf(700.0, vs.y - 80.0))
+	castle_pc.position = Vector2(maxf(10.0, (vs.x - 300.0 - castle_pc.size.x) / 2.0 + 10.0), 62)
 	Snd.say("castle")
 	if G.fatigue > 5: G.fatigue = 0.0; _hint("Військо відпочило в замку — втому знято.")
 	_fill_castle()

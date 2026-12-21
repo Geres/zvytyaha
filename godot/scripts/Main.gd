@@ -743,6 +743,8 @@ func _build_setup() -> void:
 		var f := FileAccess.open(OS.get_environment("ZV_DUMP"), FileAccess.WRITE)
 		f.store_string(JSON.stringify(G.voice_lines(), " ")); f.close()
 		print("VOICE LINES ", G.voice_lines().size()); get_tree().quit(); return
+	if "--castleshot" in OS.get_cmdline_user_args():
+		_castleshot.call_deferred()
 	if "--padshot" in OS.get_cmdline_user_args():
 		_padshot.call_deferred()
 	if "--newshot12" in OS.get_cmdline_user_args():
@@ -1002,6 +1004,15 @@ func _webtest() -> void:
 	_make_map(); await get_tree().create_timer(3.0).timeout
 	map._hide_panel()
 	print("WEBTEST map ready, world children ", map.world.get_child_count())
+
+func _castleshot() -> void:
+	await get_tree().create_timer(0.3).timeout
+	Snd.cfg.bigfont = true; Snd.changed.emit()
+	G.slot = 1; G.new_game(); G.gold = 1437; G.army = [["archer", 37], ["sword", 18], ["knight", 5], ["priest", 8], ["moonarcher", 7], ["bonedragon", 1]]
+	G.land = 0; _make_map(); await get_tree().create_timer(2.0).timeout; map._hide_panel()
+	map.open_castle(); await get_tree().create_timer(0.5).timeout
+	print("CASTLE size ", map.castle_pc.size, " pos ", map.castle_pc.position)
+	await _snap("c_castle"); Snd.cfg.bigfont = false; get_tree().quit()
 
 func _padshot() -> void:
 	await get_tree().create_timer(0.5).timeout
