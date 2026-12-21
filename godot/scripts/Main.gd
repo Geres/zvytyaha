@@ -146,7 +146,7 @@ func _hotseat_dialog() -> void:
 
 func _start_hotseat() -> void:
 	setup_box.get_parent().get_parent().visible = false; menu_bg.visible = false
-	_hero_stats(10); battle.hb = {"locked": []}; battle.ranks = {}; battle.weather = ""; battle.foe_hero = 0; battle.siege = false; battle.pet_t = ""
+	_hero_stats(10); battle.hb = {"locked": []}; battle.ranks = {}; battle.weather = ""; battle.foe_hero = 0; battle.siege = false; battle.pet_t = ""; battle.ally_t = ""; battle.fatigue = 0.0
 	battle.mana_max = 0; battle.hotseat = true
 	battle.visible = true; battle.set_world(true)
 	Db.apply_biome(battle.view, "meadow"); Snd.music("battle1")
@@ -155,11 +155,34 @@ func _start_hotseat() -> void:
 func _start_trial(t: Array) -> void:
 	trial_id = t[0]
 	setup_box.get_parent().get_parent().visible = false; menu_bg.visible = false
-	_hero_stats(int(t[3])); battle.hb = {}; battle.ranks = {}; battle.weather = ""; battle.foe_hero = 0; battle.siege = false
+	_hero_stats(int(t[3])); battle.hb = {}; battle.ranks = {}; battle.weather = ""; battle.foe_hero = 0; battle.siege = false; battle.pet_t = ""; battle.ally_t = ""; battle.fatigue = 0.0
 	battle.visible = true; battle.set_world(true)
 	Db.apply_biome(battle.view, ["meadow", "forest", "dead", "snow", "hills", "volcano"][TRIALS.find(t) % 6])
 	Snd.music("battle2")
 	battle.start(t[4], t[5], "Випробування: " + t[1])
+
+# ---------- вступний ролик: 3D-сцена меню, оповідь рядками ----------
+func _intro(camp2 := false) -> void:
+	var lines := ["Королівство Звитяги жило в мирі сто літ…", "Аж поки в Мертвих землях не прокинувся Повелитель безодні.", "Орди сунуть з півночі, села горять, лицарі полягли.", "Король Ратибор кличе останню надію —", "%s. Ваша звитяга почнеться тут." % G.HEROES.get(G.hero_id, G.HEROES.ratybor).n]
+	if camp2: lines = ["Минуло пів року після перемоги над безоднею.", "Та з півночі прийшла вічна зима.", "Крижаний король веде свої клани на південь.", "Королівство знову кличе свого героя."]
+	setup_box.get_parent().get_parent().visible = false
+	_menu3d(true)
+	var ov := ColorRect.new(); ov.color = Color(0, 0, 0, 0.55); ov.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(ov)
+	var lb := Label.new(); lb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lb.add_theme_font_override("font", Db.font(true)); lb.add_theme_font_size_override("font_size", 34); lb.add_theme_color_override("font_color", GOLD); lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ov.add_child(lb)
+	var sk := Button.new(); sk.text = "Пропустити"; sk.position = Vector2(1100, 740); sk.custom_minimum_size = Vector2(160, 44); ov.add_child(sk)
+	var done := [false]
+	sk.pressed.connect(func(): done[0] = true)
+	Snd.music("menu")
+	for ln in lines:
+		if done[0]: break
+		lb.text = ln; lb.modulate.a = 0.0
+		var tw := lb.create_tween(); tw.tween_property(lb, "modulate:a", 1.0, 0.8)
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 3200 and not done[0]: await get_tree().process_frame
+	ov.queue_free()
+	_make_map()
 
 func _crash_note() -> void:
 	if not Snd.crashed: return
@@ -182,7 +205,7 @@ func _new_game_dialog() -> void:
 		for i in 3:
 			if not FileAccess.file_exists(G.SLOTS[i]): G.slot = i; break
 		G.hclass = x.cls; G.diff = x.diff; G.hero_id = str(x.get("hero", "ratybor"))
-		G.new_game(); _make_map())
+		G.new_game(); _intro())
 	d.closed.connect(func(): cont_btn.grab_focus() if not cont_btn.disabled else null)
 
 func _slots_dialog(saving: bool) -> void:
@@ -235,6 +258,9 @@ func _victory_screen() -> void:
 	d._text("Повелителя безодні переможено. Орди відступили, і король Ратибор вітає вас як рятівника королівства.\n\n[b]Ваш шлях:[/b] рівень героя %d, клас — %s, складність — %s.\nЧас гри: %s. Перемог у боях: %d, знищено ворогів: %d.\n\nВи можете продовжувати мандрувати землями — вороги й скарби відроджуються." % [G.lvl, G.CLASSES[G.hclass].n, G.DIFF_N[G.diff], G.clock_str(G.play_t), int(G.stats.get("wins", 0)), int(G.stats.get("kills", 0))], 18)
 	d._text("[color=#9c917c]Музика й звуки: OpenGameArt і Kenney (CC0). Моделі: KayKit, Quaternius (CC0). Іконки: game-icons.net (CC BY 3.0).[/color]", 14)
 	d._btn("Продовжити мандри", func(): d.queue_free())
+	if G.camp < 2:
+		d._btn("Кампанія II: Північ (Крижаний король; герой, речі й золото лишаються)", func():
+			d.queue_free(); G.start_campaign2(); _intro(true))
 	d._btn("Нова гра+ (вороги сильніші, кращі трофеї; герой, речі й золото лишаються)", func():
 		d.queue_free(); G.new_game_plus(); _make_map())
 	Snd.jingle("victory")
@@ -264,6 +290,8 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 	battle.siege = key.ends_with(":fort")
 	battle.pet_t = "" if (G.pet.is_empty() or key.begins_with("arena:")) else str(G.pet.t)
 	battle.pet_n = G.pet_count()
+	battle.fatigue = G.fatigue
+	battle.ally_t = ""; battle.ally_n = 0
 	var t_ := int(map.R.get("t", 0))
 	battle.foe_hero = (t_ + 1) if key.ends_with(":rival") else (8 if key.ends_with(":boss") else (t_ + 1 if key.ends_with(":fort") else 0))
 	var wr := randf(); var wth := ""
@@ -417,6 +445,8 @@ func _build_setup() -> void:
 		_balance.call_deferred()
 	if "--siegetest" in OS.get_cmdline_user_args():
 		_siegetest.call_deferred()
+	if "--newshot6" in OS.get_cmdline_user_args():
+		_newshot6.call_deferred()
 	if "--newshot5" in OS.get_cmdline_user_args():
 		_newshot5.call_deferred()
 	if "--newshot4" in OS.get_cmdline_user_args():
@@ -488,6 +518,29 @@ func _siegetest() -> void:
 	print("SIEGE ", res, " forts ", G.forts, " gold ", G.gold, " bag ", G.bag.size(), " fortobj ", map.objs.get(fv, {}).get("kind", "-"))
 	G.play_t += 700.0; map._world_tick()
 	print("INCOME gold ", G.gold)
+	get_tree().quit()
+
+func _newshot6() -> void:
+	await get_tree().create_timer(0.3).timeout
+	G.slot = 1; G.new_game(); G.gold = 20000; G.lvl = 10
+	_intro.call_deferred(); await get_tree().create_timer(1.5).timeout; await _snap("q_intro")
+	await get_tree().create_timer(17.0).timeout
+	if map == null: _make_map()
+	await get_tree().create_timer(1.5).timeout; map._hide_panel()
+	var sv := Vector2i(-1, -1)
+	for v in map.objs: if map.objs[v].kind == "secret": sv = v
+	print("SECRET ", sv, " ", map.objs.get(sv, {}).get("sub", "-"))
+	if sv.x >= 0: map.secret_interact(sv); await _snap("q_secret"); map._hide_panel()
+	G.relics = {"frag:sviatoslav": 2}; G.fatigue = 65
+	for t in ["d", "s"]: map.open_journal(t); await _snap("q_j" + t); map.dlg.queue_free()
+	map._dlg_call("build_wagon"); await _snap("q_wagon"); map.dlg.queue_free()
+	map.open_castle(); map._dlg_call("build_presets"); await _snap("q_presets"); map.dlg.queue_free(); map.close_castle()
+	map.open_map_menu(); await _snap("q_menu"); map._hide_panel()
+	map.photo_mode(true); await _snap("q_photo"); map.photo_mode(false)
+	print("RELIC ", G.relic_frag("sviatoslav"), " atk ", G.bonus().atk)
+	G.camp = 2; G.land = 35; _make_map(); await get_tree().create_timer(2.0).timeout
+	for v in map.objs: if map.objs[v].get("boss", false): print("BOSS2 ", map.objs[v].qname)
+	print("TITLE ", G.land_name(35), " mult ", G.foe_mult())
 	get_tree().quit()
 
 func _newshot5() -> void:
@@ -733,7 +786,7 @@ func _pathtest() -> void:
 				var o: Dictionary = mp.objs[v]
 				var ok := false
 				if o.get("sea", false): ok = true
-				elif o.kind in ["bld", "castle", "portal", "foe", "fort", "harbor", "dungeon"]:
+				elif o.kind in ["bld", "castle", "portal", "foe", "fort", "harbor", "dungeon", "secret"]:
 					for i in 6:
 						if reach.has(mp.nbr(v, i)): ok = true
 					if reach.has(v): ok = true
@@ -1142,6 +1195,10 @@ func _on_finished(_res: String) -> void:
 	if map_key != "" and map:
 		Snd.map_music(map.biome)
 		var surv: Array = battle.survivors()
+		var dmd: Dictionary = G.stats.get("dmg", {})
+		for u in battle.units:
+			if u.side == "me" and u.dealt > 0: dmd[u.t] = int(dmd.get(u.t, 0)) + u.dealt
+		G.stats.dmg = dmd
 		map.last_losses = battle.losses(); map.last_killed = battle.foes_killed()
 		battle.visible = false; battle.set_world(false)
 		map.visible = true; map.set_world(true)

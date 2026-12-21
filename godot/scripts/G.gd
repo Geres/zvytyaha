@@ -12,6 +12,12 @@ var trials := {}              # пройдені випробування
 var cargo := {}               # товари: id -> кількість
 var pet := {}                 # тварина-компаньйон {t, lvl, xp}
 var gift_day := ""            # день останнього святкового подарунка
+var relics := {}              # зібрані реліквії: id -> true; уламки: "frag:id" -> к-сть
+var fatigue := 0.0            # втома армії
+var towns := {}               # рівень розвитку сіл: земля -> 0..5
+var wagon: Array = []         # обоз: запасні загони
+var presets := {}             # збережені склади армії
+var camp := 1                 # кампанія (1 — Королівство, 2 — Північ)
 var wboss_t := 0.0            # коли з'явиться мандрівний бос
 var tut := {}                 # показані підказки навчання
 var captured := {}            # ключ будівлі -> true, захоплено суперником
@@ -117,7 +123,7 @@ func new_game() -> void:
 		army.append([t, int(Db.START_ARMY[t])])
 	hero = Vector2i(-1, -1); done = {}; play_t = 0.0; quest_spawns = {}; started = true; pos = {}; visited = {0: true}; from_land = -1; ux = {}; gar = {}; bag = []; eq = {}; alv = {}; found = {}; sk = {}; sp = SPL; hsp = 1; quests = {}; qn = 0; bld_t = {}; shops = {}; blessing = 0; well_mana = 0
 	tut = {}; captured = {}; book = {}; story = 0; won = false; stats = {"wins": 0, "kills": 0}
-	comps = []; pet = {}; wife = ""; kids = 0; kid_t = 0.0; spirit = 0; spirit_xp = 0; ship = false; ngp = 0; medals = {}; seen = {}; event = {}; forts = {}; build = {}; build_t = 0.0; karma = 0; ending = ""; fogs = {}
+	comps = []; pet = {}; wife = ""; kids = 0; relics = {}; fatigue = 0.0; towns = {}; wagon = []; presets = {}; camp = 1; kid_t = 0.0; spirit = 0; spirit_xp = 0; ship = false; ngp = 0; medals = {}; seen = {}; event = {}; forts = {}; build = {}; build_t = 0.0; karma = 0; ending = ""; fogs = {}
 	apply_class()
 	save()
 
@@ -166,7 +172,7 @@ func save() -> void:
 	if f == null:
 		return
 	f.store_string(JSON.stringify({"land": land, "gold": gold, "lvl": lvl, "exp": exp, "lead": lead, "army": army,
-		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "sk": sk, "sp": sp, "hsp": hsp, "qlist": quests, "qn": qn, "bld_t": bld_t, "shops": shops, "blessing": blessing, "well_mana": well_mana, "diff": diff, "hclass": hclass, "hero_id": hero_id, "arena": arena, "trials": trials, "cargo": cargo, "wboss_t": wboss_t, "pet": pet, "gift_day": gift_day, "tut": tut, "captured": captured, "book": book, "story": story, "won": won, "stats": stats, "comps": comps, "wife": wife, "kids": kids, "kid_t": kid_t, "spirit": spirit, "spirit_xp": spirit_xp, "ship": ship, "ngp": ngp, "medals": medals, "seen": seen, "event": event, "forts": forts, "build": build, "build_t": build_t, "karma": karma, "ending": ending, "fogs": fogs, "v": 2}))
+		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "sk": sk, "sp": sp, "hsp": hsp, "qlist": quests, "qn": qn, "bld_t": bld_t, "shops": shops, "blessing": blessing, "well_mana": well_mana, "diff": diff, "hclass": hclass, "hero_id": hero_id, "arena": arena, "trials": trials, "cargo": cargo, "wboss_t": wboss_t, "pet": pet, "gift_day": gift_day, "relics": relics, "fatigue": fatigue, "towns": towns, "wagon": wagon, "presets": presets, "camp": camp, "tut": tut, "captured": captured, "book": book, "story": story, "won": won, "stats": stats, "comps": comps, "wife": wife, "kids": kids, "kid_t": kid_t, "spirit": spirit, "spirit_xp": spirit_xp, "ship": ship, "ngp": ngp, "medals": medals, "seen": seen, "event": event, "forts": forts, "build": build, "build_t": build_t, "karma": karma, "ending": ending, "fogs": fogs, "v": 2}))
 
 func load_game(si := -1) -> bool:
 	if si < 0: si = latest_slot()
@@ -247,7 +253,7 @@ func load_game(si := -1) -> bool:
 		for a in sh.get("units", []): un.append([str(a[0]), int(a[1])])
 		shops[int(k)] = {"t": float(sh.get("t", 0)), "arts": sh.get("arts", []), "units": un}
 	blessing = int(j.get("blessing", 0)); well_mana = int(j.get("well_mana", 0))
-	diff = int(j.get("diff", 1)); hclass = str(j.get("hclass", "warrior")); hero_id = str(j.get("hero_id", "ratybor")); arena = int(j.get("arena", 0)); trials = j.get("trials", {}); cargo = j.get("cargo", {}); wboss_t = float(j.get("wboss_t", 0)); pet = j.get("pet", {}); gift_day = str(j.get("gift_day", "")); tut = j.get("tut", {}); captured = j.get("captured", {}); book = j.get("book", {})
+	diff = int(j.get("diff", 1)); hclass = str(j.get("hclass", "warrior")); hero_id = str(j.get("hero_id", "ratybor")); arena = int(j.get("arena", 0)); trials = j.get("trials", {}); cargo = j.get("cargo", {}); wboss_t = float(j.get("wboss_t", 0)); pet = j.get("pet", {}); gift_day = str(j.get("gift_day", "")); relics = j.get("relics", {}); fatigue = float(j.get("fatigue", 0)); towns = j.get("towns", {}); wagon = j.get("wagon", []); presets = j.get("presets", {}); camp = int(j.get("camp", 1)); tut = j.get("tut", {}); captured = j.get("captured", {}); book = j.get("book", {})
 	story = int(j.get("story", 0)); won = bool(j.get("won", false)); stats = j.get("stats", {"wins": 0, "kills": 0})
 	comps = j.get("comps", []); wife = str(j.get("wife", "")); kids = int(j.get("kids", 0)); kid_t = float(j.get("kid_t", 0))
 	spirit = int(j.get("spirit", 0)); spirit_xp = int(j.get("spirit_xp", 0)); ship = bool(j.get("ship", false)); ngp = int(j.get("ngp", 0))
@@ -342,6 +348,8 @@ func bonus() -> Dictionary:
 		"winter": b.gold += 0.2
 		"kupala": b.xp += 0.2
 		"spring": b.lead += 50
+	for rid in relics:
+		if RELICS.has(rid): for k in RELICS[rid].fx: b[k] = float(b.get(k, 0.0)) + float(RELICS[rid].fx[k])
 	var mc := medals.size()
 	b.gold += 0.01 * mc; b.lead += 5 * mc
 	if event.get("id", "") == "bounty" and float(event.get("until", 0)) > play_t: b.gold += 0.3
@@ -413,7 +421,9 @@ const EVENTS := {
 	"eclipse": ["Затемнення", "Сонце сховалося. Вороги сильніші на 15%, але й нагороди за бої більші на 30%."],
 	"fair": ["Ярмарок", "У замку ярмарок: найм військ дешевший на 30%."],
 	"bounty": ["Королівська винагорода", "Король платить за кожного розбитого ворога: +30% золота з боїв."],
-	"healer": ["Мандрівна знахарка", "Знахарка вилікувала ваших поранених і дала кілька новобранців."]}
+	"healer": ["Мандрівна знахарка", "Знахарка вилікувала ваших поранених і дала кілька новобранців."],
+	"flood": ["Повінь", "Ріки вийшли з берегів: броди непрохідні 5 хвилин (корабель пливе)."],
+	"blizzard": ["Хуртовина", "Сніг замітає дороги: герой іде повільніше 5 хвилин."]}
 
 func event_on(id: String) -> bool:
 	return event.get("id", "") == id and float(event.get("until", 0)) > play_t
@@ -438,6 +448,10 @@ func check_medals() -> Array:
 	return got
 
 # ---------- Нова гра+ ----------
+func start_campaign2() -> void:
+	camp = 2; ngp = 0
+	new_game_plus(); ngp = 0; save()
+
 func new_game_plus() -> void:
 	ngp += 1
 	land = 0; from_land = -1; done = {}; quest_spawns = {}; quests = {}; captured = {}; won = false; ending = ""; visited = {0: true}; pos = {}; forts = {}; event = {}
@@ -501,6 +515,29 @@ func apply_class() -> void:
 # ---------- складність: сила ворогів залежить від рівня героя ----------
 const DIFF_N := ["Легка", "Звичайна", "Важка", "Дитяча"]
 
+# ---------- реліквії: збирайте 3 уламки в таємних місцях ----------
+const RELICS := {
+	"sviatoslav": {"n": "Меч Святослава", "ds": "+3 атаки всім військам, шкода героя +25%.", "fx": {"atk": 3, "hdmg": 0.25}},
+	"olha": {"n": "Корона Ольги", "ds": "+150 лідерства, +15% золота.", "fx": {"lead": 150, "gold": 0.15}},
+	"volkh": {"n": "Посох Волхва", "ds": "+4 інтелекту, сила заклинань +25%.", "fx": {"int": 4, "spell": 0.25}}}
+func relic_frag(id: String) -> String:
+	var k := "frag:" + id
+	relics[k] = int(relics.get(k, 0)) + 1
+	if int(relics[k]) >= 3 and not relics.has(id):
+		relics.erase(k); relics[id] = true
+		return "Ви зібрали всі уламки — реліквію «%s» відновлено! %s" % [RELICS[id].n, RELICS[id].ds]
+	return "Уламок реліквії «%s» (%d/3)." % [RELICS[id].n, int(relics.get(k, 0))]
+func relic_next() -> String:
+	for id in RELICS:
+		if not relics.has(id): return id
+	return ""
+
+# ---------- втома армії ----------
+func fatigue_add(v: float) -> void:
+	fatigue = clampf(fatigue + v, 0.0, 100.0)
+func fatigue_name() -> String:
+	return "бадьорі" if fatigue < 30 else ("стомлені" if fatigue < 60 else ("виснажені" if fatigue < 85 else "ледь тримаються"))
+
 # ---------- сезонні події за реальною датою ----------
 const SEASONS := {"winter": ["Зимові свята", "На всіх землях сніг, золото з боїв +20%, щодня — святковий подарунок."],
 	"kupala": ["Купальська ніч", "Світляки над полями, досвід героя +20%."], "spring": ["Великодня весна", "Лідерство +50, вороги приносять писанки-скарби."]}
@@ -512,7 +549,7 @@ func season() -> String:
 	if (m == 4 and dd >= 10) or (m == 5 and dd <= 10): return "spring"
 	return ""
 func foe_mult() -> float:
-	return (0.45 if diff == 3 else 1.0) * ([0.75, 0.88][int(reg().get("t", 0))] if int(reg().get("t", 0)) < 2 else 1.0 + 0.04 * maxf(0.0, float(int(reg().get("t", 0)) - 2))) * (1.0 + 0.6 * ngp) * (1.15 if event_on("eclipse") else 1.0) * [0.7, 1.0, 1.35, 1.0][clampi(diff, 0, 3)] * (1.0 + 0.06 * maxf(0.0, float(lvl - 1 - int(reg().get("t", 0)) * 2)))
+	return (1.5 if camp >= 2 else 1.0) * (0.45 if diff == 3 else 1.0) * ([0.75, 0.88][int(reg().get("t", 0))] if int(reg().get("t", 0)) < 2 else 1.0 + 0.04 * maxf(0.0, float(int(reg().get("t", 0)) - 2))) * (1.0 + 0.6 * ngp) * (1.15 if event_on("eclipse") else 1.0) * [0.7, 1.0, 1.35, 1.0][clampi(diff, 0, 3)] * (1.0 + 0.06 * maxf(0.0, float(lvl - 1 - int(reg().get("t", 0)) * 2)))
 
 func scale_st(st: Array) -> Array:
 	var m := foe_mult()
@@ -530,7 +567,19 @@ const STORY := [
 	[35, "Перед вами — фортеця Повелителя безодні. Переможіть його, і королівство буде врятоване!"]]
 const BOSS_LAND := 35
 
+const STORY2 := [
+	[0, "Минуло пів року. З півночі прийшли вісті: Крижаний король пробудився і веде зиму на південь. Королівство знову кличе свого героя."],
+	[12, "Ріки замерзають навіть улітку. Крижаний король шукає давні реліквії — не дайте йому їх знайти."],
+	[24, "Північні клани присягнули Крижаному королю. Вороги сильніші, ніж будь-коли."],
+	[35, "Перед вами крижана фортеця. Переможіть Крижаного короля і поверніть весну в королівство!"]]
+func land_name(i: int) -> String:
+	return ("Північ: " if camp >= 2 else "") + str(Db.REGS[i].name)
+
 func story_text(land_i: int) -> String:
+	if camp >= 2:
+		for s3 in STORY2:
+			if int(s3[0]) == land_i: return str(s3[1])
+		return ""
 	for s2 in STORY:
 		if int(s2[0]) == land_i: return str(s2[1])
 	return ""
@@ -611,6 +660,7 @@ const SK := [
 	{"id": "hlife", "b": 3, "p": [2, 0], "ic": "ankh", "n": "Друге дихання", "max": 1, "req": [["hregen", 1]]},
 	{"id": "hcrit", "b": 3, "p": [2, 1], "ic": "decapitation", "n": "Смертельний удар", "max": 3, "req": [["hblade", 2]]},
 	{"id": "hduel", "b": 3, "p": [2, 2], "ic": "crossed-swords", "n": "Дуелянт", "max": 1, "req": [["hcrit", 1], ["hswift", 1]]},
+	{"id": "hpalis", "b": 3, "p": [3, 1], "ic": "wooden-fence", "n": "Фортифікатор", "max": 2, "req": [["harm", 2]]},
 ]
 
 func skr(id: String) -> int:
@@ -657,6 +707,7 @@ func sk_ds(id: String, r: int) -> String:
 		"hstr": return "атака героя +%d" % (4 * r)
 		"harm": return "захист героя +%d" % (4 * r)
 		"hregen": return "на початку свого ходу герой відновлює %d%% здоров’я" % (10 * r)
+		"hpalis": return "у першому раунді бою герой може поставити %d частокол%s перед стрільцями" % [r, "и" if r > 1 else ""]
 		"hblade": return "шкода героя +%d%%" % (12 * r)
 		"hswift": return "швидкість героя +%d" % r
 		"hlife": return "раз за бій герой не гине від смертельного удару, а лишається з 30% здоров’я"
@@ -709,6 +760,7 @@ func battle_bonus() -> Dictionary:
 	b.start_mana = float(b.get("start_mana", 0)) + well_mana
 	var cl: Dictionary = CLASSES.get(hclass, CLASSES.warrior)
 	b.spell += float(cl.get("spell", 0)); b.rng += float(cl.get("rng", 0))
+	b.palis = skr("hpalis")
 	b.hregen = 0.1 * skr("hregen") + (0.1 if "marta" in comps else 0.0); b.hlife = skr("hlife") > 0; b.hcrit = 0.1 * skr("hcrit"); b.hduel = skr("hduel") > 0
 	return b
 

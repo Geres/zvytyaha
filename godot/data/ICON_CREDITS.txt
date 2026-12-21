@@ -203,3 +203,4 @@ upgrade — delapouite
 vine-whip — lorc
 wizard-staff — lorc
 wolf-head — lorc
+wooden-fence — lorc

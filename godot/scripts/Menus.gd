@@ -166,7 +166,7 @@ func _rebuild(f: Callable) -> void:
 # ---------- журнал: квести, бестіарій, досягнення ----------
 func build_journal(map, tab := "q") -> void:
 	_title("Журнал")
-	_tabs([["q", "Квести"], ["b", "Бестіарій"], ["m", "Досягнення"]], tab, func(k): _rebuild(func(): build_journal(map, k)))
+	_tabs([["q", "Квести"], ["b", "Бестіарій"], ["m", "Досягнення"], ["d", "Похід"], ["s", "Статистика"]], tab, func(k): _rebuild(func(): build_journal(map, k)))
 	var vb := _scroll(430)
 	match tab:
 		"q":
@@ -199,6 +199,22 @@ func build_journal(map, tab := "q") -> void:
 				var vbtn := Button.new(); vbtn.text = "Подивитися в 3D"; vbtn.custom_minimum_size = Vector2(180, 34); vb.add_child(vbtn)
 				var tt: String = t
 				vbtn.pressed.connect(func(): var d2 = get_script().new(); get_parent().add_child(d2); d2.build_viewer(map, tt))
+		"d":
+			_rt(vb, "[b]Реліквії:[/b] " + ", ".join(G.RELICS.keys().map(func(r): return ("[color=#ffd86a]%s ✓[/color]" % G.RELICS[r].n) if G.relics.has(r) else "%s %d/3" % [G.RELICS[r].n, int(G.relics.get("frag:" + r, 0))])))
+			_rt(vb, "[b]Втома армії:[/b] %s (%d%%)" % [G.fatigue_name(), roundi(G.fatigue)])
+		"s":
+			var st: Dictionary = G.stats
+			var fav := ""; var fv := 0
+			for t in st.get("dmg", {}):
+				if int(st.dmg[t]) > fv and Db.U.has(t): fv = int(st.dmg[t]); fav = Db.U[t].n
+			_rt(vb, "Час у грі: [b]%s[/b]\nПеремог: [b]%d[/b]\nЗнищено ворогів: [b]%d[/b]\nЗароблено в боях: [b]%d[/b] золота\nКроків по карті: [b]%d[/b]\nСуперників розбито: [b]%d[/b] · фортець: [b]%d[/b]\nВідвідано земель: [b]%d/36[/b] · медалей: [b]%d[/b]\nНайкращий загін: [b]%s[/b]%s\nАрена: [b]%d[/b] рівень · кампанія: [b]%d[/b]" % [
+				G.clock_str(G.play_t), int(st.get("wins", 0)), int(st.get("kills", 0)), int(st.get("gold_total", 0)), int(st.get("steps", 0)), int(st.get("rivals", 0)), G.forts.size(), G.visited.size(), G.medals.size(),
+				fav if fav != "" else "—", (" (%d шкоди)" % fv) if fv > 0 else "", G.arena, G.camp], 16)
+			var dm: Dictionary = st.get("dmg", {})
+			var ks := dm.keys().filter(func(k): return Db.U.has(k)); ks.sort_custom(func(a, b): return int(dm[a]) > int(dm[b]))
+			for k in ks.slice(0, 8):
+				var w := int(500.0 * int(dm[k]) / maxf(1.0, float(fv)))
+				_rt(vb, "%s [color=#e8c77a]%s[/color] %d" % [Db.U[k].n, "█".repeat(maxi(1, w / 25)), int(dm[k])], 14)
 		"m":
 			_rt(vb, "[color=#bfb39a]Медалей: %d з %d. Кожна дає +1%% золота і +5 лідерства.[/color]" % [G.medals.size(), G.MEDALS.size()])
 			for m in G.MEDALS:
@@ -397,3 +413,47 @@ func build_viewer(map, t: String) -> void:
 
 func _process(delta: float) -> void:
 	if _spin and is_instance_valid(_spin): _spin.rotation.y += delta * 0.8
+
+
+# ---------- обоз ----------
+func build_wagon(map) -> void:
+	_title("Обоз")
+	_text("В обозі їдуть запасні загони — до 3. Їх можна будь-коли поміняти з армією. Обережно: на обоз іноді нападають розбійники.")
+	var l1 := Label.new(); l1.text = "Армія (%d/%d)" % [G.army.size(), G.max_stacks()]; l1.add_theme_color_override("font_color", GOLD); box.add_child(l1)
+	for a in G.army:
+		var b := _btn("%s ×%d  → в обоз" % [Db.U[a[0]].n, int(a[1])], func():
+			if G.wagon.size() >= 3: map._hint("Обоз повний."); return
+			if G.army.size() <= 1: map._hint("В армії має лишитися хоча б один загін."); return
+			G.army.erase(a); G.wagon.append(a); G.save(); map.refresh(); _rebuild(func(): build_wagon(map)))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var l2 := Label.new(); l2.text = "Обоз (%d/3)" % G.wagon.size(); l2.add_theme_color_override("font_color", GOLD); box.add_child(l2)
+	for a in G.wagon:
+		var b2 := _btn("%s ×%d  → в армію" % [Db.U[a[0]].n, int(a[1])], func():
+			var merged := false
+			for x in G.army: if x[0] == a[0]: x[1] = int(x[1]) + int(a[1]); merged = true
+			if not merged:
+				if G.army.size() >= G.max_stacks(): map._hint("В армії немає вільного місця."); return
+				G.army.append(a)
+			G.wagon.erase(a); G.save(); map.refresh(); _rebuild(func(): build_wagon(map)))
+		b2.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_btn("Закрити (B)", _close)
+	_focus_first()
+
+# ---------- склади армії ----------
+func build_presets(map) -> void:
+	_title("Склади армії")
+	_text("Збережіть поточний склад і відновлюйте його одним кліком: замок докупить загони цього замку до збереженої кількості.")
+	for i in 3:
+		var k := str(i)
+		var p: Array = G.presets.get(k, [])
+		var desc := ", ".join(p.map(func(a): return "%s ×%d" % [Db.U[a[0]].n, int(a[1])])) if p.size() > 0 else "порожньо"
+		var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 8); box.add_child(hb)
+		var l := Label.new(); l.text = "Склад %d: %s" % [i + 1, desc]; l.custom_minimum_size = Vector2(360, 0); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hb.add_child(l)
+		_btn("Зберегти", func(): G.presets[k] = G.army.duplicate(true); G.save(); _rebuild(func(): build_presets(map)), hb)
+		var rb := _btn("Відновити", func():
+			for a in p:
+				var have: int = map.have_of(a[0])
+				if have < int(a[1]) and a[0] in map.R.get("shop", []): map.hire(a[0], int(a[1]) - have)
+			map._fill_castle(); map.refresh(); _rebuild(func(): build_presets(map)), hb)
+		rb.disabled = p.is_empty()
+	_btn("Закрити (B)", _close)

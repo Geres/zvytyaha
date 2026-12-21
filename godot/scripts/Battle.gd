@@ -31,6 +31,11 @@ var act_used := {}          # BUnit -> true: вміння вже викорис�
 var act_on := {}            # BUnit -> діюче вміння (натиск, прицільний постріл)
 var b_act: Button
 var hotseat := false       # двоє гравців на одному пристрої
+var fatigue := 0.0         # втома армії (з пригоди)
+var ally_t := ""           # союзний загін дружньої раси
+var ally_n := 0
+var palisade_n := 0
+var b_pal: Button
 var flipped := false
 var pet_t := ""            # тварина-компаньйон героя
 var pet_n := 0
@@ -112,6 +117,9 @@ func _build_ui() -> void:
 	rage_bar = ProgressBar.new(); rage_bar.custom_minimum_size = Vector2(150, 10); rage_bar.show_percentage = false; rage_bar.max_value = 100
 	var rb_fg := StyleBoxFlat.new(); rb_fg.bg_color = Color("#b060ff"); rb_fg.set_corner_radius_all(5)
 	rage_bar.add_theme_stylebox_override("background", mb_bg); rage_bar.add_theme_stylebox_override("fill", rb_fg); mv.add_child(rage_bar)
+	b_pal = Button.new(); b_pal.text = "Частокіл"; b_pal.custom_minimum_size = Vector2(150, 30); b_pal.add_theme_font_size_override("font_size", 13)
+	b_pal.tooltip_text = "Навичка героя «Фортифікатор»: у першому раунді поставити частокіл перед стрільцями."
+	b_pal.pressed.connect(func(): place_palisade()); mv.add_child(b_pal)
 	spell_box = GridContainer.new(); spell_box.columns = 5
 	spell_box.position = Vector2(26, 672); spell_box.size = Vector2(746, 70)
 	spell_box.add_theme_constant_override("h_separation", 4); spell_box.add_theme_constant_override("v_separation", 4)
@@ -338,6 +346,7 @@ func roll(a: BUnit, b: BUnit, mult: float, rg: bool) -> int:
 	if a.has("holy") and Db.align_of(b.t) == "evil": mult *= 1.5
 	if rg and a.side == "me": mult *= 1.0 + float(hb.get("rng", 0))
 	if rg and terr.get(pos(b), "") == "f": mult *= 0.7          # ліс прикриває від стріл
+	if a.side == "me" and fatigue >= 85: mult *= 0.9
 	match weather:
 		"rain": if rg: mult *= 0.8
 		"snow": if rg: mult *= 0.85
@@ -443,6 +452,10 @@ func start(my_army: Array, foe_st: Array, title: String) -> void:
 		for cell in [Vector2i(0, 3), Vector2i(0, 2), Vector2i(0, 4), Vector2i(1, 2), Vector2i(1, 4), Vector2i(0, 1), Vector2i(0, 5)]:
 			if at(cell.x, cell.y) == null:
 				var pu := BUnit.new(pet_t, "me", cell.x, cell.y, pet_n, 1); pu.pet = true; units.append(pu); break
+	if ally_t != "" and Db.U.has(ally_t):
+		for cell in [Vector2i(1, 0), Vector2i(1, 6), Vector2i(0, 0), Vector2i(0, 6), Vector2i(1, 1), Vector2i(1, 5)]:
+			if cell.y < RW and at(cell.x, cell.y) == null:
+				var au := BUnit.new(ally_t, "me", cell.x, cell.y, ally_n, 0); au.pet = true; units.append(au); break
 	for u in units:
 		if u.side == "me" and ranks.has(u.t): u.rk = int(ranks[u.t])
 		if u.side == "me" and u.shots > 0: u.shots += int(hb.get("shots", 0))
@@ -451,7 +464,9 @@ func start(my_army: Array, foe_st: Array, title: String) -> void:
 		units.append(BUnit.new(st[0], "foe", Db.FSLOT[i][0], Db.FSLOT[i][1], int(st[1])))
 		i += 1
 	_gen_terrain()
-	act_used = {}; act_on = {}
+	act_used = {}; act_on = {}; palisade_n = 0
+	if fatigue >= 60:
+		for u in units: if u.side == "me" and u.t != "captain": u.mor = maxi(-2, u.mor - 1)
 	if view.has_method("set_weather"): view.set_weather(weather)
 
 	rage = 5 * G.spirit
@@ -460,6 +475,8 @@ func start(my_army: Array, foe_st: Array, title: String) -> void:
 	log_box.clear()
 	if weather != "": add_log("Погода — " + WEATHER_N[weather], "")
 	if foe_hero > 0: add_log("Військо веде ворожий герой: щодругий раунд він чаклує.", "foe")
+	if fatigue >= 60: add_log("Армія втомлена: бойовий дух −1%s. Відпочиньте в замку." % (", шкода −10%" if fatigue >= 85 else ""), "me")
+	if ally_t != "": add_log("На допомогу прийшли союзники: %s ×%d" % [Db.U[ally_t].n, ally_n], "me")
 	over = ""; round_n = 1; busy = false; auto_b = false; spell_mode = ""; hlife_used = false
 	mana = mana_max + int(hb.get("start_mana", 0))
 	if int(hb.get("insp", 0)) >= 2:
@@ -584,6 +601,19 @@ func _foe_hero_cast() -> void:
 		var dv := 30 * foe_hero; var bc: int = t.count
 		t.set_total(t.total() - dv); view.spell_fx("bolt", t, "foe"); float_txt(t, "−%d" % dv, Color("#ffb0a0"))
 		add_log("Ворожий герой б'є блискавкою: %s втрачають %d" % [t.name().to_lower(), bc - t.count], "foe"); Snd.sfx("spell")
+
+func place_palisade() -> void:
+	if round_n > 1 or palisade_n >= int(hb.get("palis", 0)) or over != "": return
+	var rows := []
+	for u in units:
+		if u.side == "me" and int(U(u).shots) > 0: rows.append(u.r)
+	if rows.is_empty(): rows = [2, 3, 4]
+	for r0 in rows + [1, 2, 3, 4, 5]:
+		var v := Vector2i(2, r0)
+		if r0 >= 0 and r0 < RW and at(v.x, v.y) == null and not is_rock(v.x, v.y):
+			xrocks[v] = true; palisade_n += 1
+			view.set_walls([v]); Snd.sfx("metal")
+			add_log("Герой ставить частокіл", "me"); refresh(); return
 
 func new_round() -> void:
 	_foe_hero_cast()
@@ -1221,6 +1251,8 @@ func refresh() -> void:
 	mana_bar.max_value = maxi(1, mana_max); mana_bar.value = mana
 	rage_lbl.visible = G.spirit > 0; rage_bar.visible = G.spirit > 0
 	rage_lbl.text = "Ярість %d / 100 · шкатулка %d" % [rage, G.spirit]; rage_bar.value = rage
+	b_pal.visible = round_n == 1 and palisade_n < int(hb.get("palis", 0)) and not hotseat
+	b_pal.text = "Частокіл (%d)" % (int(hb.get("palis", 0)) - palisade_n)
 	for b in spell_box.get_children():
 		var sp := _spell(b.get_meta("id"))
 		b.disabled = not mine or not can_cast(sp)
