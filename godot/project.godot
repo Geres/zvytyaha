@@ -21,6 +21,11 @@ window/size/mode=3
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[audio]
+
+driver/mix_rate=48000
+driver/output_latency=40
+
 [input_devices]
 pointing/emulate_touch_from_mouse=false
 

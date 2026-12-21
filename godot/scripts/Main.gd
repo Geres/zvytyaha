@@ -27,6 +27,11 @@ func _ready() -> void:
 	fs_apply.call(); Snd.changed.connect(fs_apply)
 	_build_setup()
 	_build_subs()
+	# журнал: які контролери бачить гра (для діагностики Steam Deck)
+	var pads := []
+	for d in Input.get_connected_joypads(): pads.append("%d:%s" % [d, Input.get_joy_name(d)])
+	print("JOYPADS at start: ", pads, " audio: ", AudioServer.output_device, " ", AudioServer.get_mix_rate(), " env SteamDeck=", OS.get_environment("SteamDeck"), " gamescope=", OS.get_environment("GAMESCOPE_WAYLAND_DISPLAY"))
+	Input.joy_connection_changed.connect(func(dev, con): print("JOYPAD ", dev, " ", Input.get_joy_name(dev), " connected=", con))
 	_build_padbar()
 	battle = preload("res://scripts/Battle.gd").new()
 	battle.visible = false
@@ -738,6 +743,8 @@ func _build_setup() -> void:
 		var f := FileAccess.open(OS.get_environment("ZV_DUMP"), FileAccess.WRITE)
 		f.store_string(JSON.stringify(G.voice_lines(), " ")); f.close()
 		print("VOICE LINES ", G.voice_lines().size()); get_tree().quit(); return
+	if "--padshot" in OS.get_cmdline_user_args():
+		_padshot.call_deferred()
 	if "--newshot12" in OS.get_cmdline_user_args():
 		_newshot12.call_deferred()
 	if "--newshot11" in OS.get_cmdline_user_args():
@@ -995,6 +1002,12 @@ func _webtest() -> void:
 	_make_map(); await get_tree().create_timer(3.0).timeout
 	map._hide_panel()
 	print("WEBTEST map ready, world children ", map.world.get_child_count())
+
+func _padshot() -> void:
+	await get_tree().create_timer(0.5).timeout
+	var d := _dialog(); d.build_padtest()
+	var ev := InputEventJoypadButton.new(); ev.button_index = 0; ev.pressed = true; ev.device = 1; d._pt_input(ev)
+	await _snap("p_padtest"); get_tree().quit()
 
 func _newshot12() -> void:
 	await get_tree().create_timer(0.3).timeout

@@ -8,7 +8,19 @@ REL="https://github.com/Geres/zvytyaha/releases/download/godot"
 mkdir -p "$DIR"
 cd "$DIR" || exit 1
 
-note() { command -v zenity >/dev/null && zenity --info --no-wrap --title="Звитяга" --text="$1" --timeout=4 2>/dev/null; }
+# В ігровому режимі Steam Deck (gamescope) не показуємо вікон zenity: через них gamescope
+# іноді не передає фокус грі — і кнопки геймпада «не працюють».
+GAMEMODE=0
+if [ -n "$GAMESCOPE_WAYLAND_DISPLAY" ] || [ "$SteamGamepadUI" = "1" ] || [ "$XDG_CURRENT_DESKTOP" = "gamescope" ]; then GAMEMODE=1; fi
+HAVE_ZENITY=0
+[ "$GAMEMODE" = "0" ] && command -v zenity >/dev/null && HAVE_ZENITY=1
+note() { [ "$HAVE_ZENITY" = "1" ] && zenity --info --no-wrap --title="Звитяга" --text="$1" --timeout=4 2>/dev/null; echo "$1" >&2; }
+
+# лаунчер оновлює сам себе (нова версія діє з наступного запуску; ярлик у Steam не змінюється)
+if curl -fsSL --max-time 8 "$REL/zvytyaha-launcher.sh" -o "$DIR/.launcher.new" 2>/dev/null && head -1 "$DIR/.launcher.new" | grep -q '^#!/bin/bash'; then
+  cmp -s "$DIR/.launcher.new" "$0" || { chmod +x "$DIR/.launcher.new"; mv -f "$DIR/.launcher.new" "$DIR/zvytyaha-launcher.sh"; }
+fi
+rm -f "$DIR/.launcher.new"
 
 remote=$(curl -fsSL --max-time 10 "$REL/version.json?t=$(date +%s)" 2>/dev/null)
 rbuild=$(printf '%s' "$remote" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("build",0))' 2>/dev/null || echo 0)
@@ -16,7 +28,7 @@ lbuild=$(cat "$DIR/build.txt" 2>/dev/null || echo 0)
 
 if [ ! -x "$GAME" ] || { [ "$rbuild" -gt 0 ] 2>/dev/null && [ "$rbuild" -gt "$lbuild" ] 2>/dev/null; }; then
   tmp="$GAME.download"
-  if command -v zenity >/dev/null; then
+  if [ "$HAVE_ZENITY" = "1" ]; then
     ( curl -fL --progress-bar "$REL/Zvytyaha-Godot.x86_64" -o "$tmp" 2>&1 | stdbuf -oR -eR tr '\r' '\n' | grep --line-buffered -oE '[0-9]+\.[0-9]' | sed -u 's/\..*//' ) \
       | zenity --progress --auto-close --no-cancel --title="Звитяга" --text="Завантажую версію $rbuild…" 2>/dev/null
   else
@@ -32,4 +44,6 @@ fi
 
 # вбудоване оновлення в грі вимикаємо — цим займається лаунчер
 export ZV_EXTERNAL_LAUNCHER=1
+# журнал запуску — для діагностики керування й звуку
+echo "$(date) gamemode=$GAMEMODE build=$(cat "$DIR/build.txt" 2>/dev/null)" > "$DIR/launch.log"
 exec "$GAME" "$@"

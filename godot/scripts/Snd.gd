@@ -223,6 +223,19 @@ func _ensure_voice() -> void:
 	if _voice == null: _voice = AudioStreamPlayer.new(); add_child(_voice)
 	if not _voice.finished.is_connected(_vnext): _voice.finished.connect(_vnext)
 
+## Геймпад: опитуємо ВСІ підключені контролери (на Steam Deck вбудований зазвичай має номер 1, не 0).
+static func joy_btn(b: int) -> bool:
+	for d in Input.get_connected_joypads():
+		if Input.is_joy_button_pressed(d, b): return true
+	return false
+
+static func joy_axis(ax: int) -> float:
+	var best := 0.0
+	for d in Input.get_connected_joypads():
+		var v := Input.get_joy_axis(d, ax)
+		if absf(v) > absf(best): best = v
+	return best
+
 func hush() -> void:
 	_vq.clear(); _vtq.clear()
 	if _voice: _voice.stop()

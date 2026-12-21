@@ -111,6 +111,37 @@ func build_slots(saving: bool) -> void:
 	_focus_first()
 
 # ---------- налаштування ----------
+# ---------- перевірка геймпада й звуку (діагностика для Steam Deck) ----------
+var _pt_lbl: RichTextLabel
+var _pt_log := []
+func build_padtest() -> void:
+	_title("Перевірка керування й звуку")
+	_text("Натискайте кнопки й рухайте стіки — нижче видно, що бачить гра. Якщо список контролерів порожній або натискання не з'являються, сфотографуйте цей екран і надішліть розробнику.", 15)
+	_pt_lbl = _text("", 15)
+	_btn("Програти тестовий звук", func(): Snd.sfx("coin"); Snd.say("chest"))
+	_btn("Закрити (B або Esc)", _close)
+	_pt_refresh()
+	_focus_first()
+
+func _pt_refresh() -> void:
+	if _pt_lbl == null: return
+	var pads := []
+	for d in Input.get_connected_joypads(): pads.append("№%d: %s" % [d, Input.get_joy_name(d)])
+	var outs := AudioServer.get_output_device_list()
+	_pt_lbl.text = "[b]Контролери:[/b] %s\n[b]Звук:[/b] пристрій «%s», частота %d Гц, гучність музики %d%%\n[b]Останні натискання:[/b]\n%s" % [
+		", ".join(pads) if pads.size() > 0 else "[color=#ff8a7a]жодного не знайдено[/color]", AudioServer.output_device, int(AudioServer.get_mix_rate()), int(float(Snd.cfg.music) * 100),
+		"\n".join(_pt_log) if _pt_log.size() > 0 else "—"]
+
+func _pt_input(e: InputEvent) -> void:
+	if _pt_lbl == null: return
+	var t := ""
+	if e is InputEventJoypadButton and e.pressed: t = "кнопка %d на контролері №%d" % [e.button_index, e.device]
+	elif e is InputEventJoypadMotion and absf(e.axis_value) > 0.6: t = "вісь %d = %.1f (контролер №%d)" % [e.axis, e.axis_value, e.device]
+	elif e is InputEventKey and e.pressed: t = "клавіша %s" % OS.get_keycode_string(e.keycode)
+	elif e is InputEventScreenTouch and e.pressed: t = "дотик до екрана"
+	if t != "":
+		_pt_log.push_front(t); _pt_log = _pt_log.slice(0, 6); _pt_refresh()
+
 func build_settings() -> void:
 	_title("Налаштування")
 	_slider("Гучність музики", "music", 0.0, 1.0, 0.05)
@@ -132,6 +163,7 @@ func build_settings() -> void:
 	_check("Мінікарта", "minimap")
 	_check("Великий шрифт (зручно дітям і на маленькому екрані)", "bigfont")
 	_check("Показувати FPS (кадри за секунду)", "fps")
+	_btn("Перевірка керування й звуку (Steam Deck)", func(): var d2 = get_script().new(); get_parent().add_child(d2); d2.build_padtest())
 	_check("Субтитри до озвучки", "subs")
 	_check("Розстановка загонів перед боєм", "deploy")
 	var kc := CheckBox.new(); kc.text = "Дитячий режим: великий шрифт, автобій, без розстановки"; kc.button_pressed = bool(Snd.cfg.get("kid", false)); box.add_child(kc)
@@ -449,6 +481,7 @@ func build_keys() -> void:
 	_btn("Готово", func(): Snd.save_cfg(); _close(), hb2)
 
 func _input(e: InputEvent) -> void:
+	_pt_input(e)
 	if _wait_key != "" and e is InputEventKey and e.pressed:
 		get_viewport().set_input_as_handled()
 		if e.keycode != KEY_ESCAPE:

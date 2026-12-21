@@ -1220,13 +1220,13 @@ func _process(delta: float) -> void:
 	cam.position = cam.position.lerp(want, minf(1.0, delta * 6.0))
 	cam.look_at(cam.position - Vector3(sin(y) * cos(p), sin(p), cos(y) * cos(p)), Vector3.UP)
 	# геймпад: правий стік — камера, хрестовина/лівий стік — курсор
-	var rx := Input.get_joy_axis(0, JOY_AXIS_RIGHT_X); var ry := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
+	var rx := Snd.joy_axis(JOY_AXIS_RIGHT_X); var ry := Snd.joy_axis(JOY_AXIS_RIGHT_Y)
 	if absf(rx) > 0.25 or absf(ry) > 0.25:
 		yaw -= rx * 110.0 * delta; dist = clampf(dist + ry * 12.0 * delta, 9.0, 30.0)
 	var dirs := {"l": [JOY_BUTTON_DPAD_LEFT, JOY_AXIS_LEFT_X, -1], "r": [JOY_BUTTON_DPAD_RIGHT, JOY_AXIS_LEFT_X, 1], "u": [JOY_BUTTON_DPAD_UP, JOY_AXIS_LEFT_Y, -1], "d": [JOY_BUTTON_DPAD_DOWN, JOY_AXIS_LEFT_Y, 1]}
 	for k in dirs:
 		var dd: Array = dirs[k]
-		var on: bool = Input.is_joy_button_pressed(0, dd[0]) or Input.get_joy_axis(0, dd[1]) * dd[2] > 0.5
+		var on: bool = Snd.joy_btn(dd[0]) or Snd.joy_axis(dd[1]) * dd[2] > 0.5
 		if not on:
 			_rep.erase(k); continue
 		var t := Time.get_ticks_msec()

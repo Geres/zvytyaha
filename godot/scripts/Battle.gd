@@ -1541,11 +1541,11 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	var dirs := {
-		"u": Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_UP) or Input.get_joy_axis(0, JOY_AXIS_LEFT_Y) < -0.5,
-		"d": Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_DOWN) or Input.get_joy_axis(0, JOY_AXIS_LEFT_Y) > 0.5,
-		"l": Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_LEFT) or Input.get_joy_axis(0, JOY_AXIS_LEFT_X) < -0.5,
-		"r": Input.is_joy_button_pressed(0, JOY_BUTTON_DPAD_RIGHT) or Input.get_joy_axis(0, JOY_AXIS_LEFT_X) > 0.5}
-	var rx := Input.get_joy_axis(0, JOY_AXIS_RIGHT_X); var ry := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
+		"u": Snd.joy_btn(JOY_BUTTON_DPAD_UP) or Snd.joy_axis(JOY_AXIS_LEFT_Y) < -0.5,
+		"d": Snd.joy_btn(JOY_BUTTON_DPAD_DOWN) or Snd.joy_axis(JOY_AXIS_LEFT_Y) > 0.5,
+		"l": Snd.joy_btn(JOY_BUTTON_DPAD_LEFT) or Snd.joy_axis(JOY_AXIS_LEFT_X) < -0.5,
+		"r": Snd.joy_btn(JOY_BUTTON_DPAD_RIGHT) or Snd.joy_axis(JOY_AXIS_LEFT_X) > 0.5}
+	var rx := Snd.joy_axis(JOY_AXIS_RIGHT_X); var ry := Snd.joy_axis(JOY_AXIS_RIGHT_Y)
 	if absf(rx) > 0.25 or absf(ry) > 0.25:
 		view.orbit(-rx * 110.0 * delta, 0, ry * 12.0 * delta)
 	for k in dirs:
