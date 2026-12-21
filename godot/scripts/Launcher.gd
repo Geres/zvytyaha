@@ -3,8 +3,8 @@ extends Control
 
 signal done
 
-const REPO := "https://github.com/Geres/zvytyaha-releases/releases/download/godot/"
-const PAGE := "https://github.com/Geres/zvytyaha-releases/releases/tag/godot"
+const REPO := "https://github.com/Geres/zvytyaha/releases/download/godot/"
+const PAGE := "https://github.com/Geres/zvytyaha/releases/tag/godot"
 const GOLD := Color("#e8c77a")
 
 var local := {}
@@ -89,7 +89,7 @@ func _on_version(result: int, code: int, _h: PackedStringArray, body: PackedByte
 	notes.text = str(remote.get("notes", ""))
 	if OS.get_name() == "macOS":
 		# на Mac застосунок — це тека .app; простіше завантажити новий архів у браузері
-		_buttons([["Завантажити нову версію", func(): OS.shell_open("https://github.com/Geres/zvytyaha-releases/releases/tag/godot")], ["Грати", _play]])
+		_buttons([["Завантажити нову версію", func(): OS.shell_open("https://github.com/Geres/zvytyaha/releases/tag/godot")], ["Грати", _play]])
 		return
 	_buttons([["Оновити", _download], ["Грати без оновлення", _play]])
 	if OS.get_environment("ZV_AUTO_UPDATE") == "1": _download()

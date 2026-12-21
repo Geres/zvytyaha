@@ -4,7 +4,7 @@
 # Лаунчер перевіряє нову версію на GitHub, за потреби завантажує її й запускає гру.
 DIR="$HOME/Games/Zvytyaha"
 GAME="$DIR/Zvytyaha-Godot.x86_64"
-REL="https://github.com/Geres/zvytyaha-releases/releases/download/godot"
+REL="https://github.com/Geres/zvytyaha/releases/download/godot"
 mkdir -p "$DIR"
 cd "$DIR" || exit 1
 

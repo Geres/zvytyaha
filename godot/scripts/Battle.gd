@@ -475,7 +475,7 @@ func start(my_army: Array, foe_st: Array, title: String) -> void:
 	log_box.clear()
 	if weather != "": add_log("Погода — " + WEATHER_N[weather], "")
 	if foe_hero > 0: add_log("Військо веде ворожий герой: щодругий раунд він чаклує.", "foe")
-	if fatigue >= 60: add_log("Армія втомлена: бойовий дух −1%s. Відпочиньте в замку." % (", шкода −10%" if fatigue >= 85 else ""), "me")
+	if fatigue >= 60: add_log("Армія втомлена: бойовий дух −1%s. Перемога або відпочинок у замку повністю відновлять дух." % (", шкода −10%" if fatigue >= 85 else ""), "me")
 	if ally_t != "": add_log("На допомогу прийшли союзники: %s ×%d" % [Db.U[ally_t].n, ally_n], "me")
 	over = ""; round_n = 1; busy = false; auto_b = false; spell_mode = ""; hlife_used = false
 	mana = mana_max + int(hb.get("start_mana", 0))

@@ -2121,7 +2121,7 @@ func battle_done(key: String, res: String, survivors: Array) -> void:
 		var wg := int(int(g.gold) * (1.0 + bb.gold + 0.15 * G.skr("loot")) * (1.3 if G.event_on("eclipse") else 1.0)); var wx := int(int(g.exp) * (1.0 + bb.xp + (0.5 if G.skr("fame") > 0 else 0.0)))
 		G.clear(key); G.gold += wg
 		G.stats.gold_total = int(G.stats.get("gold_total", 0)) + wg
-		G.fatigue_add(4.0)
+		G.fatigue = 0.0   # перемога повністю відновлює бойовий дух армії
 		G.stats.wins = int(G.stats.get("wins", 0)) + 1; G.stats.kills = int(G.stats.get("kills", 0)) + last_killed
 		var lvl0 := G.lvl
 		msg = "Перемога! +%d золота, +%d досвіду.%s" % [wg, wx, G.add_exp(wx)]
@@ -2422,7 +2422,7 @@ func _dun_battle(res: String, survivors: Array) -> void:
 	if res != "win":
 		if res == "run" or survivors.size() > 0: G.army = survivors if survivors.size() > 0 else G.army
 		_hint("Ви відступили з підземелля."); _dun_exit(false); return
-	G.army = survivors
+	G.army = survivors; G.fatigue = 0.0
 	var t := int(R.get("t", 0))
 	var wg := 150 * (t + 1) * (int(dun.i) + 1); var wx := 120 * (t + 1) * (int(dun.i) + 1)
 	G.gold += wg; dun.gold = int(dun.gold) + wg
