@@ -20,9 +20,16 @@ func _title(t: String) -> void:
 	var l := Label.new(); l.text = t; l.add_theme_font_override("font", Db.font(true)); l.add_theme_font_size_override("font_size", 34)
 	l.add_theme_color_override("font_color", GOLD); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; box.add_child(l)
 
+var _spoke := false
 func _text(t: String, sz := 16) -> RichTextLabel:
 	var r := RichTextLabel.new(); r.bbcode_enabled = true; r.fit_content = true; r.text = t; r.add_theme_font_size_override("normal_font_size", sz)
-	box.add_child(r); return r
+	box.add_child(r)
+	if not _spoke and sz >= 15 and not OS.get_cmdline_user_args().has("--pathtest"):
+		_spoke = true; Snd.speak_text.call_deferred(t)
+	return r
+
+func _exit_tree() -> void:
+	if _spoke: Snd.hush()
 
 func _btn(t: String, cb: Callable, parent: Node = null) -> Button:
 	var b := Button.new(); b.text = t; b.custom_minimum_size = Vector2(0, 48); b.add_theme_font_size_override("font_size", 19)
@@ -116,6 +123,7 @@ func build_settings() -> void:
 	_check("Мінікарта", "minimap")
 	_check("Великий шрифт (зручно дітям і на маленькому екрані)", "bigfont")
 	_check("Показувати FPS (кадри за секунду)", "fps")
+	_check("Субтитри до озвучки", "subs")
 	_check("Погода й ефекти на карті", "weather")
 	_check("Підказки для новачка", "tips")
 	_check("Швидка ходьба героя на карті", "fastwalk")
@@ -332,6 +340,32 @@ func build_forge(map) -> void:
 			G.give_item(nid); G.save(); Snd.sfx("metal"); map.item_popup(nid, "Переплавка в кузні"); queue_free())
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 15)
 	if not any: _text("[color=#9c917c]Немає трьох речей одного слоту й однакової рідкості.[/color]")
+	var lh := Label.new(); lh.text = "Ремесло"; lh.add_theme_color_override("font_color", GOLD); lh.add_theme_font_size_override("font_size", 22); box.add_child(lh)
+	_text("Ваші ресурси: руда [b]%d[/b] · трави [b]%d[/b] · шкури [b]%d[/b]. Руду й трави збирають на карті, шкури дають переможені звірі." % [int(G.res.get("ore", 0)), int(G.res.get("herb", 0)), int(G.res.get("hide", 0))], 15)
+	for r in G.RECIPES:
+		var need := []
+		for k in r.need: need.append("%s %d" % [G.RES_N[k], int(r.need[k])])
+		var ok := G.can_craft(r)
+		var cb := _btn("%s (%s) — %s" % [r.n, ", ".join(need), r.ds], func():
+			if not G.can_craft(r): map._hint("Не вистачає ресурсів."); return
+			for k in r.need: G.res[k] = int(G.res[k]) - int(r.need[k])
+			var t := int(map.R.get("t", 0))
+			var rg := RandomNumberGenerator.new(); rg.randomize()
+			match r.id:
+				"weapon", "armor", "relic":
+					var want: Array = {"weapon": ["weapon"], "armor": ["armor", "helm", "shield"], "relic": ["amulet", "ring"]}[r.id]
+					var tier: int = mini(t + (3 if r.id == "relic" else 2), Db.ITEMS.rar.size() - 1)
+					var pool := []
+					for x in Db.ITEMS.items:
+						if str(x).split(".")[0] in want and int(Db.ITEMS.items[x].tier) == mini(tier, 4): pool.append(x)
+					var nid: String = pool[rg.randi() % pool.size()] if pool.size() > 0 else G.roll_item(tier, rg)
+					G.give_item(nid); map.item_popup(nid, "Ремесло: " + r.n)
+				"might": G.blessing = 1; map._hint("Зілля сили випито: наступний бій із +2 до атаки й захисту.")
+				"mana": G.well_mana = 1; map._hint("Зілля мани випито: у наступному бою більше мани.")
+				"rest": G.fatigue = 0.0; map._hint("Армія бадьора, втоми як не було.")
+			Snd.sfx("metal"); G.save(); map.refresh(); _rebuild(func(): build_forge(map)))
+		cb.alignment = HORIZONTAL_ALIGNMENT_LEFT; cb.add_theme_font_size_override("font_size", 14); cb.disabled = not ok
+		cb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_btn("Закрити (B)", _close)
 	_focus_first()
 

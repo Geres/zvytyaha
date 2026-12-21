@@ -642,6 +642,14 @@ func _generate() -> void:
 	for kind_ in ["fort", "harbor", "dungeon", "secret"]:
 		if not _all_reachable(gate):
 			for v in objs.keys(): if objs[v].kind == kind_: objs.erase(v)
+	# ресурси для ремесла: рудні жили й зарості трав (окремий генератор — не зсуває решту карти)
+	var rrng := RandomNumberGenerator.new(); rrng.seed = hash("res%d" % G.land)
+	var rch := reach_from(nbr(castle, 0))
+	var rfree := free.filter(func(c): return rch.has(c) and not objs.has(c) and c != castle and cube_dist(c, castle) > 2)
+	for i in 6:
+		if rfree.is_empty(): break
+		var resv: Vector2i = rfree.pop_at(rrng.randi() % rfree.size())
+		objs[resv] = {"kind": "res", "r": "ore" if i % 2 == 0 else "herb", "key": "%d:res:%d,%d" % [G.land, resv.x, resv.y], "n": 2 + rrng.randi() % 3}
 	for v in objs:
 		objs[v].home = v
 	objs[castle] = {"kind": "castle"}
@@ -875,6 +883,7 @@ func resp_of(o: Dictionary) -> int:
 			if o.get("boss", false): return 0
 			return 0 if o.get("guard", false) else int(G.RESPAWN.foe)
 		"chest", "flag": return int(G.RESPAWN[o.kind])
+		"res": return 20 * 60
 	return 0
 
 func quest_active(o: Dictionary) -> bool:
@@ -952,6 +961,17 @@ func _spawn_obj(v: Vector2i) -> void:
 		"qpoint":
 			var tent := _scene("props/tent.gltf").instantiate() as Node3D; bview._crisp(tent); tent.scale = Vector3.ONE * 1.2; root.add_child(tent)
 			_beacon(root, Color("#ffd84a"), 6.0, "Місце призначення каравану")
+		"res":
+			if o.r == "ore":
+				var ro := _scene("nature/rock_single_B.gltf").instantiate() as Node3D; bview._crisp(ro); ro.scale = Vector3.ONE * 1.1; root.add_child(ro)
+				var gem := MeshInstance3D.new(); var pm := PrismMesh.new(); pm.size = Vector3(0.28, 0.45, 0.28); gem.mesh = pm
+				var gm := StandardMaterial3D.new(); gm.albedo_color = Color("#7ad0ff"); gm.emission_enabled = true; gm.emission = Color("#3a90ff"); gm.emission_energy_multiplier = 0.8; gem.material_override = gm
+				gem.position = Vector3(0.15, 0.55, 0.1); root.add_child(gem)
+			else:
+				for k in 5:
+					var leaf := MeshInstance3D.new(); var sm2 := SphereMesh.new(); sm2.radius = 0.22; sm2.height = 0.36; leaf.mesh = sm2
+					var lm := StandardMaterial3D.new(); lm.albedo_color = Color("#5fbf4a") if k % 2 == 0 else Color("#e0d050"); leaf.material_override = lm
+					leaf.position = Vector3(cos(k * 1.3) * 0.35, 0.18, sin(k * 1.3) * 0.35); root.add_child(leaf)
 		"qchest":
 			var qc := _scene("props/crate_A_small.gltf").instantiate() as Node3D; bview._crisp(qc); qc.scale = Vector3.ONE * 2.4; root.add_child(qc)
 			_beacon(root, Color("#7ad0ff"), 5.0, "Загублена скриня")
@@ -1216,6 +1236,11 @@ func go_to(v: Vector2i) -> void:
 					item_popup(o.item, "Знахідка в скрині")
 				_quest_note(G.quest_progress("chest", G.land))
 				_hint(msg2)
+			elif o.kind == "res":
+				var rn := int(o.get("n", 2)); G.res_add(o.r, rn); G.clear(o.key); _remove_obj(step)
+				Snd.sfx("metal" if o.r == "ore" else "gem")
+				_hint("Зібрано: %s ×%d (усього %d). З ресурсів у кузні можна зробити речі й зілля." % [G.RES_N[o.r], rn, int(G.res[o.r])])
+				_tip("res", "Руда, трави й шкури — це ресурси для ремесла. Шкури дають переможені звірі. Відкрийте кузню в поселенні, щоб викувати зброю чи зварити зілля.")
 			elif o.kind == "art":
 				Snd.sfx("gem"); Snd.say("artifact")
 				G.give_item(o.item); G.clear(o.key); _remove_obj(step)
@@ -2149,6 +2174,9 @@ func battle_done(key: String, res: String, survivors: Array) -> void:
 		G.clear(key); G.gold += wg
 		G.stats.gold_total = int(G.stats.get("gold_total", 0)) + wg
 		G.fatigue = 0.0   # перемога повністю відновлює бойовий дух армії
+		var hides := 0
+		for a in g.st: if Db.U.has(a[0]) and str(Db.U[a[0]].race) in ["beast", "dragon"]: hides += 1 + int(a[1]) / 15
+		if hides > 0: G.res_add("hide", mini(hides, 6)); msg += " Зібрано шкур: %d." % mini(hides, 6)
 		G.stats.wins = int(G.stats.get("wins", 0)) + 1; G.stats.kills = int(G.stats.get("kills", 0)) + last_killed
 		var lvl0 := G.lvl
 		msg = "Перемога! +%d золота, +%d досвіду.%s" % [wg, wx, G.add_exp(wx)]
@@ -2389,15 +2417,34 @@ func dungeon_interact(v: Vector2i) -> void:
 	var o: Dictionary = objs[v]
 	if G.done.has(o.key):
 		_show_panel("[b][color=#b08aff]Підземелля[/color][/b]\nТут уже все розграбовано. Нові мешканці заведуться приблизно за годину часу гри.", [["Гаразд (A)", _hide_panel]], "stone-tower"); return
-	_show_panel("[b][color=#b08aff]Вхід у підземелля[/color][/b]\nТемні печери з чудовиськами, пастками й найціннішими скарбами землі. Усередині — 5 кімнат; вийти можна будь-коли, але скарб у кінці дістанеться лише тому, хто дійде.",
+	_show_panel("[b][color=#b08aff]Вхід у підземелля[/color][/b]\nТемні печери з чудовиськами, пастками й найціннішими скарбами землі. Кожен поверх — нові кімнати, щоразу інші; після стража можна спуститися глибше, де вороги сильніші, а скарби цінніші. Вийти можна будь-коли.%s",
 		[["Спуститися (A)", func(): _hide_panel(); _dun_start(o.key)], ["Пізніше (B)", _hide_panel]], "stone-tower")
+	if int(G.stats.get("dun_best", 0)) > 0: panel_txt.text = panel_txt.text % ("\nВаш найглибший поверх: [b]%d[/b]." % int(G.stats.dun_best))
+	else: panel_txt.text = panel_txt.text % ""
 
 func _dun_start(key: String) -> void:
-	var rng := RandomNumberGenerator.new(); rng.randomize()
-	var mid := ["fight", "trap", "shrine", "fight"]; mid.shuffle()
-	var rooms := mid.slice(0, 3); rooms.insert(2, "treasure"); rooms.append("boss")
-	dun = {"key": key, "i": 0, "rooms": rooms, "gold": 0}
+	dun = {"key": key, "i": 0, "rooms": _dun_gen(1), "gold": 0, "floor": 1}
 	Snd.music("dark"); _dun_room()
+
+## нове планування поверху: що глибше, то більше кімнат і рідкісніших подій
+func _dun_gen(fl: int) -> Array:
+	var rng := RandomNumberGenerator.new(); rng.randomize()
+	var pool := ["fight", "fight", "trap", "shrine", "treasure", "rest"]
+	if fl >= 2: pool += ["elite", "merchant", "fight"]
+	if fl >= 3: pool += ["elite", "trap"]
+	var n := mini(4 + fl, 9)
+	var rooms := []
+	for k in n - 1:
+		var r: String = pool[rng.randi() % pool.size()]
+		if k > 0 and r == rooms[k - 1] and r != "fight": r = "fight"
+		if r in ["merchant", "rest", "treasure"] and rooms.has(r): r = "fight"
+		rooms.append(r)
+	if not rooms.has("treasure"): rooms[rng.randi() % rooms.size()] = "treasure"
+	rooms.append("boss")
+	return rooms
+
+func _dun_k() -> float:
+	return 1.0 + 0.35 * (int(dun.get("floor", 1)) - 1)
 
 func _dun_st(mult: float) -> Array:
 	var gk: Array = R.groups.keys()
@@ -2413,14 +2460,25 @@ func _dun_st(mult: float) -> Array:
 
 func _dun_room() -> void:
 	var i: int = dun.i; var rooms: Array = dun.rooms
-	var head := "[b][color=#b08aff]Підземелля · кімната %d з %d[/color][/b]\n" % [i + 1, rooms.size()]
+	var head := "[b][color=#b08aff]Підземелля · поверх %d · кімната %d з %d[/color][/b]\n" % [int(dun.get("floor", 1)), i + 1, rooms.size()]
 	var leave := ["Вийти нагору", func(): _hide_panel(); _dun_exit(false)]
 	match rooms[i]:
+		"elite":
+			var st3 := _dun_st(1.6 * _dun_k())
+			_show_panel(head + "Елітна варта підземелля в обладунках із чорної сталі. Бій важкий, але нагорода подвійна.", [["До бою! (A)", func(): _hide_panel(); start_battle.emit(dun.key + ":dunr%d" % i, st3, "%s — елітна варта" % R.name)], ["Обійти (втрата часу)", func(): _hide_panel(); _hint("Ви обійшли варту темними ходами: " + _dun_hurt(0.06)); _dun_next()], leave], "black-knight-helm")
+		"rest":
+			_show_panel(head + "Тиха печера з підземним джерелом. Військо може перепочити.", [["Відпочити (A)", func(): _hide_panel(); G.fatigue = 0.0; Snd.sfx("heal"); _hint("Військо відпочило: втома минула."); _dun_next()], leave], "campfire")
+		"merchant":
+			var pr := 400 * (int(R.get("t", 0)) + 1) * int(dun.get("floor", 1))
+			_show_panel(head + "Гном-пройдисвіт торгує всяким крамом із глибин. Пропонує таємничу скриню за [b]%d[/b] золота." % pr, [["Купити (A)", func():
+				_hide_panel()
+				if G.gold < pr: _hint("Не вистачає золота."); _dun_next(); return
+				G.gold -= pr; var rg := RandomNumberGenerator.new(); rg.randomize(); var mi := G.roll_item(int(R.get("t", 0)) + 2 + int(dun.get("floor", 1)), rg); G.give_item(mi); item_popup(mi, "Крам гнома"); refresh(); _dun_next()], ["Пройти повз", func(): _hide_panel(); _dun_next()], leave], "dwarf-face")
 		"fight":
-			var st := _dun_st(1.1 + 0.15 * i)
+			var st := _dun_st((1.1 + 0.15 * i) * _dun_k())
 			_show_panel(head + "З темряви виповзають мешканці печер. Бою не уникнути, якщо йти далі.", [["До бою! (A)", func(): _hide_panel(); start_battle.emit(dun.key + ":dunr%d" % i, st, "%s — підземелля" % R.name)], leave], "dragon-head")
 		"boss":
-			var st2 := _dun_st(1.9)
+			var st2 := _dun_st(1.9 * _dun_k())
 			_show_panel(head + "Глибинний страж охороняє скарбницю підземелля. Перемога над ним — і всі скарби ваші.", [["До бою! (A)", func(): _hide_panel(); start_battle.emit(dun.key + ":dunr%d" % i, st2, "%s — страж підземелля" % R.name)], leave], "dragon-head")
 		"trap":
 			var ch := mini(90, 30 + 4 * G.hero_int())
@@ -2449,8 +2507,14 @@ func _dun_hurt(frac: float) -> String:
 
 func _dun_next() -> void:
 	dun.i = int(dun.i) + 1
-	if int(dun.i) >= dun.rooms.size(): _dun_exit(true)
+	if int(dun.i) >= dun.rooms.size(): _dun_deeper.call_deferred()
 	else: _dun_room.call_deferred()
+
+func _dun_deeper() -> void:
+	var fl := int(dun.get("floor", 1))
+	G.stats.dun_best = maxi(int(G.stats.get("dun_best", 0)), fl)
+	_show_panel("[b][color=#b08aff]Поверх %d пройдено![/color][/b]\nУниз веде ще темніша драбина. На поверсі %d вороги будуть сильнішими на третину, а скарби — ціннішими.\nЗдобуто за похід: [b]%d[/b] золота." % [fl, fl + 1, int(dun.gold)],
+		[["Спуститися глибше (A)", func(): _hide_panel(); dun.floor = fl + 1; dun.i = 0; dun.rooms = _dun_gen(fl + 1); Snd.sfx("magic"); _dun_room()], ["Вийти нагору з усім (B)", func(): _hide_panel(); _dun_exit(true)]], "stairs")
 
 func _dun_battle(res: String, survivors: Array) -> void:
 	if res != "win":
@@ -2458,13 +2522,14 @@ func _dun_battle(res: String, survivors: Array) -> void:
 		_hint("Ви відступили з підземелля."); _dun_exit(false); return
 	G.army = survivors; G.fatigue = 0.0
 	var t := int(R.get("t", 0))
-	var wg := 150 * (t + 1) * (int(dun.i) + 1); var wx := 120 * (t + 1) * (int(dun.i) + 1)
+	var fk := _dun_k() * (2.0 if dun.rooms[int(dun.i)] == "elite" else 1.0)
+	var wg := int(150 * (t + 1) * (int(dun.i) + 1) * fk); var wx := int(120 * (t + 1) * (int(dun.i) + 1) * fk)
 	G.gold += wg; dun.gold = int(dun.gold) + wg
 	G.stats.wins = int(G.stats.get("wins", 0)) + 1; G.stats.kills = int(G.stats.get("kills", 0)) + last_killed
 	_hint("Перемога в підземеллі! +%d золота, +%d досвіду.%s%s" % [wg, wx, G.add_exp(wx), G.spirit_add(wx / 4)])
 	if dun.rooms[int(dun.i)] == "boss":
 		var rng := RandomNumberGenerator.new(); rng.randomize()
-		var lid := G.roll_item(t + 5, rng); G.give_item(lid); item_popup(lid, "Скарбниця підземелля")
+		var lid := G.roll_item(t + 4 + int(dun.get("floor", 1)), rng); G.give_item(lid); item_popup(lid, "Скарбниця підземелля, поверх %d" % int(dun.get("floor", 1)))
 	refresh(); _dun_next()
 
 func _dun_exit(full: bool) -> void:
@@ -3070,3 +3135,6 @@ func _input(e: InputEvent) -> void:
 		match e.button_index:
 			JOY_BUTTON_A: go_to(cursor)
 			JOY_BUTTON_START: open_map_menu()
+			JOY_BUTTON_X: if not photo: auto_go()
+			JOY_BUTTON_LEFT_STICK: open_journal()
+			JOY_BUTTON_RIGHT_STICK: advisor()

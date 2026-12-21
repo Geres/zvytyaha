@@ -14,6 +14,7 @@ VOICES = {
     "narr": (1, 1.12, 0.90), "hero_m": (1, 1.0, 1.0), "hero_f": (2, 1.0, 1.0), "vill": (0, 1.0, 1.0),
     "comp_lina": (2, 0.95, 1.06), "comp_marta": (0, 1.08, 0.95), "comp_ostap": (1, 1.05, 1.08),
     "comp_bohdan": (1, 1.0, 0.86), "comp_taras": (1, 0.93, 1.0),
+    "foe": (1, 1.1, 0.80), "boss": (1, 1.25, 0.70),
 }
 
 def clean(t):
@@ -26,12 +27,13 @@ jobs = []  # (voice, text, relpath)
 for e in json.load(open(lines_json, encoding="utf-8")):
     jobs.append((e["v"], e["t"], e["f"] + ".ogg"))
 src = open(os.path.join(root, "scripts/Map3D.gd"), encoding="utf-8").read()
+src_all = src + "".join(open(os.path.join(root, "scripts", f), encoding="utf-8").read() for f in ["Menus.gd", "Main.gd"])
 for m in re.finditer(r'_tip\("\w+", "((?:[^"\\]|\\.)*)"\)', src):
     t = m.group(1).replace("\\n", "\n").replace('\\"', '"')
     if "%" in t: continue
     t = clean(t); jobs.append(("narr", t, md5(t) + ".ogg"))
 # сталі речення з усіх вікон карти (будівлі, квести, радник…): у грі озвучуються по реченнях
-for m in re.finditer(r'"((?:[^"\\]|\\.)*)"', src):
+for m in re.finditer(r'"((?:[^"\\]|\\.)*)"', src_all):
     lit = m.group(1)
     if not re.search("[а-яіїєґ]", lit, re.I): continue
     t = clean(lit.replace("\\n", "\n").replace('\\"', '"'))

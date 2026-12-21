@@ -132,11 +132,13 @@ backpack — delapouite
 bear-head — delapouite
 beard — lorc
 biceps — delapouite
+black-knight-helm — delapouite
 boot-stomp — lorc
 brain — lorc
 breastplate — lorc
 broadsword — lorc
 bullseye — skoll
+campfire — lorc
 castle — delapouite
 chest — delapouite
 clockwork — lorc
@@ -154,6 +156,7 @@ crystal-ball — lorc
 death-skull — sbed
 decapitation — lorc
 dragon-head — lorc
+dwarf-face — delapouite
 eagle-head — delapouite
 edged-shield — lorc
 empty-hourglass — lorc
@@ -190,6 +193,7 @@ siege-tower — delapouite
 snail — lorc
 spell-book — delapouite
 sprint — lorc
+stairs — delapouite
 stars-stack — delapouite
 stone-block — lorc
 stone-tower — lorc

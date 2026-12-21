@@ -26,13 +26,15 @@ func _ready() -> void:
 	var fs_apply := func(): theme.default_font_size = _base_fs + (4 if bool(Snd.cfg.get("bigfont", false)) else 0)
 	fs_apply.call(); Snd.changed.connect(fs_apply)
 	_build_setup()
+	_build_subs()
+	_build_padbar()
 	battle = preload("res://scripts/Battle.gd").new()
 	battle.visible = false
 	battle.finished.connect(_on_finished)
 	add_child(battle)
 	battle.set_world(false)
 	_show_menu()
-	if OS.get_cmdline_user_args().is_empty():   # у тестових режимах лаунчер не потрібен
+	if OS.get_cmdline_user_args().is_empty() and not OS.has_feature("web"):   # у тестових режимах і в браузері лаунчер не потрібен
 		var lc := preload("res://scripts/Launcher.gd").new()
 		add_child(lc)
 		lc.done.connect(func(): lc.queue_free(); _show_menu(); _crash_note())
@@ -74,9 +76,10 @@ func _menu3d(on: bool) -> void:
 	elif not on and menu_view != null:
 		menu_view.queue_free(); menu_view = null; menu_bg.modulate.a = 1.0
 
+var _cine := false   # іде ролик: 3D-сцену меню не прибирати
 func _menu_tick(delta: float) -> void:
 	if menu_view != null and is_instance_valid(menu_view):
-		if not menu_pc.is_visible_in_tree() and not (dlg != null and is_instance_valid(dlg)): _menu3d(false); return
+		if not _cine and not menu_pc.is_visible_in_tree() and not (dlg != null and is_instance_valid(dlg)): _menu3d(false); return
 		menu_view.orbit(delta * 4.0)
 
 func _mbtn(vb: Control, txt: String, cb: Callable) -> Button:
@@ -115,6 +118,10 @@ func _trials_dialog() -> void:
 	var d := _dialog()
 	d._title("Випробування")
 	d._text("Окремі бої з готовими арміями — без впливу на вашу пригоду. Пройдені позначено зіркою.", 16)
+	var dl := _daily_spec()
+	var best := int(Snd.cfg.get("daily", {}).get(dl.date, -1))
+	var db: Button = d._btn("☀ Щоденне випробування: %s проти «%s»%s" % [dl.name, dl.foe_n, (" — ваш рекорд сьогодні: %d" % best) if best >= 0 else " — нове на сьогодні!"], func(): d.queue_free(); _start_daily())
+	db.alignment = HORIZONTAL_ALIGNMENT_LEFT; db.add_theme_font_size_override("font_size", 15)
 	var done: Dictionary = Snd.cfg.get("trials", {})
 	for t in TRIALS:
 		var b: Button = d._btn("%s %s — %s (герой %d рівня)" % ["★" if done.has(t[0]) else "☆", t[1], t[2], t[3]], func():
@@ -152,6 +159,57 @@ func _start_hotseat() -> void:
 	Db.apply_biome(battle.view, "meadow"); Snd.music("battle1")
 	battle.start(HOT_ARMIES[_hot[0]][1], HOT_ARMIES[_hot[1]][1], "Гаряче місце: %s проти %s" % [HOT_ARMIES[_hot[0]][0], HOT_ARMIES[_hot[1]][0]])
 
+# ---------- щоденне випробування: однаковий для всіх бій на сьогодні ----------
+var daily_on := false
+func _daily_spec() -> Dictionary:
+	var date := Time.get_date_string_from_system()
+	var rng := RandomNumberGenerator.new(); rng.seed = hash("zvytyaha-daily-" + date)
+	var ha: Array = HOT_ARMIES.filter(func(h): return h[1].all(func(a): return Db.U.has(a[0])))
+	var mine: Array = ha[rng.randi() % ha.size()]
+	var lands: Array = range(Db.REGS.size()).filter(func(i): return int(Db.REGS[i].get("t", 0)) >= 1 and i != G.BOSS_LAND)
+	var li: int = lands[rng.randi() % lands.size()]
+	var R_: Dictionary = Db.REGS[li]; var gk: Array = R_.groups.keys(); var g: Dictionary = R_.groups[gk[rng.randi() % gk.size()]]
+	var k := rng.randf_range(1.6, 2.4)
+	var foe := []
+	for a in g.st: foe.append([a[0], maxi(1, int(int(a[1]) * k))])
+	var army := []
+	for a in mine[1]: army.append([a[0], int(int(a[1]) * rng.randf_range(0.8, 1.2))])
+	return {"date": date, "name": mine[0], "army": army, "foe": foe, "foe_n": g.n, "land": li, "lvl": 6 + rng.randi() % 8,
+		"weather": ["", "", "rain", "fog", "night", "snow"][rng.randi() % 6], "biome": str(R_.get("bn", "meadow"))}
+
+func _start_daily() -> void:
+	var dl := _daily_spec()
+	daily_on = true
+	setup_box.get_parent().get_parent().visible = false; menu_bg.visible = false
+	_hero_stats(int(dl.lvl)); battle.hb = {}; battle.ranks = {}; battle.weather = dl.weather; battle.foe_hero = 2; battle.siege = false; battle.siege_def = false; battle.pet_t = ""; battle.ally_t = ""; battle.fatigue = 0.0
+	battle.visible = true; battle.set_world(true)
+	Db.apply_biome(battle.view, dl.biome if dl.biome != "" else "meadow")
+	Snd.music("battle2")
+	battle.start(dl.army, dl.foe, "Щоденне випробування %s: %s проти «%s»" % [dl.date, dl.name, dl.foe_n])
+
+func _daily_done(res: String) -> void:
+	var dl := _daily_spec()
+	var score := 0
+	if res == "win":
+		var n0 := 0; var lost := 0
+		for u in battle.units:
+			if u.side == "me" and u.t != "captain" and not u.pet: n0 += u.n0; lost += u.n0 - u.count
+		score = maxi(100, 1000 - 25 * battle.round_n - int(400.0 * lost / maxf(1.0, n0)))
+	var all: Dictionary = Snd.cfg.get("daily", {})
+	var prev := int(all.get(dl.date, -1))
+	if score > prev: all[dl.date] = score
+	var keys := all.keys(); keys.sort()
+	while keys.size() > 30: all.erase(keys.pop_front())
+	Snd.cfg.daily = all; Snd.save_cfg()
+	var streak := 0
+	var day := Time.get_unix_time_from_system()
+	while all.has(Time.get_date_string_from_unix_time(int(day))) and int(all[Time.get_date_string_from_unix_time(int(day))]) > 0: streak += 1; day -= 86400
+	var d := _dialog()
+	d._title("Щоденне випробування")
+	d._text(("[color=#8fe08a][b]Перемога![/b][/color] Очки: [b]%d[/b]" % score) + (" — новий рекорд дня!" if score > prev and prev >= 0 else "") + "\nРекорд сьогодні: %d. Днів поспіль із перемогою: %d.\nОчки: 1000 мінус 25 за раунд і до 400 за втрати." % [maxi(score, prev), streak] if res == "win" else "[color=#ff8a7a][b]Поразка.[/b][/color] Спробуйте ще раз — сьогоднішній бій однаковий для всіх, завтра буде новий.", 16)
+	d._btn("Ще раз", func(): d.queue_free(); _start_daily())
+	d._btn("До меню", func(): d.queue_free())
+
 func _start_trial(t: Array) -> void:
 	trial_id = t[0]
 	setup_box.get_parent().get_parent().visible = false; menu_bg.visible = false
@@ -166,6 +224,7 @@ func _intro(camp2 := false) -> void:
 	var lines: Array = G.INTRO1 + [G.intro_hero_line(G.hero_id)]
 	if camp2: lines = G.INTRO2.duplicate()
 	setup_box.get_parent().get_parent().visible = false
+	_cine = true
 	_menu3d(true)
 	var ov := ColorRect.new(); ov.color = Color(0, 0, 0, 0.55); ov.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(ov)
 	var lb := Label.new(); lb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -184,8 +243,34 @@ func _intro(camp2 := false) -> void:
 		var wait_ms := maxi(3200, int(vl * 1000.0) + 700)
 		while Time.get_ticks_msec() - t0 < wait_ms and not done[0]: await get_tree().process_frame
 	Snd.hush()
-	ov.queue_free()
+	ov.queue_free(); _cine = false
 	_make_map()
+
+# ---------- субтитри озвучки ----------
+var _subs: PanelContainer
+var _subs_lbl: Label
+func _build_subs() -> void:
+	var cl := CanvasLayer.new(); cl.layer = 60; add_child(cl)
+	_subs = PanelContainer.new(); cl.add_child(_subs)
+	var sb := StyleBoxFlat.new(); sb.bg_color = Color(0, 0, 0, 0.62); sb.set_corner_radius_all(8); sb.content_margin_left = 18; sb.content_margin_right = 18; sb.content_margin_top = 8; sb.content_margin_bottom = 8
+	_subs.add_theme_stylebox_override("panel", sb)
+	_subs_lbl = Label.new(); _subs_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _subs_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_subs_lbl.add_theme_font_size_override("font_size", 22); _subs_lbl.add_theme_color_override("font_color", Color("#fff4d6"))
+	_subs_lbl.add_theme_color_override("font_outline_color", Color.BLACK); _subs_lbl.add_theme_constant_override("outline_size", 4)
+	_subs.add_child(_subs_lbl); _subs.visible = false; _subs.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Snd.subtitle.connect(_on_sub)
+
+func _on_sub(t: String) -> void:
+	if t == "" or not bool(Snd.cfg.get("subs", true)): _subs.visible = false; return
+	_subs_lbl.text = t
+	var vs := get_viewport_rect().size
+	var w := minf(900.0, vs.x - 80.0)
+	_subs_lbl.custom_minimum_size = Vector2(w - 36.0, 0)
+	_subs.size = Vector2(w, 0)
+	_subs.visible = true
+	await get_tree().process_frame
+	_subs.size = Vector2(w, 0); _subs.reset_size()
+	_subs.position = Vector2((vs.x - _subs.size.x) / 2.0, vs.y - _subs.size.y - 70.0)
 
 func _crash_note() -> void:
 	if not Snd.crashed: return
@@ -221,6 +306,7 @@ func open_settings() -> void:
 
 func _process(delta: float) -> void:
 	_menu_tick(delta)
+	_pad_tick()
 	# час гри іде на карті й у боях пригоди (не в меню і не в тестовому бою)
 	if map and is_instance_valid(map) and (map.visible or (battle.visible and map_key != "")):
 		G.play_t += delta
@@ -242,7 +328,33 @@ func _make_map() -> void:
 	map.visible = true; map.set_world(true)
 	Snd.map_music(map.biome)
 
+var _outro_done := false
+func _outro() -> void:
+	var lines: Array = G.OUTRO2 if G.camp >= 2 else G.OUTRO1
+	_cine = true
+	_menu3d(true)
+	var ov := ColorRect.new(); ov.color = Color(0, 0, 0, 0.35); ov.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(ov)
+	var lb := Label.new(); lb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; lb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lb.add_theme_font_override("font", Db.font(true)); lb.add_theme_font_size_override("font_size", 34); lb.add_theme_color_override("font_color", GOLD); lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ov.add_child(lb)
+	var sk := Button.new(); sk.text = "Пропустити"; sk.position = Vector2(1100, 740); sk.custom_minimum_size = Vector2(160, 44); ov.add_child(sk)
+	var done := [false]; sk.pressed.connect(func(): done[0] = true)
+	Snd.music("victory")
+	for ln in lines:
+		if done[0]: break
+		lb.text = ln; lb.modulate.a = 0.0
+		lb.create_tween().tween_property(lb, "modulate:a", 1.0, 0.8)
+		var vl := Snd.speak(ln); var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < maxi(3500, int(vl * 1000.0) + 800) and not done[0]:
+			if menu_view: menu_view.orbit(get_process_delta_time() * 9.0)
+			await get_tree().process_frame
+	Snd.hush(); ov.queue_free(); _cine = false; _menu3d(false)
+	if map and is_instance_valid(map) and map.cam: map.cam.current = true
+
 func _victory_screen() -> void:
+	if not _outro_done and G.ending == "":
+		_outro_done = true
+		await _outro()
 	if G.ending == "":
 		var c := _dialog()
 		c._title("Повелитель безодні повалений")
@@ -290,6 +402,12 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 	G.autosave()
 	battle.siege = key.ends_with(":fort")
 	battle.siege_def = key.contains(":raid:")
+	battle.def_towers = mini(5, 2 + G.bl("dtowers")); battle.def_gate = 1 + G.bl("walls")
+	battle.def_garrison = []
+	var tg := int(map.R.get("t", 0)) + 1
+	if G.bl("garrison") >= 1: battle.def_garrison.append(["xbow", 18 * tg])
+	if G.bl("garrison") >= 2: battle.def_garrison.append(["pike", 25 * tg])
+	if G.bl("garrison") >= 3: battle.def_garrison.append(["halberd", 12 * tg])
 	battle.pet_t = "" if (G.pet.is_empty() or key.begins_with("arena:")) else str(G.pet.t)
 	battle.pet_n = G.pet_count()
 	battle.fatigue = G.fatigue
@@ -317,7 +435,16 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 	var boss: bool = key.ends_with(":boss") or key.ends_with(":rival")
 	Snd.music("boss" if boss else ["battle1", "battle2"][absi(hash(key)) % 2])
 	Engine.time_scale = float(Snd.cfg.speed)
-	Snd.say("boss" if key.ends_with(":boss") else "battle_start")
+	if key.ends_with(":boss"):
+		var bt: String = G.BOSS_TAUNT.get(G.camp if G.camp >= 2 else 1, G.BOSS_TAUNT[1])
+		if Snd.speak(bt) <= 0.0: Snd.say("boss")
+		battle.call_deferred("add_log", "[i]«%s»[/i]" % bt, "foe")
+	elif key.ends_with(":rival") or key.contains(":wboss") or key.ends_with(":fort"):
+		var tt: String = G.TAUNTS[absi(hash(key)) % G.TAUNTS.size()]
+		if Snd.speak(tt) <= 0.0: Snd.say("battle_start")
+		battle.call_deferred("add_log", "[i]«%s»[/i]" % tt, "foe")
+	else:
+		Snd.say("battle_start")
 	battle.start(G.army, st, title)
 	if "--botplay" in OS.get_cmdline_user_args(): battle._set_auto(true); Engine.time_scale = 8.0
 	Db.apply_biome(battle.view, map.biome)
@@ -466,6 +593,8 @@ func _build_setup() -> void:
 		var f := FileAccess.open(OS.get_environment("ZV_DUMP"), FileAccess.WRITE)
 		f.store_string(JSON.stringify(G.voice_lines(), " ")); f.close()
 		print("VOICE LINES ", G.voice_lines().size()); get_tree().quit(); return
+	if "--newshot9" in OS.get_cmdline_user_args():
+		_newshot9.call_deferred()
 	if "--newshot8" in OS.get_cmdline_user_args():
 		_newshot8.call_deferred()
 	if "--newshot7" in OS.get_cmdline_user_args():
@@ -678,6 +807,25 @@ func _bot_pick() -> Array:
 		var o2: Dictionary = map.objs[v]
 		if o2.kind == "foe" and o2.get("boss", false) and not G.done.has(o2.key) and _bot_adj(v).x > -999 and _bot_power(map.foe_group(o2).st) / my < 1.1: return ["fight", v]
 	return ["wait"]
+
+func _newshot9() -> void:
+	await get_tree().create_timer(0.3).timeout
+	var dl := _daily_spec(); print("DAILY ", dl.date, " ", dl.name, " vs ", dl.foe_n, " ", dl.foe)
+	G.slot = 1; G.new_game(); G.gold = 9000; G.lvl = 6; G.army = [["knight", 40], ["archer", 80]]
+	G.res = {"ore": 10, "herb": 8, "hide": 7}; G.build = {"dtowers": 2, "garrison": 3, "walls": 1}
+	G.land = 0; _make_map(); await get_tree().create_timer(2.0).timeout; map._hide_panel()
+	var nres := 0; for v in map.objs: if map.objs[v].kind == "res": nres += 1
+	print("RES nodes ", nres)
+	pad_mode = true; Snd.subtitle.emit("Жерці можуть благословити ваше військо: +2 до атаки й захисту.")
+	await _snap("t_padmap")
+	map.open_forge(); await _snap("t_forge")
+	map.dlg.queue_free(); Snd.subtitle.emit("")
+	map.dun = {"key": "x", "i": 0, "rooms": map._dun_gen(3), "gold": 0, "floor": 3}; print("DUN floor3 ", map.dun.rooms, " k ", map._dun_k())
+	map._dun_room(); await _snap("t_dun"); map._hide_panel(); map.dun = {}
+	map.start_raid(); map._hide_panel(); map.open_castle(); await get_tree().create_timer(2.0).timeout
+	print("DEF units ", battle.units.filter(func(u): return u.side == "me" and u.pet).map(func(u): return "%s×%d" % [u.t, u.count]))
+	await _snap("t_defbattle")
+	get_tree().quit()
 
 func _newshot8() -> void:
 	await get_tree().create_timer(0.3).timeout
@@ -1424,13 +1572,23 @@ func _on_finished(_res: String) -> void:
 	Snd.music("menu")
 	if battle.hotseat:
 		battle.hotseat = false; _show_menu(); return
+	if daily_on:
+		daily_on = false; _show_menu(); _daily_done(_res); return
 	if trial_id != "":
 		var tr := trial_id; trial_id = ""
 		if _res == "win":
 			var t2: Dictionary = Snd.cfg.get("trials", {}); t2[tr] = true; Snd.cfg.trials = t2; Snd.save_cfg()
 		_show_menu(); _trials_dialog()
 
+func _input(e: InputEvent) -> void:
+	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.5):
+		pad_mode = true
+	elif e is InputEventMouseButton or e is InputEventKey or e is InputEventScreenTouch:
+		pad_mode = false
+
 func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_B and _pad_back():
+		get_viewport().set_input_as_handled(); return
 	if e is InputEventKey and e.pressed and (e.keycode == KEY_F11 or (e.keycode == KEY_ENTER and e.alt_pressed)):
 		var w := get_window()
 		w.mode = Window.MODE_WINDOWED if w.mode == Window.MODE_FULLSCREEN or w.mode == Window.MODE_EXCLUSIVE_FULLSCREEN else Window.MODE_FULLSCREEN

@@ -45,6 +45,9 @@ var pet_t := ""            # тварина-компаньйон героя
 var pet_n := 0
 var siege := false         # бій облоги фортеці
 var siege_def := false     # облога вашого замку: стіна з брамою перед вашим військом
+var def_towers := 2        # скільки веж у вашій обороні
+var def_gate := 1          # міцність брами (кількість «секцій»)
+var def_garrison := []     # залога замку: [[тип, кількість], ...]
 var rec := []              # запис бою для повтору
 var replaying := false
 var _rep_units := []
@@ -548,11 +551,20 @@ func _gen_terrain() -> void:
 				continue
 			if u7: u7.c = 0 if at(0, r) == null else 1
 			xrocks[v7] = true; walls.append(v7)
-		var gate2 := BUnit.new("gate", "me", wc2, gr2, 1); gate2.pet = true; units.append(gate2)
-		for tr2 in [1, RW - 2]:
+		var gate2 := BUnit.new("gate", "me", wc2, gr2, maxi(1, def_gate)); gate2.pet = true; units.append(gate2)
+		var placed := 0
+		for tr2 in [1, RW - 2, 0, RW - 1, gr2]:
+			if placed >= def_towers: break
 			for tc2 in [1, 0]:
 				if at(tc2, tr2) == null:
-					var tw2 := BUnit.new("tower", "me", tc2, tr2, 1); tw2.pet = true; units.append(tw2); break
+					var tw2 := BUnit.new("tower", "me", tc2, tr2, 1); tw2.pet = true; units.append(tw2); placed += 1; break
+		for g in def_garrison:
+			var spot := Vector2i(-1, -1)
+			for c3 in [3, 4]:
+				for r3 in RW:
+					if spot.x < 0 and at(c3, r3) == null and not xrocks.has(Vector2i(c3, r3)): spot = Vector2i(c3, r3)
+			if spot.x < 0: break
+			var gu := BUnit.new(g[0], "me", spot.x, spot.y, int(g[1]), 1); gu.pet = true; units.append(gu)
 	if siege:
 		# стіна з брамою й вежами перед ворожим військом
 		var wc := C - 3; var gr := RW / 2
@@ -1284,7 +1296,9 @@ func _input(e: InputEvent) -> void:
 		refresh()
 	elif e is InputEventJoypadMotion and (e.axis == JOY_AXIS_TRIGGER_LEFT or e.axis == JOY_AXIS_TRIGGER_RIGHT):
 		if e.axis_value > 0.6 and not _trig:
-			_trig = true; _set_auto(not auto_b)
+			_trig = true
+			if e.axis == JOY_AXIS_TRIGGER_RIGHT and over == "" and not auto_b: use_active()
+			else: _set_auto(not auto_b)
 		elif e.axis_value < 0.3:
 			_trig = false
 var _trig := false

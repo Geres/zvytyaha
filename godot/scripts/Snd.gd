@@ -6,7 +6,8 @@ const MUS := "res://assets/audio/music/"
 const SFX := "res://assets/audio/sfx/"
 
 signal changed
-var cfg := {"music": 0.6, "sfx": 0.8, "speed": 1.0, "fullscreen": true, "shadows": true, "minimap": true, "weather": true, "tips": true, "eco": false, "fastwalk": false, "fog": true, "voice": 0.9, "bigfont": false, "fps": false, "keys": {}, "gh_token": "", "gist": ""}
+signal subtitle(text: String)   # поточна репліка озвучки ("" — сховати)
+var cfg := {"music": 0.6, "sfx": 0.8, "speed": 1.0, "fullscreen": true, "shadows": true, "minimap": true, "weather": true, "tips": true, "eco": false, "fastwalk": false, "fog": true, "voice": 0.9, "subs": true, "bigfont": false, "fps": false, "keys": {}, "gh_token": "", "gist": ""}
 var _a: AudioStreamPlayer
 var _b: AudioStreamPlayer
 var _cur := ""
@@ -196,30 +197,40 @@ func speak(t: String) -> float:
 	if not ResourceLoader.exists(pth): return 0.0
 	var st := _stream(pth)
 	if st == null: return 0.0
-	_vq.clear()
-	if _voice == null: _voice = AudioStreamPlayer.new(); add_child(_voice)
+	_vq.clear(); _vtq.clear()
+	_ensure_voice()
 	_voice.stream = st; _voice.volume_db = _db(float(cfg.get("voice", 0.9))); _voice.play()
 	_vlast = Time.get_ticks_msec()
+	subtitle.emit(vclean(t))
 	return st.get_length()
 
+func _ensure_voice() -> void:
+	if _voice == null: _voice = AudioStreamPlayer.new(); add_child(_voice)
+	if not _voice.finished.is_connected(_vnext): _voice.finished.connect(_vnext)
+
 func hush() -> void:
-	_vq.clear()
+	_vq.clear(); _vtq.clear()
 	if _voice: _voice.stop()
+	subtitle.emit("")
 
 ## Розбиває текст на речення (так само, як tools/gen_voice.py) і повертає шляхи наявних реплік.
 static func vparts(t: String) -> Array:
+	return vparts_t(t).map(func(x): return x[0])
+
+## [[шлях, текст речення], ...]
+static func vparts_t(t: String) -> Array:
 	var re := RegEx.new(); re.compile("[^.!?…\\n]+[.!?…]*")
 	var out := []
 	var whole := vpath(t)
-	if ResourceLoader.exists(whole): return [whole]
+	if ResourceLoader.exists(whole): return [[whole, vclean(t)]]
 	for line in vclean(t).split("\n"):
 		var lp := "res://assets/audio/voice/tts/%s.ogg" % line.strip_edges().md5_text()
-		if line.strip_edges() != "" and ResourceLoader.exists(lp): out.append(lp); continue
+		if line.strip_edges() != "" and ResourceLoader.exists(lp): out.append([lp, line.strip_edges()]); continue
 		for m in re.search_all(line):
 			var sn := m.get_string().strip_edges()
 			if sn.split(" ", false).size() < 3: continue
 			var pth := "res://assets/audio/voice/tts/%s.ogg" % sn.md5_text()
-			if ResourceLoader.exists(pth): out.append(pth)
+			if ResourceLoader.exists(pth): out.append([pth, sn])
 	return out
 
 static func text_dur(t: String) -> float:
@@ -230,23 +241,25 @@ static func text_dur(t: String) -> float:
 	return d
 
 var _vq := []
+var _vtq := []
 ## Озвучує текст вікна: ціле — якщо є, інакше всі сталі речення по черзі (числа й імена пропускає).
 func speak_text(t: String) -> float:
 	if float(cfg.get("voice", 0.9)) <= 0.01: return 0.0
-	var parts := vparts(t)
-	if parts.is_empty(): return 0.0
-	_vq = parts.slice(1)
-	if _voice == null: _voice = AudioStreamPlayer.new(); add_child(_voice)
-	if not _voice.finished.is_connected(_vnext): _voice.finished.connect(_vnext)
-	_voice.stream = _stream(parts[0]); _voice.volume_db = _db(float(cfg.get("voice", 0.9))); _voice.play()
+	var pt := vparts_t(t)
+	if pt.is_empty(): return 0.0
+	_vq = pt.slice(1).map(func(x): return x[0]); _vtq = pt.slice(1).map(func(x): return x[1])
+	_ensure_voice()
+	_voice.stream = _stream(pt[0][0]); _voice.volume_db = _db(float(cfg.get("voice", 0.9))); _voice.play()
+	subtitle.emit(pt[0][1])
 	_vlast = Time.get_ticks_msec()
 	return text_dur(t)
 
 func _vnext() -> void:
-	if _vq.is_empty(): return
+	if _vq.is_empty(): subtitle.emit(""); return
 	await get_tree().create_timer(0.15).timeout
-	if _vq.is_empty(): return
+	if _vq.is_empty(): subtitle.emit(""); return
 	_voice.stream = _stream(_vq.pop_front()); _voice.play()
+	if not _vtq.is_empty(): subtitle.emit(_vtq.pop_front())
 
 ## Музика для біому карти.
 func map_music(biome: String) -> void:

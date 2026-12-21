@@ -20,7 +20,7 @@ jobs:
           mv Godot_v${GODOT}_linux.x86_64 godot-bin
           wget -q https://github.com/godotengine/godot/releases/download/${GODOT}/Godot_v${GODOT}_export_templates.tpz
           mkdir -p ~/.local/share/godot/export_templates/4.3.stable
-          unzip -q -j Godot_v${GODOT}_export_templates.tpz templates/linux_release.x86_64 templates/linux_debug.x86_64 templates/windows_release_x86_64.exe templates/windows_debug_x86_64.exe templates/macos.zip templates/version.txt -d ~/.local/share/godot/export_templates/4.3.stable
+          unzip -q -j Godot_v${GODOT}_export_templates.tpz templates/linux_release.x86_64 templates/linux_debug.x86_64 templates/windows_release_x86_64.exe templates/windows_debug_x86_64.exe templates/macos.zip templates/web_nothreads_release.zip templates/web_nothreads_debug.zip templates/version.txt -d ~/.local/share/godot/export_templates/4.3.stable
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -59,6 +59,9 @@ jobs:
           ./godot-bin --headless --path godot --export-release "Linux" build/Zvytyaha-Godot.x86_64
           ./godot-bin --headless --path godot --export-release "Windows" build/Zvytyaha.exe
           ./godot-bin --headless --path godot --export-release "macOS" build/Zvytyaha-macOS.zip || echo "macOS export failed"
+          mkdir -p godot/build/web
+          ./godot-bin --headless --path godot --export-release "Web" build/web/index.html || echo "Web export failed"
+          if [ -f godot/build/web/index.html ]; then (cd godot/build/web && zip -q -r ../Zvytyaha-Web.zip .); fi
           cp steamdeck/zvytyaha-launcher.sh steamdeck/install-steamdeck.sh steamdeck/Install-Zvytyaha.desktop godot/build/
           cp godot/icon.png godot/build/zvytyaha-icon.png
           ls -la godot/build
@@ -76,6 +79,7 @@ jobs:
             **Zvytyaha.exe** — для ПК з Windows: завантажте й запустіть.
             **Steam Deck — встановлення в кілька кліків:** у режимі робочого стола завантажте файл Install-Zvytyaha.desktop, двічі клацніть по ньому й підтвердіть запуск. Гра встановиться в ~/Games/Zvytyaha і з'явиться в Steam («Не зі Steam»). Запускається через лаунчер, який сам оновлює гру — додавати її в Steam повторно не треба.
             **Zvytyaha-Godot.x86_64** — сам файл гри для Linux.
+            **Грати в браузері:** https://geres.github.io/zvytyaha/play/ (той самий Godot-варіант гри; на телефоні чи планшеті краще горизонтально).
             **Zvytyaha-macOS.zip** — для Mac (Intel і Apple Silicon): розпакуйте, перший запуск — правою кнопкою → «Відкрити» (гра не підписана сертифікатом Apple).
             Гра сама перевіряє оновлення при запуску і пропонує завантажити нову версію (тримайте файл у теці, куди можна записувати).
           files: |
@@ -87,3 +91,4 @@ jobs:
             godot/build/Install-Zvytyaha.desktop
             godot/build/zvytyaha-icon.png
             godot/build/version.json
+            godot/build/Zvytyaha-Web.zip
