@@ -189,7 +189,14 @@ func hero_spec() -> Dictionary:
 	var tint := Color(0.8, 0.88, 1.0)
 	var aid: String = G.eq.get("armor", "")
 	if aid != "": tint = [Color(0.8, 0.88, 1.0), Color(0.85, 0.9, 1.0), Color(0.75, 0.85, 1.0), Color(1.0, 0.85, 0.6), Color(1.0, 0.75, 0.45)][clampi(int(G.item(aid).tier), 0, 4)]
-	return {"kind": "model", "file": "Knight", "keep": keep, "show": show, "idle": "Idle", "atk": atk, "n": 1, "scale": 0.72, "tint": tint}
+	var file: String = G.HEROES.get(G.hero_id, G.HEROES.ratybor).file
+	var tr: Dictionary = {"Barbarian": {"1H_Sword": "1H_Axe", "2H_Sword": "2H_Axe", "Badge_Shield": "Barbarian_Round_Shield", "Round_Shield": "Barbarian_Round_Shield", "Rectangle_Shield": "Barbarian_Round_Shield", "Spike_Shield": "Barbarian_Round_Shield", "Knight_Helmet": "Barbarian_Hat", "Knight_Cape": "Barbarian_Cape"},
+		"Rogue_Hooded": {"1H_Sword": "Knife", "2H_Sword": "2H_Crossbow", "Badge_Shield": "Knife_Offhand", "Round_Shield": "Knife_Offhand", "Rectangle_Shield": "Knife_Offhand", "Spike_Shield": "Knife_Offhand", "Knight_Cape": "Rogue_Cape"},
+		"Mage": {"1H_Sword": "1H_Wand", "2H_Sword": "2H_Staff", "Badge_Shield": "Spellbook", "Round_Shield": "Spellbook", "Rectangle_Shield": "Spellbook_open", "Spike_Shield": "Spellbook_open", "Knight_Helmet": "Mage_Hat", "Knight_Cape": "Mage_Cape"}}.get(file, {})
+	for i in keep.size(): keep[i] = tr.get(keep[i], keep[i])
+	for i in show.size(): show[i] = tr.get(show[i], show[i])
+	if file != "Knight": tint = Color.WHITE.lerp(tint, 0.4)
+	return {"kind": "model", "file": file, "keep": keep, "show": show, "idle": "Idle", "atk": atk, "n": 1, "scale": 0.72, "tint": tint}
 
 ## погода на полі бою
 var _wx: Node3D

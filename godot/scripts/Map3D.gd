@@ -110,6 +110,7 @@ func _fog_init() -> void:
 		for i in sv.length(): fog[i] = 1 if sv[i] == "1" else 0
 	if not bool(Snd.cfg.get("fog", true)) or "--pathtest" in OS.get_cmdline_user_args(): fog.fill(1)
 	reveal(castle, 3, false); reveal(hero_pos, 4, false)
+	for v in obj_nodes: obj_nodes[v].visible = explored(v)
 	_fog_build()
 
 func reveal(c: Vector2i, r: int, rebuild := true) -> void:
@@ -138,7 +139,7 @@ func _fog_build() -> void:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
 		var cm := CylinderMesh.new(); cm.top_radius = HR * 1.02; cm.bottom_radius = HR * 1.02; cm.height = 5.0; cm.radial_segments = 6; cm.rings = 1
 		var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.albedo_color = Color(0.03, 0.03, 0.05)
-		cm.material = mt; mm.mesh = cm; fog_mm.multimesh = mm
+		cm.material = mt; mm.mesh = cm; fog_mm.multimesh = mm; fog_mm.material_override = mt
 		fog_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var cells := []
 	for i in fog.size():
@@ -192,7 +193,8 @@ func _fx_setup() -> void:
 		"leaves": col = Color(0.85, 0.6, 0.2, 0.9); sz = 0.1; vel = 1.0; pp.direction = Vector3(0.4, -1, 0.2); pp.spread = 30.0; pp.amount = 60
 	pp.initial_velocity_min = vel * 0.7; pp.initial_velocity_max = vel
 	pp.scale_amount_min = sz * 0.7; pp.scale_amount_max = sz
-	var qm := QuadMesh.new(); qm.size = Vector2(1, 1) if kind != "rain" else Vector2(0.4, 6.0)
+	pp.scale_amount_min = 1.0; pp.scale_amount_max = 1.0
+	var qm := QuadMesh.new(); qm.size = Vector2(sz, sz) if kind != "rain" else Vector2(0.03, 0.7)
 	var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mt.albedo_color = col; mt.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES if kind != "rain" else BaseMaterial3D.BILLBOARD_FIXED_Y
 	if kind == "ash": mt.emission_enabled = true; mt.emission = col
@@ -841,6 +843,7 @@ func resp_of(o: Dictionary) -> int:
 	match o.kind:
 		"foe":
 			if o.get("quest", false): return int(o.get("resp", 0))
+			if o.get("wboss", false): return 0
 			if o.get("rival", false): return 45 * 60
 			if o.kind == "dungeon": return 60 * 60
 			if o.get("boss", false): return 0
@@ -1022,6 +1025,7 @@ func _process(delta: float) -> void:
 		_top_text()
 		_daynight()
 		_world_tick()
+		if _mk_tick % 10 == 0 and not "--pathtest" in OS.get_cmdline_user_args(): _wboss_check()
 		if minimap:
 			minimap.visible = bool(Snd.cfg.minimap) and not (hero_open() or panels_open() or castle_open() or overview_open() or shop_open())
 			minimap.queue_redraw()
@@ -1315,7 +1319,7 @@ func bld_interact(v: Vector2i) -> void:
 		"tavern":
 			_show_panel(head + "У таверні гамірно: тут шукають роботу мандрівні герої, а господар знає, кому потрібна допомога.", [["Завдання (A)", func(): _hide_panel(); _quest_dialog(v, head)], ["Супутники", func(): _hide_panel(); open_comps()], ["Пізніше (B)", _hide_panel]], "beard")
 		"artshop":
-			_show_panel(head + "Крамар пропонує рідкісні артефакти, а також сувої заклинань.", [["Артефакти (A)", func(): _hide_panel(); open_shop("arts")], ["Сувої заклинань", func(): _hide_panel(); open_scrolls()], ["Пізніше (B)", _hide_panel]])
+			_show_panel(head + "Крамар пропонує рідкісні артефакти, а також сувої заклинань.", [["Артефакти (A)", func(): _hide_panel(); open_shop("arts")], ["Торгівля", func(): _hide_panel(); open_trade()], ["Сувої заклинань", func(): _hide_panel(); open_scrolls()], ["Пізніше (B)", _hide_panel]])
 		"unitshop": open_shop("units")
 		"bless":
 			var cost := 80 * _tval()
@@ -1778,6 +1782,8 @@ func open_castle() -> void:
 		var hbc := HBoxContainer.new(); hbc.add_theme_constant_override("separation", 8); vb.add_child(hbc)
 		var bld_b := Button.new(); bld_b.text = "Будівництво замку"; bld_b.custom_minimum_size = Vector2(0, 48); bld_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bld_b.pressed.connect(func(): open_build()); hbc.add_child(bld_b)
+		var ar_b := Button.new(); ar_b.text = "Арена"; ar_b.custom_minimum_size = Vector2(0, 48); ar_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ar_b.pressed.connect(func(): open_arena()); hbc.add_child(ar_b)
 		var close := Button.new(); close.text = "Вийти із замку (B)"; close.custom_minimum_size = Vector2(0, 48); close.size_flags_horizontal = Control.SIZE_EXPAND_FILL; close.pressed.connect(close_castle); hbc.add_child(close)
 	castle_pc.visible = true
 	Snd.say("castle")
@@ -2007,6 +2013,17 @@ func _power(st: Array) -> float:
 func battle_done(key: String, res: String, survivors: Array) -> void:
 	if key.contains(":dunr"):
 		_dun_battle(res, survivors); return
+	if key.begins_with("arena:"):
+		var n := int(key.split(":")[1])
+		if res == "win":
+			G.arena = maxi(G.arena, n)
+			var rg := 300 * n; G.gold += rg
+			var am := "Арена: рівень %d пройдено! +%d золота." % [n, rg]
+			if n % 5 == 0:
+				var rr := RandomNumberGenerator.new(); rr.randomize(); var aid := G.roll_item(mini(10, n / 2 + 1), rr); G.give_item(aid); item_popup(aid, "Нагорода арени")
+			_hint(am)
+		else: _hint("На арені поразка — але бої тут навчальні, військо не гине.")
+		G.save(); refresh(); return
 	var o_v := Vector2i(-1, -1)
 	for v in objs:
 		if objs[v].get("key", "") == key: o_v = v
@@ -2314,6 +2331,55 @@ func cutscene(focus: Vector3, secs := 6.0) -> void:
 	for b2 in _bars:
 		var t4: Tween = b2.create_tween(); t4.tween_property(b2, "modulate:a", 0.0, 0.6); t4.tween_callback(b2.queue_free)
 	_bars = []
+
+func open_arena() -> void:
+	var n := G.arena + 1
+	var st := arena_st(n)
+	var lst := []
+	for a in st: lst.append("%s ×%d" % [Db.U[a[0]].n, int(a[1])])
+	_show_panel("[b][color=#e8c77a]Арена · рівень %d[/color][/b]\nНавчальні бої: військо після бою відновлюється повністю. Кожен рівень важчий; кожен 5-й дає артефакт.\nСуперник: %s\nНагорода: [b]%d[/b] золота. Найкращий результат: %d." % [n, ", ".join(lst), 300 * n, G.arena],
+		[["До бою (A)", func(): _hide_panel(); close_castle(); start_battle.emit("arena:%d" % n, st, "Арена — рівень %d" % n)], ["Пізніше (B)", _hide_panel]], "crossed-swords")
+
+func arena_st(n: int) -> Array:
+	var keys := Db.U.keys().filter(func(t): return int(Db.U[t].price) > 0 and not t in ["captain", "gate", "tower", "boneshot"])
+	var rng := RandomNumberGenerator.new(); rng.seed = 7919 * n
+	var budget := 900.0 * pow(1.28, n)
+	var st := []
+	for i in 3 + mini(2, n / 4):
+		var t: String = keys[rng.randi() % keys.size()]
+		st.append([t, maxi(1, int(budget / 4.0 / maxi(10, int(Db.U[t].price))))])
+	return st
+
+# ---------- торгівля: товари дешевші в одних землях і дорожчі в інших ----------
+const GOODS := {"grain": ["Зерно", 20], "wine": ["Вино", 60], "furs": ["Хутра", 90], "iron": ["Залізо", 70], "spice": ["Прянощі", 140], "gems": ["Самоцвіти", 260]}
+func good_price(g: String, land_i: int) -> int:
+	var rng := RandomNumberGenerator.new(); rng.seed = hash("%s%d" % [g, land_i])
+	return maxi(1, roundi(int(GOODS[g][1]) * rng.randf_range(0.6, 1.6)))
+
+func open_trade() -> void:
+	if dlg and is_instance_valid(dlg): dlg.queue_free()
+	dlg = preload("res://scripts/Menus.gd").new(); add_child(dlg)
+	dlg.build_trade(self)
+
+# ---------- мандрівні боси: раз на годину гри на випадковій землі ----------
+func _wboss_check() -> void:
+	if G.play_t < G.wboss_t or G.land == G.BOSS_LAND: return
+	if G.wboss_t <= 0.0: G.wboss_t = G.play_t + 1800.0; return
+	G.wboss_t = G.play_t + 3600.0
+	var free := []
+	for v in ter:
+		if passable(v) and not objs.has(v) and cube_dist(v, hero_pos) > 6 and cube_dist(v, castle) > 4: free.append(v)
+	if free.is_empty(): return
+	var v: Vector2i = free[randi() % free.size()]
+	var t := int(R.get("t", 0))
+	var bosses := [["Мандрівний велетень", [["giant", 4 + t], ["ogre", 10 + 3 * t]]], ["Король гриболюдів", [["mushroom", 12 + 4 * t], ["cavefrog", 30 + 8 * t]]],
+		["Крижаний дракон-вигнанець", [["frostdragon", 1 + t / 3], ["icewolf", 20 + 6 * t]]], ["Князь вампірів", [["vampire", 8 + 3 * t], ["ghost", 20 + 6 * t]]]]
+	var b: Array = bosses[randi() % bosses.size()]
+	var key := "%d:wboss:%d" % [G.land, int(G.play_t)]
+	objs[v] = {"kind": "foe", "wboss": true, "key": key, "qname": b[0], "st": b[1], "aggro": true, "home": v, "gold": 2000 * (t + 1), "exp": 1500 * (t + 1)}
+	_spawn_obj(v)
+	_hint("На землі з'явився мандрівний бос: «%s»! Він сильний, але скарби в нього щедрі." % b[0]); Snd.sfx("roar")
+	if minimap: minimap.queue_redraw()
 
 func open_journal(tab := "q") -> void:
 	if dlg and is_instance_valid(dlg): dlg.queue_free()

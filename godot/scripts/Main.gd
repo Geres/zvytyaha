@@ -43,6 +43,7 @@ func _build_menu(cc: Control) -> void:
 	_mbtn(vb, "Нова гра", func(): _new_game_dialog())
 	load_btn = _mbtn(vb, "Завантажити", func(): _slots_dialog(false))
 	_mbtn(vb, "Налаштування", func(): open_settings())
+	_mbtn(vb, "Випробування", func(): _trials_dialog())
 	_mbtn(vb, "Тестовий бій", func(): _show_setup())
 	_mbtn(vb, "Вийти", func(): get_tree().quit())
 	var cr := Label.new(); cr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; cr.add_theme_font_size_override("font_size", 13)
@@ -95,6 +96,37 @@ func _play(fresh: bool, si := -1) -> void:
 		G.new_game()
 	_make_map()
 
+# ---------- випробування: бої-головоломки з готовими арміями ----------
+var trial_id := ""
+const TRIALS := [
+	["t1", "Троє проти драконів", "Три загони мають здолати п'ятьох драконів.", 8, [["knight", 40], ["archer", 80], ["priest", 30]], [["greendragon", 2], ["reddragon", 2], ["drake", 4]]],
+	["t2", "Остання застава", "Мала залога проти орди орків.", 6, [["pike", 60], ["xbow", 50], ["monk", 20]], [["orc", 120], ["orcbow", 80], ["grunt", 150], ["troll", 6]]],
+	["t3", "Нічний жах", "Нежить у темряві: навіть стіни не врятують.", 10, [["paladin", 25], ["templar", 20], ["inquis", 30]], [["vampire", 20], ["lich", 6], ["graveknight", 60], ["ghost", 40]]],
+	["t4", "Північна буря", "Північні велетні сунуть з гір.", 12, [["dwarf", 80], ["runelord", 10], ["ballista", 4]], [["frostgiant", 6], ["yeti", 12], ["mammoth", 4], ["icewolf", 50]]],
+	["t5", "Без жодного стрільця", "Лише піхота проти стрільців з укриттів.", 9, [["sword", 120], ["cav", 30], ["royalguard", 10]], [["elf", 120], ["ranger", 60], ["xbow", 80]]],
+	["t6", "Брама безодні", "Генеральна битва з демонами.", 18, [["paladin", 40], ["griffin", 30], ["mage", 40], ["templar", 30], ["golddragon", 1]], [["pitlord", 5], ["demon", 30], ["hellcaster", 25], ["cerberus", 20]]]]
+
+func _trials_dialog() -> void:
+	var d := _dialog()
+	d._title("Випробування")
+	d._text("Окремі бої з готовими арміями — без впливу на вашу пригоду. Пройдені позначено зіркою.", 16)
+	var done: Dictionary = Snd.cfg.get("trials", {})
+	for t in TRIALS:
+		var b: Button = d._btn("%s %s — %s (герой %d рівня)" % ["★" if done.has(t[0]) else "☆", t[1], t[2], t[3]], func():
+			d.queue_free(); _start_trial(t))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 15)
+	d._btn("Назад", func(): d.queue_free())
+	d._focus_first()
+
+func _start_trial(t: Array) -> void:
+	trial_id = t[0]
+	setup_box.get_parent().get_parent().visible = false; menu_bg.visible = false
+	_hero_stats(int(t[3])); battle.hb = {}; battle.ranks = {}; battle.weather = ""; battle.foe_hero = 0; battle.siege = false
+	battle.visible = true; battle.set_world(true)
+	Db.apply_biome(battle.view, ["meadow", "forest", "dead", "snow", "hills", "volcano"][TRIALS.find(t) % 6])
+	Snd.music("battle2")
+	battle.start(t[4], t[5], "Випробування: " + t[1])
+
 func _crash_note() -> void:
 	if not Snd.crashed: return
 	Snd.crashed = false
@@ -115,7 +147,7 @@ func _new_game_dialog() -> void:
 		G.slot = 0
 		for i in 3:
 			if not FileAccess.file_exists(G.SLOTS[i]): G.slot = i; break
-		G.hclass = x.cls; G.diff = x.diff
+		G.hclass = x.cls; G.diff = x.diff; G.hero_id = str(x.get("hero", "ratybor"))
 		G.new_game(); _make_map())
 	d.closed.connect(func(): cont_btn.grab_focus() if not cont_btn.disabled else null)
 
@@ -349,6 +381,8 @@ func _build_setup() -> void:
 		_balance.call_deferred()
 	if "--siegetest" in OS.get_cmdline_user_args():
 		_siegetest.call_deferred()
+	if "--newshot4" in OS.get_cmdline_user_args():
+		_newshot4.call_deferred()
 	if "--newshot3" in OS.get_cmdline_user_args():
 		_newshot3.call_deferred()
 
@@ -416,6 +450,29 @@ func _siegetest() -> void:
 	print("SIEGE ", res, " forts ", G.forts, " gold ", G.gold, " bag ", G.bag.size(), " fortobj ", map.objs.get(fv, {}).get("kind", "-"))
 	G.play_t += 700.0; map._world_tick()
 	print("INCOME gold ", G.gold)
+	get_tree().quit()
+
+func _newshot4() -> void:
+	await get_tree().create_timer(0.3).timeout
+	_new_game_dialog(); dlg._hero = "zoryana"; dlg._upd_ng(); await _snap("m_newgame"); dlg.queue_free()
+	_trials_dialog(); await _snap("m_trials"); dlg.queue_free()
+	G.slot = 1; G.hero_id = "bohdana"; G.new_game(); G.gold = 9000; G.lvl = 6
+	G.ux["sword"] = 500
+	G.land = 3; G.visited[3] = true
+	_make_map(); await get_tree().create_timer(2.0).timeout; map._hide_panel()
+	print("FOG hidden ", map.fog.count(0), " shown objs ", map.obj_nodes.values().filter(func(n): return n.visible).size(), "/", map.obj_nodes.size())
+	await _snap("m_fog")
+	map.open_castle(); await get_tree().create_timer(0.3).timeout
+	map.castle_list.get_parent().scroll_vertical = 2000; await _snap("m_elite"); map.close_castle()
+	map.open_arena(); await _snap("m_arena"); map._hide_panel()
+	map.open_trade(); await _snap("m_trade"); map.dlg.queue_free()
+	G.seen["griffin"] = true
+	var d2 = preload("res://scripts/Menus.gd").new(); map.add_child(d2); d2.build_viewer(map, "griffin"); await get_tree().create_timer(0.8).timeout; await _snap("m_viewer"); d2.queue_free()
+	G.wboss_t = 1.0; G.play_t = 5.0; map._wboss_check()
+	var wb := 0
+	for v in map.objs: if map.objs[v].get("wboss", false): wb += 1
+	print("WBOSS ", wb)
+	map.open_hero(); await get_tree().create_timer(0.5).timeout; await _snap("m_hero")
 	get_tree().quit()
 
 func _newshot3() -> void:
@@ -1011,6 +1068,11 @@ func _on_finished(_res: String) -> void:
 	menu_bg.visible = true
 	setup_box.get_parent().get_parent().visible = true
 	Snd.music("menu")
+	if trial_id != "":
+		var tr := trial_id; trial_id = ""
+		if _res == "win":
+			var t2: Dictionary = Snd.cfg.get("trials", {}); t2[tr] = true; Snd.cfg.trials = t2; Snd.save_cfg()
+		_show_menu(); _trials_dialog()
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and (e.keycode == KEY_F11 or (e.keycode == KEY_ENTER and e.alt_pressed)):

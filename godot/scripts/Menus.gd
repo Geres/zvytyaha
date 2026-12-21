@@ -45,12 +45,19 @@ func _focus_first() -> void:
 
 # ---------- нова гра ----------
 var _cls := "warrior"
+var _hero := "ratybor"
+var _hero_btns := {}
 var _diff := 1
 var _cls_btns := {}
 var _diff_btns: Array = []
 var _ds: RichTextLabel
 func build_new_game() -> void:
 	_title("Нова гра")
+	var l0 := Label.new(); l0.text = "Герой"; l0.add_theme_color_override("font_color", GOLD); box.add_child(l0)
+	var hb0 := HBoxContainer.new(); hb0.add_theme_constant_override("separation", 8); box.add_child(hb0)
+	for k in G.HEROES:
+		var hbt := _btn(G.HEROES[k].n, func(): _hero = k; _upd_ng(), hb0); hbt.toggle_mode = true; hbt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_hero_btns[k] = hbt
 	var l1 := Label.new(); l1.text = "Клас героя"; l1.add_theme_color_override("font_color", GOLD); box.add_child(l1)
 	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 8); box.add_child(hb)
 	for k in G.CLASSES:
@@ -66,16 +73,17 @@ func build_new_game() -> void:
 	_ds = _text("")
 	_ds.custom_minimum_size = Vector2(600, 96)
 	var hb3 := HBoxContainer.new(); hb3.add_theme_constant_override("separation", 8); box.add_child(hb3)
-	var go := _btn("Почати пригоду", func(): chosen.emit({"cls": _cls, "diff": _diff}); queue_free(), hb3); go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var go := _btn("Почати пригоду", func(): chosen.emit({"cls": _cls, "diff": _diff, "hero": _hero}); queue_free(), hb3); go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var bk := _btn("Назад", _close, hb3); bk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_upd_ng()
 	go.call_deferred("grab_focus")
 
 func _upd_ng() -> void:
 	for k in _cls_btns: _cls_btns[k].button_pressed = k == _cls
+	for k in _hero_btns: _hero_btns[k].button_pressed = k == _hero
 	for i in 3: _diff_btns[i].button_pressed = i == _diff
 	var dd: String = ["Вороги слабші на 30%. Для знайомства з грою.", "Збалансована гра.", "Вороги сильніші на 35%. Для досвідчених полководців."][_diff]
-	_ds.text = "[b][color=#e8c77a]%s.[/color][/b] %s\n[b][color=#e8c77a]%s.[/color][/b] %s\n[color=#9c917c]Сила ворогів також зростає, коли рівень героя випереджає землю.[/color]" % [G.CLASSES[_cls].n, G.CLASSES[_cls].ds, G.DIFF_N[_diff], dd]
+	_ds.text = "[b][color=#e8c77a]%s.[/color][/b] %s [i]%s[/i]\n" % [G.HEROES[_hero].n, G.HEROES[_hero].bio, G.HEROES[_hero].ab] + "[b][color=#e8c77a]%s.[/color][/b] %s\n[b][color=#e8c77a]%s.[/color][/b] %s\n[color=#9c917c]Сила ворогів також зростає, коли рівень героя випереджає землю.[/color]" % [G.CLASSES[_cls].n, G.CLASSES[_cls].ds, G.DIFF_N[_diff], dd]
 
 # ---------- слоти ----------
 func build_slots(saving: bool) -> void:
@@ -186,6 +194,9 @@ func build_journal(map, tab := "q") -> void:
 				for a in u.ab:
 					if Db.ABL.has(a): ab.append(Db.ABL[a][0])
 				_rt(vb, "[b][color=#e8c77a]%s[/color][/b]  здоров'я %d · атака %d · захист %d · шкода %d–%d · швидкість %d%s\n[color=#bfb39a]%s[/color]%s" % [u.n, int(u.hp), int(u.a), int(u.d), int(u.dmg[0]), int(u.dmg[1]), int(u.sp), (" · постріли %d" % int(u.shots)) if int(u.shots) > 0 else "", ", ".join(ab), ("\n[i]%s[/i]" % u.lore) if u.has("lore") else ""], 14)
+				var vbtn := Button.new(); vbtn.text = "Подивитися в 3D"; vbtn.custom_minimum_size = Vector2(180, 34); vb.add_child(vbtn)
+				var tt: String = t
+				vbtn.pressed.connect(func(): var d2 = get_script().new(); get_parent().add_child(d2); d2.build_viewer(map, tt))
 		"m":
 			_rt(vb, "[color=#bfb39a]Медалей: %d з %d. Кожна дає +1%% золота і +5 лідерства.[/color]" % [G.medals.size(), G.MEDALS.size()])
 			for m in G.MEDALS:
@@ -325,3 +336,49 @@ func build_build(map) -> void:
 		b.disabled = mx or G.gold < cost
 	_btn("Закрити (B)", _close)
 	_focus_first()
+
+# ---------- торгівля ----------
+func build_trade(map) -> void:
+	_title("Торгівля")
+	_text("Ціни на товари різні в кожній землі. Купуйте там, де дешево, і продавайте там, де дорого. Золото: [b]%d[/b]" % G.gold)
+	var vb := _scroll(380)
+	for g in map.GOODS:
+		var pr: int = map.good_price(g, G.land); var base: int = int(map.GOODS[g][1])
+		var have := int(G.cargo.get(g, 0))
+		var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 8); vb.add_child(hb)
+		var l := RichTextLabel.new(); l.bbcode_enabled = true; l.fit_content = true; l.custom_minimum_size = Vector2(300, 0)
+		var tag := "[color=#8fe08a]дешево[/color]" if pr < base * 0.85 else ("[color=#ff8a7a]дорого[/color]" if pr > base * 1.15 else "звичайна ціна")
+		l.text = "[b]%s[/b] — %d зол. (%s)\nу возі: %d" % [map.GOODS[g][0], pr, tag, have]; hb.add_child(l)
+		for opt in [["Купити 10", 10], ["Продати все", -1]]:
+			var b := Button.new(); b.text = opt[0]; b.custom_minimum_size = Vector2(130, 42); hb.add_child(b)
+			var n: int = opt[1]
+			if n > 0: b.disabled = G.gold < pr * n
+			else: b.disabled = have == 0
+			b.pressed.connect(func():
+				if n > 0: G.gold -= pr * n; G.cargo[g] = have + n; Snd.sfx("coin")
+				else: G.gold += pr * have; G.cargo.erase(g); Snd.sfx("coin"); map._hint("Продано за %d золота." % (pr * have))
+				G.save(); map.refresh(); _rebuild(func(): build_trade(map)))
+	_btn("Закрити (B)", _close)
+	_focus_first()
+
+# ---------- 3D-перегляд істоти ----------
+var _spin: Node3D
+func build_viewer(map, t: String) -> void:
+	var u: Dictionary = Db.U[t]
+	_title(u.n)
+	var svc := SubViewportContainer.new(); svc.custom_minimum_size = Vector2(620, 340); svc.stretch = true; box.add_child(svc)
+	var sv := SubViewport.new(); sv.own_world_3d = true; sv.transparent_bg = false; svc.add_child(sv)
+	var env := WorldEnvironment.new(); var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color("#1a1610")
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color(0.45, 0.42, 0.38); env.environment = e; sv.add_child(env)
+	var lt := DirectionalLight3D.new(); lt.rotation_degrees = Vector3(-45, 30, 0); sv.add_child(lt)
+	var cam := Camera3D.new(); cam.position = Vector3(0, 1.6, 4.2); cam.rotation_degrees = Vector3(-14, 0, 0); sv.add_child(cam); cam.current = true
+	_spin = Node3D.new(); sv.add_child(_spin)
+	var m: Node3D = map.bview._make_model(map.bview._model(t)); _spin.add_child(m)
+	_spin.scale = Vector3.ONE * (1.6 if map.bview._model(t).get("beast", false) else 2.2)
+	var ab := []
+	for a in u.ab: if Db.ABL.has(a): ab.append("[b]%s[/b] — %s" % [Db.ABL[a][0], Db.ABL[a][1]])
+	_text("здоров'я %d · атака %d · захист %d · шкода %d–%d · швидкість %d%s\n%s\n[i]%s[/i]" % [int(u.hp), int(u.a), int(u.d), int(u.dmg[0]), int(u.dmg[1]), int(u.sp), (" · постріли %d" % int(u.shots)) if int(u.shots) > 0 else "", "\n".join(ab), u.get("lore", "")], 15)
+	_btn("Закрити (B)", _close)
+
+func _process(delta: float) -> void:
+	if _spin and is_instance_valid(_spin): _spin.rotation.y += delta * 0.8

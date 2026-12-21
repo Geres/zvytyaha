@@ -6,6 +6,11 @@ const SLOTS := ["user://zvytyaha_save.json", "user://zvytyaha_save2.json", "user
 var slot := 0                 # 0..2 — ручні слоти, 3 — автозбереження
 var diff := 1                 # складність 0 легка, 1 звичайна, 2 важка
 var hclass := "warrior"       # клас героя
+var hero_id := "ratybor"      # обраний герой
+var arena := 0                # найкращий пройдений рівень арени
+var trials := {}              # пройдені випробування
+var cargo := {}               # товари: id -> кількість
+var wboss_t := 0.0            # коли з'явиться мандрівний бос
 var tut := {}                 # показані підказки навчання
 var captured := {}            # ключ будівлі -> true, захоплено суперником
 var book := {}                # заклинання, вивчені із сувоїв
@@ -159,7 +164,7 @@ func save() -> void:
 	if f == null:
 		return
 	f.store_string(JSON.stringify({"land": land, "gold": gold, "lvl": lvl, "exp": exp, "lead": lead, "army": army,
-		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "sk": sk, "sp": sp, "hsp": hsp, "qlist": quests, "qn": qn, "bld_t": bld_t, "shops": shops, "blessing": blessing, "well_mana": well_mana, "diff": diff, "hclass": hclass, "tut": tut, "captured": captured, "book": book, "story": story, "won": won, "stats": stats, "comps": comps, "wife": wife, "kids": kids, "kid_t": kid_t, "spirit": spirit, "spirit_xp": spirit_xp, "ship": ship, "ngp": ngp, "medals": medals, "seen": seen, "event": event, "forts": forts, "build": build, "build_t": build_t, "karma": karma, "ending": ending, "fogs": fogs, "v": 2}))
+		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "sk": sk, "sp": sp, "hsp": hsp, "qlist": quests, "qn": qn, "bld_t": bld_t, "shops": shops, "blessing": blessing, "well_mana": well_mana, "diff": diff, "hclass": hclass, "hero_id": hero_id, "arena": arena, "trials": trials, "cargo": cargo, "wboss_t": wboss_t, "tut": tut, "captured": captured, "book": book, "story": story, "won": won, "stats": stats, "comps": comps, "wife": wife, "kids": kids, "kid_t": kid_t, "spirit": spirit, "spirit_xp": spirit_xp, "ship": ship, "ngp": ngp, "medals": medals, "seen": seen, "event": event, "forts": forts, "build": build, "build_t": build_t, "karma": karma, "ending": ending, "fogs": fogs, "v": 2}))
 
 func load_game(si := -1) -> bool:
 	if si < 0: si = latest_slot()
@@ -240,7 +245,7 @@ func load_game(si := -1) -> bool:
 		for a in sh.get("units", []): un.append([str(a[0]), int(a[1])])
 		shops[int(k)] = {"t": float(sh.get("t", 0)), "arts": sh.get("arts", []), "units": un}
 	blessing = int(j.get("blessing", 0)); well_mana = int(j.get("well_mana", 0))
-	diff = int(j.get("diff", 1)); hclass = str(j.get("hclass", "warrior")); tut = j.get("tut", {}); captured = j.get("captured", {}); book = j.get("book", {})
+	diff = int(j.get("diff", 1)); hclass = str(j.get("hclass", "warrior")); hero_id = str(j.get("hero_id", "ratybor")); arena = int(j.get("arena", 0)); trials = j.get("trials", {}); cargo = j.get("cargo", {}); wboss_t = float(j.get("wboss_t", 0)); tut = j.get("tut", {}); captured = j.get("captured", {}); book = j.get("book", {})
 	story = int(j.get("story", 0)); won = bool(j.get("won", false)); stats = j.get("stats", {"wins": 0, "kills": 0})
 	comps = j.get("comps", []); wife = str(j.get("wife", "")); kids = int(j.get("kids", 0)); kid_t = float(j.get("kid_t", 0))
 	spirit = int(j.get("spirit", 0)); spirit_xp = int(j.get("spirit_xp", 0)); ship = bool(j.get("ship", false)); ngp = int(j.get("ngp", 0))
@@ -321,6 +326,8 @@ func bonus() -> Dictionary:
 	for k in sb: b[k] = float(b.get(k, 0.0)) + float(sb[k])
 	var cl: Dictionary = CLASSES.get(hclass, CLASSES.warrior)
 	b.gold += float(cl.get("gold", 0.0))
+	var hh: Dictionary = HEROES.get(hero_id, HEROES.ratybor)
+	for k in hh.fx: b[k] = float(b.get(k, 0.0)) + float(hh.fx[k])
 	for c in comps:
 		if COMPS.has(c):
 			for k in COMPS[c].fx: b[k] = float(b.get(k, 0.0)) + float(COMPS[c].fx[k])
@@ -448,6 +455,13 @@ func set_ds(su: String) -> String:
 	var fxn: String = ("+" if d[1] in ["atk", "def"] else "") + str(FXN.get(d[1], d[1] + " %s"))
 	var v3: String = (str(roundi(float(d[2]) * 100)) if float(d[2]) < 1.0 else str(d[2])); var v5: String = (str(roundi(float(d[3]) * 100)) if float(d[3]) < 1.0 else str(d[3]))
 	return "Набір «%s»: 3 речі — %s, 5 речей — %s" % [d[0], fxn % v3, fxn % v5]
+
+# ---------- герої на вибір ----------
+const HEROES := {
+	"ratybor": {"n": "Ратибор", "file": "Knight", "bio": "Королівський лицар із прикордонної фортеці. Ніколи не відступає.", "ab": "Залізна воля: +2 захисту всім військам.", "fx": {"def": 2}},
+	"zoryana": {"n": "Зоряна", "file": "Rogue_Hooded", "bio": "Мисливиця з лісових хуторів, що влучає в око білці за сто кроків.", "ab": "Око мисливиці: стрільці завдають +15% шкоди, крит +5%.", "fx": {"rng": 0.15, "crit": 0.05}},
+	"vseslav": {"n": "Всеслав", "file": "Mage", "bio": "Учень волхвів, що пізнав таємниці старих рун.", "ab": "Рунна мудрість: +2 інтелекту, +10 мани.", "fx": {"int": 2, "mana": 10}},
+	"bohdana": {"n": "Богдана", "file": "Barbarian", "bio": "Ватажок північних дружин. Її бойовий клич чути за милю.", "ab": "Лють півночі: +1 атаки всім військам, шкода героя +20%.", "fx": {"atk": 1, "hdmg": 0.2}}}
 
 # ---------- класи героя ----------
 const CLASSES := {
