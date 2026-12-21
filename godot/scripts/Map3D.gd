@@ -88,11 +88,64 @@ func _ready() -> void:
 	_update_camera(true)
 	_refresh_markers()
 	refresh()
+	_fog_init()
 	_fx_setup()
 	minimap = preload("res://scripts/Minimap.gd").new(); minimap.map = self; add_child(minimap)
 	minimap.visible = bool(Snd.cfg.minimap)
 	Snd.changed.connect(_on_cfg)
 	_story.call_deferred()
+
+# ---------- туман війни ----------
+var fog := PackedByteArray()
+var fog_mm: MultiMeshInstance3D
+func explored(v: Vector2i) -> bool:
+	if fog.is_empty() or not bool(Snd.cfg.get("fog", true)): return true
+	var i := v.y * MW + v.x
+	return i < 0 or i >= fog.size() or fog[i] == 1
+
+func _fog_init() -> void:
+	fog.resize(MW * MH); fog.fill(0)
+	var sv: String = str(G.get("fogs").get(str(G.land), "")) if G.get("fogs") != null else ""
+	if sv.length() == MW * MH:
+		for i in sv.length(): fog[i] = 1 if sv[i] == "1" else 0
+	if not bool(Snd.cfg.get("fog", true)) or "--pathtest" in OS.get_cmdline_user_args(): fog.fill(1)
+	reveal(castle, 3, false); reveal(hero_pos, 4, false)
+	_fog_build()
+
+func reveal(c: Vector2i, r: int, rebuild := true) -> void:
+	if fog.is_empty(): return
+	var ch := false
+	for y in range(maxi(0, c.y - r - 1), mini(MH, c.y + r + 2)):
+		for x in range(maxi(0, c.x - r - 1), mini(MW, c.x + r + 2)):
+			var v := Vector2i(x, y); var i := y * MW + x
+			if fog[i] == 0 and cube_dist(v, c) <= r:
+				fog[i] = 1; ch = true
+				if obj_nodes.has(v): obj_nodes[v].visible = true
+	if ch:
+		var st := ""
+		for b in fog: st += "1" if b == 1 else "0"
+		G.fogs[str(G.land)] = st
+		if rebuild: _fog_build()
+
+func reveal_all() -> void:
+	fog.fill(1); reveal(castle, 1)
+	for v in obj_nodes: obj_nodes[v].visible = true
+	_fog_build()
+
+func _fog_build() -> void:
+	if fog_mm == null:
+		fog_mm = MultiMeshInstance3D.new(); world.add_child(fog_mm)
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
+		var cm := CylinderMesh.new(); cm.top_radius = HR * 1.02; cm.bottom_radius = HR * 1.02; cm.height = 5.0; cm.radial_segments = 6; cm.rings = 1
+		var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.albedo_color = Color(0.03, 0.03, 0.05)
+		cm.material = mt; mm.mesh = cm; fog_mm.multimesh = mm
+		fog_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var cells := []
+	for i in fog.size():
+		if fog[i] == 0: cells.append(Vector2i(i % MW, i / MW))
+	fog_mm.multimesh.instance_count = cells.size()
+	for k in cells.size():
+		fog_mm.multimesh.set_instance_transform(k, Transform3D(Basis(Vector3.UP, PI / 6), hex_pos(cells[k]) + Vector3(0, 2.4, 0)))
 
 func _story() -> void:
 	if "--pathtest" in OS.get_cmdline_user_args() or OS.get_cmdline_user_args().size() > 0 and not "--storyshot" in OS.get_cmdline_user_args(): return
@@ -252,7 +305,7 @@ func _ai_tick() -> void:
 	if caught.x >= 0:
 		var o2: Dictionary = objs[caught]
 		var g2: Dictionary = foe_group(o2)
-		Snd.sfx("roar")
+		Snd.sfx("roar"); Snd.say("ambush")
 		_show_panel("[b][color=#ff8a7a]Засідка![/color][/b]\n«%s» наздогнали вас — бою не уникнути!" % g2.n, [["До бою! (A)", func(): _hide_panel(); start_battle.emit(o2.key, g2.st, "%s — %s" % [R.name, g2.n])]])
 	if minimap: minimap.queue_redraw()
 
@@ -914,6 +967,7 @@ func _spawn_obj(v: Vector2i) -> void:
 			lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; lbl.modulate = Color("#ffd8d0"); lbl.outline_size = 10; lbl.outline_modulate = Color(0, 0, 0, 0.8)
 			lbl.position = Vector3(0, 2.3 if not o.get("guard", false) else 2.6, 0); lbl.no_depth_test = true; root.add_child(lbl)
 	obj_nodes[v] = root
+	if not explored(v): root.visible = false
 
 # світловий стовп і напис над важливими знахідками, щоб їх було видно здалеку
 func _beacon(root: Node3D, col: Color, h: float, text: String) -> void:
@@ -1094,10 +1148,11 @@ func go_to(v: Vector2i) -> void:
 		Snd.sfx("step", 0.35, 0.15)
 		await tw.finished
 		hero_pos = step
+		reveal(step, 4)
 		G.hero = hero_pos; G.pos[G.land] = [step.x, step.y]
 		if o != null and not G.done.has(o.get("key", "~")):
 			if o.kind == "chest":
-				Snd.sfx("lock"); Snd.sfx("coin")
+				Snd.sfx("lock"); Snd.sfx("coin"); Snd.say("chest")
 				if o.get("sea", false):
 					var srng := RandomNumberGenerator.new(); srng.randomize()
 					var sid := G.roll_item(int(R.get("t", 0)) + 2, srng); G.give_item(sid); item_popup(sid, "Затонулий скарб")
@@ -1111,7 +1166,7 @@ func go_to(v: Vector2i) -> void:
 				_quest_note(G.quest_progress("chest", G.land))
 				_hint(msg2)
 			elif o.kind == "art":
-				Snd.sfx("gem")
+				Snd.sfx("gem"); Snd.say("artifact")
 				G.give_item(o.item); G.clear(o.key); _remove_obj(step)
 				item_popup(o.item, "Легендарний артефакт!")
 				_hint("Легендарний артефакт: %s! Відкрийте вікно героя (I), щоб вдягнути." % G.item(o.item).n)
@@ -1177,7 +1232,7 @@ func _interact(v: Vector2i) -> void:
 				_show_panel(info + "\n[color=#ff8a7a]Портал охороняє загін — спершу переможіть його.[/color]", [["Гаразд (A)", _hide_panel]])
 			else:
 				_show_panel(info, [["Перейти (A)", func():
-					_hide_panel(); G.from_land = G.land; G.land = to; Snd.sfx("magic")
+					_hide_panel(); G.from_land = G.land; G.land = to; Snd.sfx("magic"); Snd.say("portal")
 					if G.skr("tax") > 0: G.gold += 40 * G.skr("tax") * (int(Db.REGS[to].get("t", 0)) + 1)
 					G.save(); travel.emit(to)], ["Залишитись (B)", _hide_panel]])
 		"bld":
@@ -1297,7 +1352,7 @@ func bld_interact(v: Vector2i) -> void:
 					G.gold += sum; G.save(); _hide_panel(); refresh(); _hint("Продано речей: %d, +%d золота." % [junk.size(), sum])],
 				 ["Покращити", func(): _hide_panel(); open_hero()], ["Переплавити 3→1", func(): _hide_panel(); open_forge()], ["Пізніше (B)", _hide_panel]], "anvil-impact")
 		"tower":
-			_show_panel(head + "З вежі видно всю землю: ворогів, скарби й портали. Маг-відлюдник продає сувої заклинань.", [["Подивитись (A)", func(): _hide_panel(); open_overview()], ["Сувої заклинань", func(): _hide_panel(); open_scrolls()], ["Пізніше (B)", _hide_panel]])
+			_show_panel(head + "З вежі видно всю землю: ворогів, скарби й портали. Маг-відлюдник продає сувої заклинань.", [["Подивитись (A)", func(): _hide_panel(); reveal_all(); open_overview()], ["Сувої заклинань", func(): _hide_panel(); open_scrolls()], ["Пізніше (B)", _hide_panel]])
 
 # ---------- квести ----------
 const QTYPES := ["hunt", "treasure", "letter", "kills", "chests", "flags", "guard"]
@@ -1320,7 +1375,7 @@ func _quest_dialog(v: Vector2i, head: String) -> void:
 		_show_panel(head + "«Поки що все спокійно, допомога не потрібна.»", [["Гаразд (A)", _hide_panel]]); return
 	var greet: Array = ["«Слава богам, ви тут!»", "«Пане, ви наша остання надія.»", "«Кажуть, ви не боїтеся труднощів…»", "«Допоможіть, і не пошкодуєте!»"]
 	_show_panel(head + "%s\n[b]%s[/b]\n%s\n%s" % [greet[absi(hash(nq.id)) % greet.size()], nq.title, nq.desc, _reward_txt(nq.reward)],
-		[["Допомогти (A)", func(): G.karma += 1; _accept(nq); _hide_panel()],
+		[["Допомогти (A)", func(): G.karma += 1; _accept(nq); _hide_panel(); Snd.say("quest")],
 		 ["Вимагати більше (+40% золота)", func():
 			nq.reward.gold = int(int(nq.reward.gold) * 1.4); G.karma -= 1; _accept(nq); _hide_panel()
 			_hint("Мешканець неохоче погоджується на вашу ціну.")],
@@ -1725,6 +1780,7 @@ func open_castle() -> void:
 		bld_b.pressed.connect(func(): open_build()); hbc.add_child(bld_b)
 		var close := Button.new(); close.text = "Вийти із замку (B)"; close.custom_minimum_size = Vector2(0, 48); close.size_flags_horizontal = Control.SIZE_EXPAND_FILL; close.pressed.connect(close_castle); hbc.add_child(close)
 	castle_pc.visible = true
+	Snd.say("castle")
 	_fill_castle()
 
 func close_castle() -> void:
@@ -1770,6 +1826,42 @@ func dismiss(t: String) -> void:
 	_hint("Загін «%s» розпущено." % Db.U[t].n)
 	_fill_castle(); refresh()
 
+# ---------- елітні загони: досвідчений загін можна переозброїти в сильніший ----------
+const UPG := {"militia": "sword", "sword": "knight", "knight": "paladin", "archer": "xbow", "priest": "monk", "monk": "templar", "pike": "halberd",
+	"halberd": "royalguard", "scout": "elf", "dwarf": "ironguard", "ironguard": "runelord", "grunt": "orc", "orc": "orcchamp", "goblin": "grunt",
+	"skeleton": "graveknight", "barbarian": "dberserk", "cav": "royalguard", "elf": "ranger", "lizard": "lizthrow"}
+func upg_cost(t: String, n: int) -> int:
+	return maxi(50, int((int(Db.U[UPG[t]].price) - int(Db.U[t].price)) * n * 0.8))
+
+func _fill_elite() -> void:
+	var any := false
+	for a in G.army:
+		var t: String = a[0]
+		if not UPG.has(t) or not Db.U.has(UPG[t]): continue
+		if not any:
+			var h := Label.new(); h.text = "Елітні загони — досвідчений загін (ранг II і вище) можна переозброїти в сильніший"; h.add_theme_color_override("font_color", Color("#e8c77a")); castle_list.add_child(h)
+			any = true
+		var nt: String = UPG[t]
+		var n := mini(int(a[1]), max_of(nt))
+		var cost := upg_cost(t, n)
+		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); castle_list.add_child(row)
+		var ic := TextureRect.new(); ic.texture = Db.fig_tex(nt, "me"); ic.custom_minimum_size = Vector2(48, 48); ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; row.add_child(ic)
+		var l := RichTextLabel.new(); l.bbcode_enabled = true; l.fit_content = true; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.add_theme_font_size_override("normal_font_size", 15)
+		l.text = "%s ×%d → [b]%s[/b] ×%d   [color=#bfb39a]ранг загону: %s[/color]" % [Db.U[t].n, int(a[1]), Db.U[nt].n, n, G.RANKS[G.rank_of(t)][0]]
+		row.add_child(l)
+		var b := Button.new(); b.text = "Покращити · %d" % cost; b.custom_minimum_size = Vector2(200, 46)
+		b.disabled = G.rank_of(t) < 1 or G.gold < cost or n < 1
+		b.pressed.connect(func():
+			G.gold -= cost; a[0] = nt; a[1] = n; G.ux[nt] = maxi(int(G.ux.get(nt, 0)), int(G.ux.get(t, 0)) / 2)
+			var merged := []
+			for x in G.army:
+				var hit := false
+				for y in merged: if y[0] == x[0]: y[1] = int(y[1]) + int(x[1]); hit = true
+				if not hit: merged.append([x[0], int(x[1])])
+			G.army = merged
+			Snd.sfx("metal"); _hint("Загін переозброєно: %s!" % Db.U[nt].n); _fill_castle(); refresh())
+		row.add_child(b)
+
 func _fill_castle(focus_t := "") -> void:
 	castle_head.text = "[b][color=#e8c77a]%s · найм, гарнізон і казарма[/color][/b]\nЗолото: [b]%d[/b]   Лідерство: [b]%d[/b]   Загонів: [b]%d/%d[/b]\n[color=#bfb39a]Кількість кожного загону обмежена лідерством героя. Ціна вказана за одного воїна.[/color]" % [R.castle, G.gold, G.lead_total(), G.army.size(), G.max_stacks()]
 	for c in castle_list.get_children(): c.queue_free()
@@ -1805,6 +1897,7 @@ func _fill_castle(focus_t := "") -> void:
 		var l := Label.new(); l.text = "%s ×%d (найнято деінде)" % [Db.U[a[0]].n, int(a[1])]; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(l)
 		var d := Button.new(); d.text = "Розпустити"; d.custom_minimum_size = Vector2(120, 46); d.disabled = G.army.size() <= 1
 		var tt: String = a[0]; d.pressed.connect(func(): dismiss(tt)); row.add_child(d)
+	_fill_elite()
 	_fill_garrison()
 	_fill_training()
 	await get_tree().process_frame
@@ -1934,6 +2027,7 @@ func battle_done(key: String, res: String, survivors: Array) -> void:
 		G.stats.wins = int(G.stats.get("wins", 0)) + 1; G.stats.kills = int(G.stats.get("kills", 0)) + last_killed
 		var lvl0 := G.lvl
 		msg = "Перемога! +%d золота, +%d досвіду.%s" % [wg, wx, G.add_exp(wx)]
+		if G.lvl > lvl0: Snd.say("levelup")
 		if G.lvl > lvl0: _tip("level", "Новий рівень! Відкрийте «Навички» (K), щоб вивчити нові вміння, і «Героя» (I), щоб подивитися на зрослі характеристики.")
 		var spm := G.spirit_add(wx / 4)
 		if spm != "": msg += spm

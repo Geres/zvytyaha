@@ -22,11 +22,13 @@ func _draw() -> void:
 		var t: String = map.ter[v]
 		var c: Color = TC.get(t, TC.g)
 		if map.road.has(v): c = Color("#b8a070")
+		if not map.explored(v): c = Color(0.04, 0.04, 0.06)
 		draw_rect(Rect2(_cell_pos(v) - Vector2(CS, CS * 0.9) * 0.5, Vector2(CS, CS * 0.9)), c)
 	for v in map.objs:
 		var o: Dictionary = map.objs[v]
 		if o.has("key") and G.done.has(o.key): continue
 		if o.kind == "foe" and not map.quest_active(o): continue
+		if not map.explored(v): continue
 		var p := _cell_pos(v)
 		match o.kind:
 			"foe":

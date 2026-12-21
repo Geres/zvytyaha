@@ -6,7 +6,7 @@ const MUS := "res://assets/audio/music/"
 const SFX := "res://assets/audio/sfx/"
 
 signal changed
-var cfg := {"music": 0.6, "sfx": 0.8, "speed": 1.0, "fullscreen": true, "shadows": true, "minimap": true, "weather": true, "tips": true, "eco": false, "fastwalk": false, "keys": {}, "gh_token": "", "gist": ""}
+var cfg := {"music": 0.6, "sfx": 0.8, "speed": 1.0, "fullscreen": true, "shadows": true, "minimap": true, "weather": true, "tips": true, "eco": false, "fastwalk": false, "fog": true, "voice": 0.9, "keys": {}, "gh_token": "", "gist": ""}
 var _a: AudioStreamPlayer
 var _b: AudioStreamPlayer
 var _cur := ""
@@ -15,8 +15,15 @@ var _cache := {}
 var _last := {}
 var _stinger: AudioStreamPlayer
 
+var crashed := false
+const FLAG := "user://running.flag"
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if OS.get_cmdline_user_args().is_empty():
+		crashed = FileAccess.file_exists(FLAG)
+		var ff := FileAccess.open(FLAG, FileAccess.WRITE)
+		if ff: ff.store_string(Time.get_datetime_string_from_system())
 	# Steam Deck: за замовчуванням легша графіка
 	if OS.get_environment("SteamDeck") == "1" or OS.get_environment("SteamOS") != "":
 		cfg.shadows = false; cfg.eco = true
@@ -49,6 +56,10 @@ func canon(kc: int) -> int:
 
 func _headless() -> bool:
 	return DisplayServer.get_name() == "headless"
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
+		if FileAccess.file_exists(FLAG): DirAccess.remove_absolute(FLAG)
 
 func load_cfg() -> void:
 	if not FileAccess.file_exists(CFG): return
@@ -137,6 +148,23 @@ func sfx(name: String, vol := 1.0, pitch_var := 0.08) -> void:
 func _on_node(n: Node) -> void:
 	if n is BaseButton:
 		(n as BaseButton).pressed.connect(func(): sfx("click", 0.5, 0.12))
+
+## Озвучка українською: assets/audio/voice/<ключ>_<n>.ogg (див. README там же). Немає файлу — тиша.
+var _voice: AudioStreamPlayer
+var _vlast := 0
+func say(key: String) -> void:
+	if float(cfg.get("voice", 0.9)) <= 0.01: return
+	var now := Time.get_ticks_msec()
+	if now - _vlast < 2500: return
+	var opts := []
+	for i in range(1, 6):
+		for ext in ["ogg", "wav"]:
+			var pth := "res://assets/audio/voice/%s_%d.%s" % [key, i, ext]
+			if ResourceLoader.exists(pth): opts.append(pth)
+	if opts.is_empty(): return
+	_vlast = now
+	if _voice == null: _voice = AudioStreamPlayer.new(); add_child(_voice)
+	_voice.stream = _stream(opts[randi() % opts.size()]); _voice.volume_db = _db(float(cfg.get("voice", 0.9))); _voice.play()
 
 ## Музика для біому карти.
 func map_music(biome: String) -> void:

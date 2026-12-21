@@ -48,14 +48,16 @@ func _ready() -> void:
 # оновлюємо лише експортовану гру на ПК (не в редакторі й не в автотестах)
 func _can_update() -> bool:
 	if not OS.has_feature("template") or OS.has_feature("editor"): return false
+	if OS.get_environment("ZV_EXTERNAL_LAUNCHER") == "1": return false   # оновлює окремий лаунчер Steam Deck
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--"): return false
-	return OS.get_name() in ["Windows", "Linux"]
+	return OS.get_name() in ["Windows", "Linux", "macOS"]
 
 func _platform_name() -> String:
-	return {"Windows": "Windows", "Linux": "Steam Deck / Linux"}.get(OS.get_name(), OS.get_name())
+	return {"Windows": "Windows", "Linux": "Steam Deck / Linux", "macOS": "Mac"}.get(OS.get_name(), OS.get_name())
 
 func _asset() -> String:
+	if OS.get_name() == "macOS": return "Zvytyaha-macOS.zip"
 	return "Zvytyaha.exe" if OS.get_name() == "Windows" else "Zvytyaha-Godot.x86_64"
 
 func _read_json(s: String) -> Dictionary:
@@ -85,6 +87,10 @@ func _on_version(result: int, code: int, _h: PackedStringArray, body: PackedByte
 	var mb := float(sizes.get(_asset(), 0)) / 1048576.0
 	status.text = "Доступна нова версія %d%s." % [rb, (" (%.0f МБ)" % mb) if mb > 0 else ""]
 	notes.text = str(remote.get("notes", ""))
+	if OS.get_name() == "macOS":
+		# на Mac застосунок — це тека .app; простіше завантажити новий архів у браузері
+		_buttons([["Завантажити нову версію", func(): OS.shell_open("https://github.com/Geres/zvytyaha/releases/tag/godot")], ["Грати", _play]])
+		return
 	_buttons([["Оновити", _download], ["Грати без оновлення", _play]])
 	if OS.get_environment("ZV_AUTO_UPDATE") == "1": _download()
 

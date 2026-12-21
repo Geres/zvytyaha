@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Встановити Звитягу
+Comment=Встановлення гри «Звитяга» на Steam Deck
+Exec=bash -c "curl -fsSL https://github.com/Geres/zvytyaha/releases/download/godot/install-steamdeck.sh | bash"
+Icon=applications-games
+Terminal=false
+Type=Application

@@ -205,6 +205,8 @@ func _card() -> void:
 	var cmp := ""
 	if sel.begins_with("bag:") and cur != "":
 		cmp = "\n[color=#9c917c]Зараз у слоті: %s — %s[/color]" % [G.item(cur).n, G.ds_of(cur)]
+	if sel.begins_with("bag:"):
+		cmp += "\n[b]Якщо вдягнути:[/b] " + G.cmp_txt(id)
 	card_txt.text = "[b][font_size=20]%s[/font_size][/b]  [color=%s]%s[/color]\n[color=#bfb39a]%s · рівень %d %s[/color]\n%s%s" % [it.n, r.c, r.n, _slot_name(it.slot), G.lv_of(id), stars, G.ds_of(id), cmp]
 	var parts := id.split(".")
 	if parts.size() == 3 and G.SETS.has(parts[2]):

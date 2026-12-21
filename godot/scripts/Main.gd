@@ -31,7 +31,7 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().is_empty():   # у тестових режимах лаунчер не потрібен
 		var lc := preload("res://scripts/Launcher.gd").new()
 		add_child(lc)
-		lc.done.connect(func(): lc.queue_free(); _show_menu())
+		lc.done.connect(func(): lc.queue_free(); _show_menu(); _crash_note())
 
 func _build_menu(cc: Control) -> void:
 	menu_pc = PanelContainer.new(); cc.add_child(menu_pc)
@@ -94,6 +94,15 @@ func _play(fresh: bool, si := -1) -> void:
 	if fresh or not G.load_game(si):
 		G.new_game()
 	_make_map()
+
+func _crash_note() -> void:
+	if not Snd.crashed: return
+	Snd.crashed = false
+	var d := _dialog()
+	d._title("Гра закрилася аварійно")
+	d._text("Минулого разу гра завершилася несподівано. Журнал роботи збережено в теці логів (файли godot*.log) — покажіть його розробнику, щоб виправити помилку.\nТека: [b]%s[/b]" % ProjectSettings.globalize_path("user://logs"), 16)
+	d._btn("Відкрити теку з логами", func(): OS.shell_open(ProjectSettings.globalize_path("user://logs")))
+	d._btn("Гаразд", func(): d.queue_free())
 
 func _dialog() -> Control:
 	if dlg and is_instance_valid(dlg): dlg.queue_free()
@@ -202,6 +211,7 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 	var boss: bool = key.ends_with(":boss") or key.ends_with(":rival")
 	Snd.music("boss" if boss else ["battle1", "battle2"][absi(hash(key)) % 2])
 	Engine.time_scale = float(Snd.cfg.speed)
+	Snd.say("boss" if key.ends_with(":boss") else "battle_start")
 	battle.start(G.army, st, title)
 	Db.apply_biome(battle.view, map.biome)
 

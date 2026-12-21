@@ -53,6 +53,7 @@ func _draw() -> void:
 			var v := Vector2i(x, y); var c := cell_pos(v)
 			var col: Color = pal.get(m.ter.get(v, "m"), Color.GRAY)
 			if m.road.has(v): col = col.lerp(Color("#c8a878"), 0.55)
+			if not m.explored(v): col = Color(0.06, 0.06, 0.08)
 			draw_colored_polygon(_hex(c, r * 0.98), col)
 			draw_polyline(_hex(c, r * 0.98) + PackedVector2Array([_hex(c, r * 0.98)[0]]), Color(0, 0, 0, 0.25), 1.0)
 	# шлях до наведеної клітинки
@@ -66,6 +67,7 @@ func _draw() -> void:
 		var o: Dictionary = m.objs[v]
 		if o.has("key") and G.done.has(o.key): continue
 		if o.kind == "foe" and not m.quest_active(o): continue
+		if not m.explored(v): continue
 		var c := cell_pos(v)
 		match o.kind:
 			"castle": _mark(c, Color("#4a7ae0"), "♜", 1.25)

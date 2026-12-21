@@ -20,7 +20,7 @@ jobs:
           mv Godot_v${GODOT}_linux.x86_64 godot-bin
           wget -q https://github.com/godotengine/godot/releases/download/${GODOT}/Godot_v${GODOT}_export_templates.tpz
           mkdir -p ~/.local/share/godot/export_templates/4.3.stable
-          unzip -q -j Godot_v${GODOT}_export_templates.tpz templates/linux_release.x86_64 templates/linux_debug.x86_64 templates/windows_release_x86_64.exe templates/windows_debug_x86_64.exe templates/version.txt -d ~/.local/share/godot/export_templates/4.3.stable
+          unzip -q -j Godot_v${GODOT}_export_templates.tpz templates/linux_release.x86_64 templates/linux_debug.x86_64 templates/windows_release_x86_64.exe templates/windows_debug_x86_64.exe templates/macos.zip templates/version.txt -d ~/.local/share/godot/export_templates/4.3.stable
       - name: Перевірити бій автотестом
         run: |
           ./godot-bin --headless --path godot --import || true
@@ -37,8 +37,11 @@ jobs:
           mkdir -p godot/build
           ./godot-bin --headless --path godot --export-release "Linux" build/Zvytyaha-Godot.x86_64
           ./godot-bin --headless --path godot --export-release "Windows" build/Zvytyaha.exe
+          ./godot-bin --headless --path godot --export-release "macOS" build/Zvytyaha-macOS.zip || echo "macOS export failed"
+          cp steamdeck/zvytyaha-launcher.sh steamdeck/install-steamdeck.sh steamdeck/Install-Zvytyaha.desktop godot/build/
+          cp godot/icon.png godot/build/zvytyaha-icon.png
           ls -la godot/build
-          python3 -c "import json,os; v=json.load(open('godot/data/version.json')); v['size']={f: os.path.getsize('godot/build/'+f) for f in ['Zvytyaha.exe','Zvytyaha-Godot.x86_64']}; json.dump(v, open('godot/build/version.json','w'), ensure_ascii=False)"
+          python3 -c "import json,os; v=json.load(open('godot/data/version.json')); v['size']={f: os.path.getsize('godot/build/'+f) for f in ['Zvytyaha.exe','Zvytyaha-Godot.x86_64','Zvytyaha-macOS.zip'] if os.path.exists('godot/build/'+f)}; json.dump(v, open('godot/build/version.json','w'), ensure_ascii=False)"
           cat godot/build/version.json
       - name: Опублікувати реліз
         uses: softprops/action-gh-release@v2
@@ -50,9 +53,16 @@ jobs:
           body: |
             Тестова версія «Звитяги» на рушії Godot 4.
             **Zvytyaha.exe** — для ПК з Windows: завантажте й запустіть.
-            **Zvytyaha-Godot.x86_64** — для Steam Deck і Linux: зробіть файл виконуваним і додайте в Steam як сторонню гру.
+            **Steam Deck — встановлення в кілька кліків:** у режимі робочого стола завантажте файл Install-Zvytyaha.desktop, двічі клацніть по ньому й підтвердіть запуск. Гра встановиться в ~/Games/Zvytyaha і з'явиться в Steam («Не зі Steam»). Запускається через лаунчер, який сам оновлює гру — додавати її в Steam повторно не треба.
+            **Zvytyaha-Godot.x86_64** — сам файл гри для Linux.
+            **Zvytyaha-macOS.zip** — для Mac (Intel і Apple Silicon): розпакуйте, перший запуск — правою кнопкою → «Відкрити» (гра не підписана сертифікатом Apple).
             Гра сама перевіряє оновлення при запуску і пропонує завантажити нову версію (тримайте файл у теці, куди можна записувати).
           files: |
             godot/build/Zvytyaha.exe
             godot/build/Zvytyaha-Godot.x86_64
+            godot/build/Zvytyaha-macOS.zip
+            godot/build/zvytyaha-launcher.sh
+            godot/build/install-steamdeck.sh
+            godot/build/Install-Zvytyaha.desktop
+            godot/build/zvytyaha-icon.png
             godot/build/version.json

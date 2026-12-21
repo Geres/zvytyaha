@@ -835,7 +835,7 @@ func cast(sp: Dictionary, u: BUnit) -> void:
 	if sp.has("rage"): rage -= int(sp.rage)
 	else: mana -= spc(sp); spell_used += 1
 	spell_mode = ""
-	view.spell_fx(sp.id, u, "me")
+	view.spell_fx(sp.id, u, "me"); Snd.say("spell")
 	Snd.sfx({"fire": "fire", "armag": "fire", "heal": "heal", "bolt": "spell", "frost": "spell"}.get(sp.id, "buff"))
 	var v := spv(sp)
 	match sp.id:
@@ -1003,10 +1003,17 @@ func _end_battle(res: String) -> void:
 			lost.append("%s −%d" % [u.name(), u.n0 - u.count])
 	var head: String = {"win": "[color=#8fe08a][b]Перемога![/b][/color]", "lose": "[color=#ff8a7a][b]Поразка…[/b][/color]", "run": "[b]Ви відступили з бою.[/b]"}[res]
 	result_lbl.text = "%s\nРаундів: %d.\nВтрати: %s." % [head, round_n, ", ".join(lost) if lost.size() else "немає"]
+	# статистика: хто скільки завдав шкоди
+	var mine := units.filter(func(u): return u.side == "me" and u.dealt > 0)
+	mine.sort_custom(func(x, y): return x.dealt > y.dealt)
+	var top := []
+	for u in mine.slice(0, 3): top.append("%s — %d" % [u.name(), u.dealt])
+	if top.size() > 0:
+		result_lbl.text += "\nНайбільше шкоди: %s.\nЗнищено ворогів: %d." % [", ".join(top), foes_killed()]
 	result_panel.visible = true
 	refresh()
 	if res == "win":
-		view.victory("me"); Snd.jingle("victory")
+		view.victory("me"); Snd.jingle("victory"); Snd.say("victory")
 	elif res == "lose":
 		view.victory("foe")
 	if "--autotest" in OS.get_cmdline_user_args() or "--mapshot" in OS.get_cmdline_user_args() or "--skshot" in OS.get_cmdline_user_args() or "--popshot" in OS.get_cmdline_user_args() or "--newshot" in OS.get_cmdline_user_args() or "--newshot2" in OS.get_cmdline_user_args() or "--balance" in OS.get_cmdline_user_args() or "--siegetest" in OS.get_cmdline_user_args():
