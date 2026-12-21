@@ -42,6 +42,7 @@ var palisade_n := 0
 var b_pal: Button
 var flipped := false
 var pet_t := ""            # тварина-компаньйон героя
+var map_mode := false      # бій пригоди (ветерани, прапор героя)
 var pet_n := 0
 var pet_lvl := 1
 var siege := false         # бій облоги фортеці
@@ -521,6 +522,8 @@ func start(my_army: Array, foe_st: Array, title: String) -> void:
 					var eu := BUnit.new(et, "me", cell.x, cell.y, 1, 1); eu.pet = true; units.append(eu); break
 	for u in units:
 		if u.side == "me" and ranks.has(u.t): u.rk = int(ranks[u.t])
+		if u.side == "me" and not replaying and map_mode and G.vet_n.has(u.t) and not u.pet:
+			u.vname = str(G.vet_n[u.t]); u.b_a += 2; u.b_d += 2
 		if u.side == "me" and u.shots > 0: u.shots += int(hb.get("shots", 0))
 	i = 0
 	for st in foe_st:

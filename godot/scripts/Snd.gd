@@ -221,8 +221,11 @@ func _on_node(n: Node) -> void:
 ## Озвучка українською: assets/audio/voice/<ключ>_<n>.ogg (див. README там же). Немає файлу — тиша.
 var _voice: AudioStreamPlayer
 var _vlast := 0
+## озвучку тимчасово вимкнено — щоб увімкнути, поставити false (і зняти if: false у godot.yml)
+const VOICE_OFF := true
+
 func say(key: String) -> void:
-	if float(cfg.get("voice", 0.9)) <= 0.01: return
+	if VOICE_OFF or float(cfg.get("voice", 0.9)) <= 0.01: return
 	var now := Time.get_ticks_msec()
 	if now - _vlast < 2500: return
 	var opts := []
@@ -251,7 +254,7 @@ static func vpath(t: String) -> String:
 
 ## Промовляє репліку; повертає тривалість у секундах (0 — озвучки немає).
 func speak(t: String) -> float:
-	if float(cfg.get("voice", 0.9)) <= 0.01: return 0.0
+	if VOICE_OFF or float(cfg.get("voice", 0.9)) <= 0.01: return 0.0
 	var pth := vpath(t)
 	if not ResourceLoader.exists(pth): return 0.0
 	var st := _stream(pth)
@@ -326,7 +329,7 @@ var _vq := []
 var _vtq := []
 ## Озвучує текст вікна: ціле — якщо є, інакше всі сталі речення по черзі (числа й імена пропускає).
 func speak_text(t: String) -> float:
-	if float(cfg.get("voice", 0.9)) <= 0.01: return 0.0
+	if VOICE_OFF or float(cfg.get("voice", 0.9)) <= 0.01: return 0.0
 	var pt := vparts_t(t)
 	if pt.is_empty(): return 0.0
 	_vq = pt.slice(1).map(func(x): return x[0]); _vtq = pt.slice(1).map(func(x): return x[1])
@@ -344,7 +347,11 @@ func _vnext() -> void:
 	if not _vtq.is_empty(): subtitle.emit(_vtq.pop_front())
 
 ## Музика для біому карти.
+## своя мелодія для лісу, пустелі, півночі й пекла (якщо трек є), інакше — загальні
 func map_music(biome: String) -> void:
+	var own := {"forest": "forest", "desert": "desert", "steppe": "desert", "snow": "snow", "volcano": "hell", "dead": "hell"}
+	if own.has(biome) and ResourceLoader.exists(MUS + str(own[biome]) + ".ogg"):
+		music(str(own[biome])); return
 	music("dark" if biome in ["dead", "volcano", "swamp"] else ("map2" if biome in ["forest", "snow", "hills"] else "map1"))
 
 ## Godot 4.7: у типових діях інтерфейсу немає кнопок геймпада A/B — додаємо самі,

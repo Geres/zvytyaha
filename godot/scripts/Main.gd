@@ -160,7 +160,7 @@ func _start_tutor(i: int) -> void:
 	tut_id = i
 	setup_box.get_parent().get_parent().visible = false; menu_bg.visible = false
 	_hero_stats(int(t[2])); battle.hb = {}; battle.ranks = {}; battle.weather = ""; battle.foe_hero = 0
-	battle.siege = t[6] == "siege"; battle.siege_def = false; battle.pet_t = ""; battle.ally_t = ""; battle.fatigue = 0.0; battle.boss_mode = ""
+	battle.siege = t[6] == "siege"; battle.siege_def = false; battle.pet_t = ""; battle.map_mode = false; battle.view.set_banner(Color("#2a4fb0"), ""); battle.ally_t = ""; battle.fatigue = 0.0; battle.boss_mode = ""
 	battle.deploy_on = t[6] == "siege"; battle.mana_max = 30
 	battle.visible = true; battle.set_world(true)
 	Db.apply_biome(battle.view, t[5])
@@ -224,7 +224,7 @@ func _hotseat_dialog() -> void:
 
 func _start_hotseat() -> void:
 	setup_box.get_parent().get_parent().visible = false; menu_bg.visible = false
-	_hero_stats(10); battle.hb = {"locked": []}; battle.ranks = {}; battle.weather = ""; battle.foe_hero = 0; battle.siege = false; battle.pet_t = ""; battle.ally_t = ""; battle.fatigue = 0.0
+	_hero_stats(10); battle.hb = {"locked": []}; battle.ranks = {}; battle.weather = ""; battle.foe_hero = 0; battle.siege = false; battle.pet_t = ""; battle.map_mode = false; battle.view.set_banner(Color("#2a4fb0"), ""); battle.ally_t = ""; battle.fatigue = 0.0
 	battle.mana_max = 0; battle.hotseat = true
 	battle.visible = true; battle.set_world(true)
 	Db.apply_biome(battle.view, "meadow"); Snd.music("battle1")
@@ -252,7 +252,7 @@ func _start_daily() -> void:
 	var dl := _daily_spec()
 	daily_on = true
 	setup_box.get_parent().get_parent().visible = false; menu_bg.visible = false
-	_hero_stats(int(dl.lvl)); battle.hb = {}; battle.ranks = {}; battle.weather = dl.weather; battle.foe_hero = 2; battle.siege = false; battle.siege_def = false; battle.pet_t = ""; battle.ally_t = ""; battle.fatigue = 0.0
+	_hero_stats(int(dl.lvl)); battle.hb = {}; battle.ranks = {}; battle.weather = dl.weather; battle.foe_hero = 2; battle.siege = false; battle.siege_def = false; battle.pet_t = ""; battle.map_mode = false; battle.view.set_banner(Color("#2a4fb0"), ""); battle.ally_t = ""; battle.fatigue = 0.0
 	battle.visible = true; battle.set_world(true)
 	Db.apply_biome(battle.view, dl.biome if dl.biome != "" else "meadow")
 	Snd.music("battle2")
@@ -284,7 +284,7 @@ func _daily_done(res: String) -> void:
 func _start_trial(t: Array) -> void:
 	trial_id = t[0]
 	setup_box.get_parent().get_parent().visible = false; menu_bg.visible = false
-	_hero_stats(int(t[3])); battle.hb = {}; battle.ranks = {}; battle.weather = ""; battle.foe_hero = 0; battle.siege = false; battle.pet_t = ""; battle.ally_t = ""; battle.fatigue = 0.0
+	_hero_stats(int(t[3])); battle.hb = {}; battle.ranks = {}; battle.weather = ""; battle.foe_hero = 0; battle.siege = false; battle.pet_t = ""; battle.map_mode = false; battle.view.set_banner(Color("#2a4fb0"), ""); battle.ally_t = ""; battle.fatigue = 0.0
 	battle.visible = true; battle.set_world(true)
 	Db.apply_biome(battle.view, ["meadow", "forest", "dead", "snow", "hills", "volcano"][TRIALS.find(t) % 6])
 	Snd.music("battle2")
@@ -562,7 +562,9 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 	if G.bl("garrison") >= 1: battle.def_garrison.append(["xbow", 18 * tg])
 	if G.bl("garrison") >= 2: battle.def_garrison.append(["pike", 25 * tg])
 	if G.bl("garrison") >= 3: battle.def_garrison.append(["halberd", 12 * tg])
-	battle.pet_t = "" if (G.pet.is_empty() or key.begins_with("arena:")) else str(G.pet.t)
+	battle.pet_t = "" if (G.pet.is_empty() or key.begins_with("arena:")) else G.pet_unit()
+	battle.map_mode = true
+	battle.view.set_banner(G.banner_col(), str(G.banner.get("e", "")))
 	battle.pet_n = G.pet_count(); battle.pet_lvl = int(G.pet.get("lvl", 1)) if not G.pet.is_empty() else 1
 	battle.fatigue = G.fatigue
 	battle.ally_t = ""; battle.ally_n = 0
@@ -757,6 +759,10 @@ func _build_setup() -> void:
 		_castleshot.call_deferred()
 	if "--padshot" in OS.get_cmdline_user_args():
 		_padshot.call_deferred()
+	if "--itemtest" in OS.get_cmdline_user_args():
+		_itemtest.call_deferred()
+	if "--featshot" in OS.get_cmdline_user_args():
+		_featshot.call_deferred()
 	if "--radialtest" in OS.get_cmdline_user_args():
 		_radialtest.call_deferred()
 	if "--artshot" in OS.get_cmdline_user_args():
@@ -1103,6 +1109,67 @@ func _decktest() -> void:
 			for b in n.get_children(): if b is BaseButton and (b as BaseButton).button_pressed: cur = b.text
 	print("DECK tab after R1: ", cur)
 	await _snap("deck_tab")
+	get_tree().quit()
+
+func _itemtest() -> void:
+	await get_tree().create_timer(0.3).timeout
+	G.slot = 1; G.new_game(); G.land = 0
+	print("ITEM migrate ", G.migrate_id("weapon.1.fire"), " ", G.migrate_id("ring.3.kings"), " ", G.migrate_id("dawn"), " ", G.migrate_id("zzz"))
+	var per := {}
+	for k in Db.ITEMS.items:
+		var it: Dictionary = Db.ITEMS.items[k]; var key := "%s/%d" % [it.slot, int(it.tier)]; per[key] = int(per.get(key, 0)) + 1
+	print("ITEM total ", Db.ITEMS.items.size(), " weapon ", [per.get("weapon/1"), per.get("weapon/2"), per.get("weapon/3"), per.get("weapon/4")])
+	for sl in Db.ITEMS.sets.fire.slots:
+		var id := "%s_sfire" % sl; G.give_item(id); G.eq[sl] = id
+	print("ITEM sets ", G.set_counts(), " bonus ", G.set_bonuses())
+	_make_map(); await get_tree().create_timer(2.0).timeout; map._hide_panel()
+	map.open_hero(); await get_tree().create_timer(0.3).timeout
+	map.hero_pc.sel = "eq:weapon"; map.hero_pc.refresh(); await _snap("item_set")
+	map.hero_pc.visible = false
+	var rr := RandomNumberGenerator.new(); rr.seed = 5; var legs := 0
+	for i in 400: if int(G.item(G.roll_item(8, rr)).tier) == 4: legs += 1
+	print("ITEM legendary drops /400 at land 8: ", legs)
+	get_tree().quit()
+
+func _featshot() -> void:
+	await get_tree().create_timer(0.3).timeout
+	G.slot = 1; G.new_game(); G.land = 0; G.gold = 20000; G.lvl = 12
+	G.pet = {"t": "porcupine", "lvl": 10, "xp": 0}; G.banner = {"c": 1, "e": "dragon-head"}
+	G.vet = {"archer": 25}; G.vet_n = {"archer": "Сірі Вовки"}
+	_make_map(); await get_tree().create_timer(2.0).timeout; map._hide_panel()
+	# ялинка біля замку
+	map.cursor = map.castle; map.yaw = 20.0; map.dist = 11.0
+	var cp: Vector3 = map.hex_pos(map.castle)
+	map.hero.position = cp; await get_tree().create_timer(1.5).timeout
+	await _snap("f_xmas")
+	map.hero.position = map.hex_pos(map.hero_pos)
+	# маг
+	map._mg_t = 0.0; map._mage_tick()
+	var mv := Vector2i(-1, -1); for v in map.objs: if map.objs[v].kind == "mage": mv = v
+	print("FEAT mage ", mv)
+	if mv.x >= 0: map.mage_interact(mv); await _snap("f_mage"); map._hide_panel()
+	# швидкий найм біля замку
+	map.hero_pos = map.castle; print("FEAT near castle ", map.near_castle())
+	map.open_map_menu(); await _snap("f_pause"); map._hide_panel()
+	# прапор
+	map.open_banner(); await get_tree().create_timer(0.4).timeout; await _snap("f_banner"); map.dlg.queue_free()
+	# сумка з порівнянням
+	for id in ["dawn", "berserk"]: G.give_item(id)
+	map.open_hero(); await get_tree().create_timer(0.4).timeout; await _snap("f_bag"); map.hero_pc.visible = false
+	# сфінкс на 2-й землі
+	G.land = 1; G.visited[1] = true; _make_map(); await get_tree().create_timer(2.0).timeout; map._hide_panel()
+	var sv := Vector2i(-1, -1); for v in map.objs: if map.objs[v].kind == "sphinx": sv = v
+	print("FEAT sphinx ", sv)
+	if sv.x >= 0:
+		map.hero.position = map.hex_pos(sv) + Vector3(1, 0, 1); map.dist = 9.0; await get_tree().create_timer(1.2).timeout
+		map.sphinx_interact(sv); await _snap("f_sphinx"); map._hide_panel()
+	# бій: король голок, ветерани, прапор
+	G.army = [["archer", 30], ["knight", 6]]
+	map.start_battle.emit("x:test", [["wolf", 20]], "test"); await get_tree().create_timer(3.5).timeout
+	var names := []
+	for u in battle.units: if u.side == "me": names.append(u.name())
+	print("FEAT battle ", names)
+	await _snap("f_battle")
 	get_tree().quit()
 
 func _jax(ax: int, v: float) -> void:
@@ -1505,7 +1572,7 @@ func _newshot3() -> void:
 	await get_tree().create_timer(1.5).timeout
 	await _snap("k_menu")
 	G.slot = 1; G.new_game(); G.gold = 50000; G.lvl = 8; G.karma = 5
-	G.eq["weapon"] = "weapon.3.fire" if Db.ITEMS.items.has("weapon.3.fire") else G.eq.get("weapon", "")
+	G.eq["weapon"] = "weapon_sfire" if Db.ITEMS.items.has("weapon_sfire") else G.eq.get("weapon", "")
 	G.land = 4; G.visited[4] = true
 	_make_map()
 	await get_tree().create_timer(2.0).timeout
@@ -1585,8 +1652,8 @@ func _newshot() -> void:
 	G.slot = 1; G.hclass = "mage"; G.diff = 2; G.new_game()
 	print("CLASS mage int ", G.hero_int(), " mana ", G.mana_max(), " book ", G.book, " lead ", G.lead_total())
 	G.land = 13; G.visited[13] = true; G.lvl = 6; G.gold = 5000
-	for id in ["weapon.2.fire", "ring.2.fire", "boots.2.fire", "cloak.2.fire", "helm.2.fire"]:
-		var parts: PackedStringArray = id.split("."); if Db.ITEMS.items.has(id): G.give_item(id); G.eq[parts[0]] = id
+	for id in Db.ITEMS.sets.fire.slots.map(func(sl): return "%s_sfire" % sl):
+		if Db.ITEMS.items.has(id): G.give_item(id); G.eq[str(Db.ITEMS.items[id].slot)] = id
 	print("SETS ", G.set_counts(), " ", G.set_bonuses(), " atk ", G.bonus().atk)
 	_make_map()
 	await get_tree().create_timer(2.5).timeout
@@ -1673,7 +1740,7 @@ func _pathtest() -> void:
 				var o: Dictionary = mp.objs[v]
 				var ok := false
 				if o.get("sea", false): ok = true
-				elif o.kind in ["bld", "castle", "portal", "foe", "fort", "harbor", "dungeon", "secret"]:
+				elif o.kind in ["bld", "castle", "portal", "foe", "fort", "harbor", "dungeon", "secret", "sphinx", "mage", "gnome", "caravan", "wisp"]:
 					for i in 6:
 						if reach.has(mp.nbr(v, i)): ok = true
 					if reach.has(v): ok = true

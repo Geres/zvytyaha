@@ -25,17 +25,20 @@ jobs:
         with:
           python-version: '3.11'
       - name: Кеш голосової моделі
+        if: ${{ false }}
         uses: actions/cache@v4
         with:
           path: voices
           key: piper-uk-ukrainian_tts-medium-v1
       - name: Кеш готових реплік озвучки
+        if: ${{ false }}
         uses: actions/cache@v4
         with:
           path: godot/assets/audio/voice/tts
           key: voice-tts-${{ hashFiles('godot/tools/gen_voice.py') }}-${{ github.run_id }}
           restore-keys: voice-tts-${{ hashFiles('godot/tools/gen_voice.py') }}-
       - name: Озвучка діалогів (Piper, uk_UA ukrainian_tts — MIT, датасет CC0)
+        if: ${{ false }}   # озвучку тимчасово вимкнено (Snd.VOICE_OFF)
         continue-on-error: true
         timeout-minutes: 20
         run: |
@@ -49,6 +52,16 @@ jobs:
           ZV_DUMP=$PWD/voice_lines.json timeout 180 ./godot-bin --headless --path godot -- --dumpvoice
           python3 godot/tools/gen_voice.py voices/uk.onnx voice_lines.json godot
           du -sh godot/assets/audio/voice/tts
+      - name: Музика земель (CC0, OpenGameArt)
+        continue-on-error: true
+        run: |
+          M=godot/assets/audio/music; B=https://opengameart.org/sites/default/files
+          get() { [ -s "$M/$1.ogg" ] || curl -fsSL --retry 2 --max-time 60 "$B/$2" -o "$M/$1.ogg" || rm -f "$M/$1.ogg"; ls -la "$M/$1.ogg" 2>/dev/null || echo "немає $1"; }
+          get forest "forest_path.ogg"            # Centurion_of_war, «Hell's God part 2», CC0
+          get desert "dare%20the%20bustloro%20way.ogg"   # Spring Spring, CC0
+          get snow "rememberWinter.ogg"           # yd, «Short Loop: winter theme», CC0
+          get hell "hells_godedit.ogg"            # Centurion_of_war, «Hell's God part 1», CC0
+          for f in forest desert snow hell; do [ -s "$M/$f.ogg" ] && (file "$M/$f.ogg" | grep -qi ogg || rm -f "$M/$f.ogg"); done
       - name: Перевірити бій автотестом
         run: |
           ./godot-bin --headless --path godot --import || true

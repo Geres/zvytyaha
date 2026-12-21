@@ -125,7 +125,7 @@ func refresh() -> void:
 	for sl in slot_btns:
 		var btn: Button = slot_btns[sl]
 		var id: String = G.eq.get(sl, "")
-		btn.icon = Db.item_icon(id) if id != "" else Db.item_icon(("%s.2.str" if Db.ITEMS.items.has("%s.2.str" % sl) else "%s.2.vit") % sl)
+		btn.icon = Db.item_icon(id) if id != "" else Db.item_icon("%s_3" % sl)
 		btn.text = ""
 		btn.self_modulate = Color.WHITE if id != "" else Color(0.45, 0.42, 0.38, 0.75)
 		btn.tooltip_text = ("%s: %s" % [G.item(id).n, G.ds_of(id)]) if id != "" else "Слот «%s» порожній" % _slot_name(sl)
@@ -136,7 +136,7 @@ func refresh() -> void:
 		hs.hp, hs.a, hs.d, hs.dmg[0], hs.dmg[1], hs.sp, int(b.atk), int(b.def), int(b.spd), roundi(b.crit * 100), G.lead_total(), G.hero_int(), G.mana_max(), roundi(b.spell * 100)]
 	var sc := G.set_counts(); var sl2 := []
 	for su in sc:
-		if int(sc[su]) >= 2: sl2.append("[color=%s]«%s» %d/5[/color]" % ["#8fe08a" if int(sc[su]) >= 3 else "#9c917c", G.SETS[su][0], int(sc[su])])
+		if int(sc[su]) >= 1: sl2.append("[color=%s]«%s» %d/5[/color]" % ["#8fe08a" if int(sc[su]) >= 2 else "#9c917c", str(Db.ITEMS.sets.get(su, {}).get("n", su)), int(sc[su])])
 	stats_lbl.text += "\n[color=#bfb39a]Клас:[/color] [b]%s[/b]%s" % [G.CLASSES.get(G.hclass, G.CLASSES.warrior).n, ("   [color=#bfb39a]Набори:[/color] " + ", ".join(sl2)) if sl2.size() > 0 else ""]
 	# вкладки
 	for c in tabs_box.get_children(): c.queue_free()
@@ -167,6 +167,12 @@ func refresh() -> void:
 		var ii: int = i
 		bt.pressed.connect(func(): sel = "bag:%d" % ii; refresh())
 		grid.add_child(bt)
+		# стрілка: краща (зелена ▲) чи гірша (червона ▼) за вдягнуту річ
+		var scr := G.cmp_score(id)
+		if absf(scr) > 0.05:
+			var ar := Label.new(); ar.text = "▲" if scr > 0 else "▼"; ar.add_theme_font_size_override("font_size", 20)
+			ar.add_theme_color_override("font_color", Color("#7fff6a") if scr > 0 else Color("#ff6a5a")); ar.add_theme_color_override("font_outline_color", Color.BLACK); ar.add_theme_constant_override("outline_size", 5)
+			ar.position = Vector2(54, 0); ar.mouse_filter = Control.MOUSE_FILTER_IGNORE; bt.add_child(ar)
 	if list.is_empty():
 		var l := Label.new(); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size = Vector2(600, 0)
 		l.text = "Сумка порожня. Предмети лежать у скринях, випадають з переможених ворогів, а легендарні артефакти світяться на картах золотими кулями." if G.bag.is_empty() else "У сумці немає предметів для цього слота."
@@ -208,9 +214,9 @@ func _card() -> void:
 	if sel.begins_with("bag:"):
 		cmp += "\n[b]Якщо вдягнути:[/b] " + G.cmp_txt(id)
 	card_txt.text = "[b][font_size=20]%s[/font_size][/b]  [color=%s]%s[/color]\n[color=#bfb39a]%s · рівень %d %s[/color]\n%s%s" % [it.n, r.c, r.n, _slot_name(it.slot), G.lv_of(id), stars, G.ds_of(id), cmp]
-	var parts := id.split(".")
-	if parts.size() == 3 and G.SETS.has(parts[2]):
-		card_txt.text += "\n[color=#8fe08a]%s (вдягнуто %d)[/color]" % [G.set_ds(parts[2]), int(G.set_counts().get(parts[2], 0))]
+	var su := G.set_of(id)
+	if su != "":
+		card_txt.text += "\n" + G.set_ds(su)
 	if sel.begins_with("bag:"):
 		var i := int(sel.substr(4))
 		_btn("Вдягнути", func(): _equip(i), false)

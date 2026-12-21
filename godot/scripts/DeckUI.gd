@@ -296,6 +296,7 @@ func _radial_items(ctx: String) -> Array:
 			["Герой", "black-knight-helm", func(): mp.open_hero()], ["Журнал", "open-book", func(): mp.open_journal()],
 			["Огляд карти", "treasure-map", func(): mp.open_overview()], ["Зберегти", "scroll-unfurled", func(): G.save(); mp._hint("Гру збережено (слот %d)." % (G.slot + 1))],
 			["До цілі", "run", func(): mp.auto_go()], ["Порада", "philosopher-bust", func(): mp.advisor()], ["Меню", "castle", func(): mp.open_map_menu()]]
+		if mp.near_castle(): l.insert(1, ["Докупити армію", "coins-pile", func(): mp.quick_buy()])
 	elif ctx == "battle":
 		var b = m.battle
 		l = [["Захист", "round-shield", func(): b._on_def()], ["Чекати", "hourglass", func(): b._on_wait()]]

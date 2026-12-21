@@ -49,8 +49,9 @@ func set_total(v: int) -> void:
 		count = int(ceil(float(v) / hp))
 		top = v - (count - 1) * hp
 
+var vname := ""   # почесне ім'я загону-ветерана
 func name() -> String:
-	return Db.U[t].n
+	return (Db.U[t].n + " «" + vname + "»") if vname != "" else Db.U[t].n
 
 func has(a: String) -> bool:
 	return Db.has_ab(t, a)

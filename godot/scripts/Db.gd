@@ -38,11 +38,11 @@ func _ready() -> void:
 	ITEMS = JSON.parse_string(FileAccess.get_file_as_string("res://data/items.json"))
 	for id in ITEMS.items:
 		var tr := int(ITEMS.items[id].tier)
-		if tr < 4: GEN[tr].append(id)
+		if tr < 4 and not ITEMS.items[id].get("boss", false): GEN[tr].append(id)
 	FIG = JSON.parse_string(FileAccess.get_file_as_string("res://data/figs.json"))
 
 ## нові елітні загони показуються моделлю й портретом схожого загону (з іншим відтінком)
-const ALIAS := {"porcupine": ["panther", "#7a5434"], "lionguard": ["royalguard", "#ffe08a"], "moonarcher": ["ranger", "#b8c8ff"], "anvilguard": ["dwarf", "#c8c8d0"], "orcjugger": ["troll", "#c09070"],
+const ALIAS := {"porcupine": ["panther", "#7a5434"], "porcupine_king": ["panther", "#7a5434"], "wolf_alpha": ["wolf", "#f0f0ff"], "eagle_storm": ["eagle", "#8ab0ff"], "bear_great": ["bear", "#5a3a20"], "lionguard": ["royalguard", "#ffe08a"], "moonarcher": ["ranger", "#b8c8ff"], "anvilguard": ["dwarf", "#c8c8d0"], "orcjugger": ["troll", "#c09070"],
 	"bonedragon": ["dragon", "#f0ead8"], "archdevil": ["pitlord", "#ff9090"], "frostwitch": ["shaman", "#d0f0ff"], "kingbasilisk": ["basilisk", "#c0e090"],
 	"ram": ["flamecannon", "#a07850"], "catapult": ["ballista", "#d0b080"]}
 func look_of(t: String) -> String:

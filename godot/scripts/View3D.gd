@@ -18,6 +18,11 @@ var squads := {}             # BUnit -> Dictionary
 var rocks := {}
 var _scenes := {}
 var _pennant: Array = []
+var my_col := Color("#2a4fb0")   # колір прапора героя
+var my_emb := ""                 # герб героя (значок)
+func set_banner(col: Color, emb: String) -> void:
+	my_col = col; my_emb = emb
+	if _pennant.size() > 0: _pennant[0] = _make_pennant(col.lerp(Color.WHITE, 0.55))
 
 # ---------- побудова сцени ----------
 func setup(rock_cells: Dictionary) -> void:
@@ -250,7 +255,10 @@ func _model(t: String) -> Dictionary:
 		var sp0: Dictionary = _model(str(Db.ALIAS[t][0])).duplicate()
 		sp0.tint = Color(str(Db.ALIAS[t][1]))
 		if t == "bonedragon": sp0.gray = true
-		if t == "porcupine": sp0.quills = true; sp0.tint = Color.WHITE
+		if t in ["porcupine", "porcupine_king"]: sp0.quills = true; sp0.tint = Color.WHITE
+		if t in ["porcupine_king", "wolf_alpha", "eagle_storm", "bear_great"]:
+			sp0.len = float(sp0.get("len", 1.45)) * 1.3; sp0.evo = true   # еволюціонований звір — більший і з золотим сяйвом
+		if t == "porcupine_king": sp0.qgold = true
 		return sp0
 	var u: Dictionary = Db.U[t]
 	var arch: String = u.get("arch", "man")
@@ -505,7 +513,13 @@ func _beast(spec: Dictionary) -> Node3D:
 				m2.albedo_color = (m2.albedo_color * spec.tint * 1.15).lerp(spec.tint, 0.55)
 				mi.set_surface_override_material(si, m2)
 	if spec.get("quills", false):
-		_porcupine(holder, meshes, box, k, inst.position)
+		_porcupine(holder, meshes, box, k, inst.position, bool(spec.get("qgold", false)))
+	if spec.get("evo", false):
+		# золоте сяйво під еволюціонованим звіром
+		var ring := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.42; tm.outer_radius = 0.5; ring.mesh = tm
+		var rm := StandardMaterial3D.new(); rm.albedo_color = Color("#ffd24a"); rm.emission_enabled = true; rm.emission = Color("#ffb020"); rm.emission_energy_multiplier = 1.6
+		rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; tm.material = rm
+		ring.position.y = 0.05; holder.add_child(ring)
 	return holder
 
 # ---------- Дикобраз: власна текстура хутра й голки на спині ----------
@@ -544,7 +558,7 @@ func _tip_tex() -> ImageTexture:
 	_qtip = ImageTexture.create_from_image(img)
 	return _qtip
 
-func _porcupine(holder: Node3D, meshes: Array, box: AABB, k: float, off: Vector3) -> void:
+func _porcupine(holder: Node3D, meshes: Array, box: AABB, k: float, off: Vector3, gold := false) -> void:
 	var fur := StandardMaterial3D.new()
 	fur.albedo_texture = _quill_tex(); fur.uv1_triplanar = true; fur.uv1_world_triplanar = false
 	fur.uv1_scale = Vector3(1.2, 1.2, 1.2); fur.roughness = 0.85; fur.albedo_color = Color(1.15, 1.1, 1.05)
@@ -555,6 +569,8 @@ func _porcupine(holder: Node3D, meshes: Array, box: AABB, k: float, off: Vector3
 			if nm.find("eye") >= 0 or nm.find("nose") >= 0 or nm.find("black") >= 0: continue
 			mi.set_surface_override_material(si, fur)
 	var qm := StandardMaterial3D.new(); qm.albedo_texture = _tip_tex(); qm.roughness = 0.6
+	if gold:   # король голок: золоті голки, що світяться
+		qm.albedo_color = Color("#ffd86a"); qm.metallic = 0.8; qm.roughness = 0.3; qm.emission_enabled = true; qm.emission = Color("#c88a10"); qm.emission_energy_multiplier = 0.6
 	var cone := CylinderMesh.new(); cone.top_radius = 0.0; cone.bottom_radius = 0.022; cone.height = 0.34; cone.radial_segments = 5; cone.rings = 1
 	cone.material = qm
 	var sz := box.size * k
@@ -736,7 +752,7 @@ func add_unit(u) -> void:
 	var base := MeshInstance3D.new(); var cm := CylinderMesh.new()
 	cm.top_radius = 0.86; cm.bottom_radius = 0.9; cm.height = 0.05; base.mesh = cm
 	var bm := StandardMaterial3D.new()
-	bm.albedo_color = Color("#2a4fb0") if u.side == "me" else Color("#a02a20")
+	bm.albedo_color = my_col if u.side == "me" else Color("#a02a20")
 	if u.t == "captain": bm.albedo_color = Color("#6a2ab0")
 	bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; bm.albedo_color.a = 0.55
 	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -750,6 +766,11 @@ func add_unit(u) -> void:
 	flag.pixel_size = 0.012; flag.billboard = BaseMaterial3D.BILLBOARD_ENABLED; flag.no_depth_test = true; flag.render_priority = 5
 	flag.shaded = false
 	ban.add_child(flag)
+	if u.t == "captain" and my_emb != "":
+		# герб героя над його штандартом
+		var emb := Sprite3D.new(); emb.texture = Db.skill_icon(my_emb, my_col.darkened(0.2), Color("#fff2d0")); emb.pixel_size = 0.006
+		emb.billboard = BaseMaterial3D.BILLBOARD_ENABLED; emb.no_depth_test = true; emb.render_priority = 7; emb.shaded = false; emb.position = Vector3(0, 0.75, 0)
+		ban.add_child(emb)
 	var lbl := Label3D.new(); lbl.font = Db.font(true); lbl.font_size = 64; lbl.pixel_size = 0.0055
 	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED; lbl.no_depth_test = true; lbl.render_priority = 6
 	lbl.modulate = Color("#1a2230"); lbl.outline_size = 0; lbl.position = Vector3(0, 0.08, 0)

@@ -146,7 +146,7 @@ func build_settings() -> void:
 	_title("Налаштування")
 	_slider("Гучність музики", "music", 0.0, 1.0, 0.05)
 	_slider("Гучність звуків", "sfx", 0.0, 1.0, 0.05)
-	_slider("Гучність озвучки", "voice", 0.0, 1.0, 0.05)
+	if not Snd.VOICE_OFF: _slider("Гучність озвучки", "voice", 0.0, 1.0, 0.05)
 	_slider("Швидкість анімацій бою", "speed", 0.5, 3.0, 0.25)
 	var qh := HBoxContainer.new(); qh.add_theme_constant_override("separation", 6); box.add_child(qh)
 	var ql := Label.new(); ql.text = "Якість графіки:"; ql.custom_minimum_size = Vector2(220, 0); qh.add_child(ql)
@@ -169,7 +169,7 @@ func build_settings() -> void:
 	_check("Вібрація (удари, криті, перемога, медалі)", "rumble")
 	_check("Гіроскоп: нахил пристрою обертає камеру", "gyro")
 	_slider("Чутливість гіроскопа", "gyro_sens", 0.3, 3.0, 0.1)
-	_check("Тихіша музика, коли звучить озвучка", "duck")
+	if not Snd.VOICE_OFF: _check("Тихіша музика, коли звучить озвучка", "duck")
 	var dvh := HBoxContainer.new(); box.add_child(dvh)
 	var dvl := Label.new(); dvl.text = "Гучність для «%s»" % Snd.dev_name().left(28); dvl.custom_minimum_size = Vector2(300, 0); dvh.add_child(dvl)
 	var dvs := HSlider.new(); dvs.min_value = 0.1; dvs.max_value = 1.0; dvs.step = 0.05; dvs.custom_minimum_size = Vector2(220, 30); dvs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -177,7 +177,7 @@ func build_settings() -> void:
 	dvs.value_changed.connect(func(x: float): var dv: Dictionary = Snd.cfg.get("dev_vol", {}); dv[Snd.dev_name()] = x; Snd.cfg.dev_vol = dv; Snd._apply_dev_vol())
 	_text("[color=#9c917c]Окрема гучність запам'ятовується для кожного пристрою виводу: динаміків, навушників, Bluetooth. Перепризначити кнопки можна в Steam: кнопка ⊙ → Налаштування контролера. Щоб працювали гіроскоп і задні кнопки L4/R4/L5/R5, у Steam для гри має бути вимкнений «Steam Input», або налаштуйте їх там на потрібні дії.[/color]", 13)
 	_btn("Перевірка керування й звуку (Steam Deck)", func(): var d2 = get_script().new(); get_parent().add_child(d2); d2.build_padtest())
-	_check("Субтитри до озвучки", "subs")
+	if not Snd.VOICE_OFF: _check("Субтитри до озвучки", "subs")
 	_check("Розстановка загонів перед боєм", "deploy")
 	var kc := CheckBox.new(); kc.text = "Дитячий режим: великий шрифт, без розстановки"; kc.button_pressed = bool(Snd.cfg.get("kid", false)); box.add_child(kc)
 	kc.toggled.connect(func(v): Snd.cfg.kid = v; Snd.cfg.bigfont = v or bool(Snd.cfg.get("bigfont", false)); Snd.cfg.deploy = not v; Snd.save_cfg(); Snd.changed.emit())
@@ -387,6 +387,30 @@ func build_journal(map, tab := "q") -> void:
 	_btn("Закрити (B)", _close)
 	_focus_first()
 
+# ---------- прапор героя ----------
+func build_banner(map) -> void:
+	_title("Прапор героя")
+	_text("[color=#bfb39a]Колір прапора видно на кругах під вашими загонами й на їхніх штандартах, а герб — над героєм у бою.[/color]", 15)
+	var prev := HBoxContainer.new(); prev.alignment = BoxContainer.ALIGNMENT_CENTER; box.add_child(prev)
+	var pic := TextureRect.new(); pic.texture = Db.skill_icon(str(G.banner.get("e", "knight-banner")), G.banner_col(), Color("#fff2d0")); pic.custom_minimum_size = Vector2(96, 96)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; prev.add_child(pic)
+	var cl := Label.new(); cl.text = "Колір"; cl.add_theme_color_override("font_color", GOLD); box.add_child(cl)
+	var cf := HFlowContainer.new(); cf.add_theme_constant_override("h_separation", 6); box.add_child(cf)
+	for i in G.BANNER_C.size():
+		var ci := i
+		var b := Button.new(); b.text = G.BANNER_CN[i]; b.toggle_mode = true; b.button_pressed = int(G.banner.get("c", 0)) == i; b.custom_minimum_size = Vector2(0, 44)
+		b.icon = Db.skill_icon("round-shield", Color(G.BANNER_C[i]), Color(G.BANNER_C[i]).lightened(0.4)); b.add_theme_constant_override("icon_max_width", 26)
+		b.pressed.connect(func(): G.banner.c = ci; G.save(); _rebuild(func(): build_banner(map))); cf.add_child(b)
+	var el := Label.new(); el.text = "Герб"; el.add_theme_color_override("font_color", GOLD); box.add_child(el)
+	var ef := HFlowContainer.new(); ef.add_theme_constant_override("h_separation", 6); ef.add_theme_constant_override("v_separation", 6); box.add_child(ef)
+	for e in G.BANNER_E:
+		var ee: String = e
+		var b2 := Button.new(); b2.toggle_mode = true; b2.button_pressed = str(G.banner.get("e", "")) == ee; b2.custom_minimum_size = Vector2(60, 60)
+		b2.icon = Db.skill_icon(ee, G.banner_col(), Color("#fff2d0")); b2.expand_icon = true
+		b2.pressed.connect(func(): G.banner.e = ee; G.save(); _rebuild(func(): build_banner(map))); ef.add_child(b2)
+	_btn("Готово (B)", _close)
+	_focus_first()
+
 # ---------- родина ----------
 func build_family(map) -> void:
 	_title("Шлюб і родина")
@@ -412,7 +436,7 @@ func build_comps(map) -> void:
 	for k in G.PETS:
 		var pd: Dictionary = G.PETS[k]
 		var own: bool = not G.pet.is_empty() and G.pet.t == k
-		var pb := _btn("%s — %s%s" % [pd.n, pd.ds, ("  (ваш, рівень %d: %d у бою)" % [int(G.pet.lvl), G.pet_count()]) if own else "  · %d золота" % int(pd.price)], func():
+		var pb := _btn("%s — %s%s" % [G.pet_name() if own else pd.n, pd.ds, ("  (ваш, рівень %d: %d у бою%s)" % [int(G.pet.lvl), G.pet_count(), "" if int(G.pet.lvl) >= 10 else ", еволюція на 10-му"]) if own else "  · %d золота" % int(pd.price)], func():
 			if own: return
 			if G.gold < int(pd.price): map._hint("Не вистачає золота."); return
 			G.gold -= int(pd.price); G.pet = {"t": k, "lvl": 1, "xp": 0}; Snd.sfx("roar"); map._hint("%s тепер з вами!" % pd.n)
@@ -485,7 +509,7 @@ func build_forge(map) -> void:
 		var b := _btn("%s ×%d (%s) → 1 %s" % [map._slot_n(sl), ids.size(), Db.ITEMS.rar[tr].n, Db.ITEMS.rar[mini(tr + 1, Db.ITEMS.rar.size() - 1)].n], func():
 			var pool: Array = []
 			for x in Db.ITEMS.items:
-				if x.begins_with(sl + ".") and int(Db.ITEMS.items[x].tier) == tr + 1: pool.append(x)
+				if str(Db.ITEMS.items[x].slot) == sl and int(Db.ITEMS.items[x].tier) == tr + 1 and not Db.ITEMS.items[x].get("boss", false): pool.append(x)
 			if pool.is_empty(): map._hint("Для цього слоту немає рідкіснішої речі."); return
 			for i in 3: G.bag.erase(ids[i])
 			var nid: String = pool[randi() % pool.size()]
@@ -509,7 +533,7 @@ func build_forge(map) -> void:
 					var tier: int = mini(t + (3 if r.id == "relic" else 2), Db.ITEMS.rar.size() - 1)
 					var pool := []
 					for x in Db.ITEMS.items:
-						if str(x).split(".")[0] in want and int(Db.ITEMS.items[x].tier) == mini(tier, 4): pool.append(x)
+						if str(Db.ITEMS.items[x].slot) in want and int(Db.ITEMS.items[x].tier) == mini(tier, 4) and not Db.ITEMS.items[x].get("boss", false): pool.append(x)
 					var nid: String = pool[rg.randi() % pool.size()] if pool.size() > 0 else G.roll_item(tier, rg)
 					G.give_item(nid); map.item_popup(nid, "Ремесло: " + r.n)
 				"might": G.blessing = 1; map._hint("Зілля сили випито: наступний бій із +2 до атаки й захисту.")
