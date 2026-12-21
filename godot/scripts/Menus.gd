@@ -107,7 +107,11 @@ func build_settings() -> void:
 	_check("Мінікарта", "minimap")
 	_check("Погода й ефекти на карті", "weather")
 	_check("Підказки для новачка", "tips")
-	_text("[color=#9c917c]Керування: ЛКМ — іти/атакувати, Q/E — камера, коліщатко — наближення, U — армія, K — навички, M — карта, I — герой, R — вміння загону в бою, F5 — швидке збереження.[/color]", 14)
+	_check("Швидка ходьба героя на карті", "fastwalk")
+	var hbx := HBoxContainer.new(); hbx.add_theme_constant_override("separation", 8); box.add_child(hbx)
+	_btn("Клавіші…", func(): _rebuild(build_keys), hbx)
+	_btn("Хмарне збереження…", func(): _rebuild(build_cloud), hbx)
+	_text("[color=#9c917c]Керування: ЛКМ — іти/атакувати, Q/E — камера, коліщатко — наближення, U — армія, K — навички, M — карта, I — герой, J — журнал, R — вміння загону в бою, F5 — швидке збереження. Сенсорний екран: два пальці — поворот і наближення камери.[/color]", 14)
 	_btn("Готово", func(): Snd.save_cfg(); _close())
 	_focus_first()
 
@@ -126,3 +130,173 @@ func _slider(label: String, key: String, mn: float, mx: float, st: float) -> voi
 func _check(label: String, key: String) -> void:
 	var c := CheckButton.new(); c.text = label; c.button_pressed = bool(Snd.cfg[key]); box.add_child(c)
 	c.toggled.connect(func(on: bool): Snd.cfg[key] = on; Snd.apply(); Snd.emit_signal("changed"))
+
+func _scroll(h := 400) -> VBoxContainer:
+	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(640, h); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; box.add_child(sc)
+	var vb := VBoxContainer.new(); vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; vb.add_theme_constant_override("separation", 6); sc.add_child(vb)
+	return vb
+
+func _rt(parent: Node, t: String, sz := 15) -> RichTextLabel:
+	var r := RichTextLabel.new(); r.bbcode_enabled = true; r.fit_content = true; r.text = t; r.add_theme_font_size_override("normal_font_size", sz)
+	r.custom_minimum_size = Vector2(600, 0); parent.add_child(r); return r
+
+func _tabs(items: Array, cur: String, cb: Callable) -> void:
+	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 6); box.add_child(hb)
+	for it in items:
+		var b := Button.new(); b.text = it[1]; b.toggle_mode = true; b.button_pressed = it[0] == cur; b.custom_minimum_size = Vector2(0, 40)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; var k: String = it[0]; b.pressed.connect(func(): cb.call(k)); hb.add_child(b)
+
+func _rebuild(f: Callable) -> void:
+	for c in box.get_children(): c.queue_free()
+	await get_tree().process_frame
+	f.call()
+
+# ---------- журнал: квести, бестіарій, досягнення ----------
+func build_journal(map, tab := "q") -> void:
+	_title("Журнал")
+	_tabs([["q", "Квести"], ["b", "Бестіарій"], ["m", "Досягнення"]], tab, func(k): _rebuild(func(): build_journal(map, k)))
+	var vb := _scroll(430)
+	match tab:
+		"q":
+			var qs := G.active_quests()
+			if qs.is_empty(): _rt(vb, "[color=#9c917c]Активних завдань немає. Їх дають мешканці сіл і таверни.[/color]")
+			for q in qs:
+				var ln: String = Db.REGS[int(q.land)].name
+				var tl := int(q.get("tland", q.land))
+				var st: String = "[color=#8fe08a]виконано — поверніться по нагороду[/color]" if q.state == "ready" else ("прогрес %d/%d" % [int(q.prog), int(q.need)])
+				_rt(vb, "[b][color=#e8c77a]%s[/color][/b] · %s%s\n%s\n[color=#bfb39a]%s · нагорода %d золота, %d досвіду[/color]" % [q.title, ln, (" → " + Db.REGS[tl].name) if tl != int(q.land) else "", q.desc, st, int(q.reward.gold), int(q.reward.exp)])
+				var tgt: String = str(q.get("target", ""))
+				if q.state == "active" and tl == G.land and tgt != "":
+					var bt := Button.new(); bt.text = "Іти до цілі"; bt.custom_minimum_size = Vector2(180, 36); vb.add_child(bt)
+					bt.pressed.connect(func(): queue_free(); if not map.goto_key(tgt): map._hint("Ціль поки не видно на цій землі."))
+				elif q.state == "ready" and int(q.land) == G.land:
+					var bt2 := Button.new(); bt2.text = "Іти по нагороду"; bt2.custom_minimum_size = Vector2(180, 36); vb.add_child(bt2)
+					var gv := Vector2i(int(q.giver[0]), int(q.giver[1]))
+					bt2.pressed.connect(func(): queue_free(); map.go_to(gv))
+			_rt(vb, "[color=#9c917c]Перемог: %d · знищено ворогів: %d · суперників розбито: %d · фортець: %d · подія: %s[/color]" % [int(G.stats.get("wins", 0)), int(G.stats.get("kills", 0)), int(G.stats.get("rivals", 0)), G.forts.size(), G.EVENTS[G.event.id][0] if G.event_on(str(G.event.get("id", ""))) else "немає"], 14)
+		"b":
+			var ks := G.seen.keys(); ks.sort_custom(func(a, b): return int(Db.U[a].hp) < int(Db.U[b].hp))
+			_rt(vb, "[color=#bfb39a]Зустрінуто істот: %d з %d[/color]" % [ks.size(), Db.U.size()])
+			for t in ks:
+				if not Db.U.has(t): continue
+				var u: Dictionary = Db.U[t]
+				var ab := []
+				for a in u.ab:
+					if Db.ABL.has(a): ab.append(Db.ABL[a][0])
+				_rt(vb, "[b][color=#e8c77a]%s[/color][/b]  здоров'я %d · атака %d · захист %d · шкода %d–%d · швидкість %d%s\n[color=#bfb39a]%s[/color]%s" % [u.n, int(u.hp), int(u.a), int(u.d), int(u.dmg[0]), int(u.dmg[1]), int(u.sp), (" · постріли %d" % int(u.shots)) if int(u.shots) > 0 else "", ", ".join(ab), ("\n[i]%s[/i]" % u.lore) if u.has("lore") else ""], 14)
+		"m":
+			_rt(vb, "[color=#bfb39a]Медалей: %d з %d. Кожна дає +1%% золота і +5 лідерства.[/color]" % [G.medals.size(), G.MEDALS.size()])
+			for m in G.MEDALS:
+				var have: bool = G.medals.has(m[0])
+				_rt(vb, "%s [b]%s[/b] — %s" % ["[color=#ffd86a]★[/color]" if have else "[color=#5a5040]☆[/color]", m[1], m[2]])
+	_btn("Закрити (B)", _close)
+	_focus_first()
+
+# ---------- родина ----------
+func build_family(map) -> void:
+	_title("Шлюб і родина")
+	if G.wife == "":
+		_text("Жерці можуть звінчати героя. Дружина дає постійний бонус, а з часом народжуються діти (кожні 30 хвилин гри, до чотирьох): кожна дитина — +25 лідерства і +3% золота.")
+		var price := 3000 + 500 * G.lvl
+		for w in G.WIVES:
+			var b := _btn("%s — %s · %d золота" % [G.WIVES[w].n, G.WIVES[w].ds, price], func():
+				if G.gold < price: map._hint("Не вистачає золота на весілля."); return
+				G.gold -= price; G.wife = w; G.kid_t = G.play_t; G.save(); map.refresh(); Snd.jingle("victory")
+				map._hint("Весілля! %s тепер ваша дружина." % G.WIVES[w].n); queue_free())
+			b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 15); b.disabled = G.gold < price
+	else:
+		var left := maxf(0.0, G.KID_T - (G.play_t - G.kid_t))
+		_text("[b]%s[/b] — ваша дружина: %s\nДітей: [b]%d/4[/b] (+%d лідерства, +%d%% золота).%s" % [G.WIVES[G.wife].n, G.WIVES[G.wife].ds, G.kids, 25 * G.kids, 3 * G.kids, ("\nНаступна дитина — приблизно через %d хв гри." % ceili(left / 60.0)) if G.kids < 4 else ""])
+	_btn("Закрити (B)", _close)
+	_focus_first()
+
+# ---------- супутники ----------
+func build_comps(map) -> void:
+	_title("Супутники")
+	_text("Мандрівні герої приєднуються за плату й дають постійний бонус. Одночасно — не більше %d." % G.MAX_COMPS)
+	for c in G.COMPS:
+		var d: Dictionary = G.COMPS[c]
+		var have: bool = c in G.comps
+		var b := _btn("%s — %s%s" % [d.n, d.ds, "  (у загоні — відпустити)" if have else "  · %d золота" % int(d.price)], func():
+			if c in G.comps:
+				G.comps.erase(c); map._hint("%s покидає загін." % d.n)
+			else:
+				if G.comps.size() >= G.MAX_COMPS: map._hint("Уже є %d супутники — спершу відпустіть когось." % G.MAX_COMPS); return
+				if G.gold < int(d.price): map._hint("Не вистачає золота."); return
+				G.gold -= int(d.price); G.comps.append(c); Snd.sfx("coin"); map._hint("%s приєднується до вас!" % d.n)
+			G.save(); map.refresh(); _rebuild(func(): build_comps(map)))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 15)
+		b.icon = Db.skill_icon(d.ic, Color("#5a4428"), Color("#ffe9b0")); b.add_theme_constant_override("icon_max_width", 30)
+		if have: b.modulate = Color("#c8ffc0")
+	_btn("Закрити (B)", _close)
+	_focus_first()
+
+# ---------- кузня: 3 речі одного слоту й рідкості -> 1 рідкісніша ----------
+func build_forge(map) -> void:
+	_title("Кузня: переплавка")
+	_text("Коваль переплавляє [b]три[/b] речі одного слоту й однакової рідкості в одну річ рідкіснішої якості для того самого слоту.")
+	var groups := {}
+	for id in G.bag:
+		var it: Dictionary = G.item(id)
+		if int(it.tier) >= 4: continue
+		var k := "%s|%d" % [it.slot, int(it.tier)]
+		if not groups.has(k): groups[k] = []
+		groups[k].append(id)
+	var any := false
+	for k in groups:
+		if groups[k].size() < 3: continue
+		any = true
+		var parts: PackedStringArray = k.split("|"); var sl := parts[0]; var tr := int(parts[1])
+		var ids: Array = groups[k]
+		var b := _btn("%s ×%d (%s) → 1 %s" % [map._slot_n(sl), ids.size(), Db.ITEMS.rar[tr].n, Db.ITEMS.rar[mini(tr + 1, Db.ITEMS.rar.size() - 1)].n], func():
+			var pool: Array = []
+			for x in Db.ITEMS.items:
+				if x.begins_with(sl + ".") and int(Db.ITEMS.items[x].tier) == tr + 1: pool.append(x)
+			if pool.is_empty(): map._hint("Для цього слоту немає рідкіснішої речі."); return
+			for i in 3: G.bag.erase(ids[i])
+			var nid: String = pool[randi() % pool.size()]
+			G.give_item(nid); G.save(); Snd.sfx("metal"); map.item_popup(nid, "Переплавка в кузні"); queue_free())
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 15)
+	if not any: _text("[color=#9c917c]Немає трьох речей одного слоту й однакової рідкості.[/color]")
+	_btn("Закрити (B)", _close)
+	_focus_first()
+
+# ---------- перепризначення клавіш ----------
+var _wait_key := ""
+var _key_btns := {}
+func build_keys() -> void:
+	_title("Клавіші")
+	var vb := _scroll(420)
+	for id in Snd.KEYS:
+		var hb := HBoxContainer.new(); vb.add_child(hb)
+		var l := Label.new(); l.text = Snd.KEYS[id][1]; l.custom_minimum_size = Vector2(320, 0); hb.add_child(l)
+		var b := Button.new(); b.custom_minimum_size = Vector2(200, 38); b.text = OS.get_keycode_string(Snd.key(id)); hb.add_child(b)
+		_key_btns[id] = b
+		b.pressed.connect(func(): _wait_key = id; b.text = "натисніть клавішу…")
+	var hb2 := HBoxContainer.new(); box.add_child(hb2)
+	_btn("Скинути", func(): Snd.cfg.keys = {}; Snd.save_cfg(); _rebuild(build_keys), hb2)
+	_btn("Готово", func(): Snd.save_cfg(); _close(), hb2)
+
+func _input(e: InputEvent) -> void:
+	if _wait_key != "" and e is InputEventKey and e.pressed:
+		get_viewport().set_input_as_handled()
+		if e.keycode != KEY_ESCAPE:
+			var k: Dictionary = Snd.cfg.get("keys", {})
+			k[_wait_key] = int(e.keycode); Snd.cfg.keys = k
+		_key_btns[_wait_key].text = OS.get_keycode_string(Snd.key(_wait_key))
+		_wait_key = ""
+
+# ---------- хмарне збереження (GitHub Gist) ----------
+func build_cloud() -> void:
+	_title("Хмарне збереження")
+	_text("Збереження зберігається в приватному GitHub Gist вашого акаунта, тож гру можна продовжити на іншому пристрої (ПК ↔ Steam Deck).\nПотрібен токен GitHub лише з правом [b]gist[/b] (github.com → Settings → Developer settings → Personal access tokens). Токен зберігається тільки на цьому пристрої.", 15)
+	var le := LineEdit.new(); le.placeholder_text = "токен GitHub (gist)"; le.secret = true; le.text = str(Snd.cfg.get("gh_token", "")); le.custom_minimum_size = Vector2(600, 40); box.add_child(le)
+	var st := _text("[color=#9c917c]%s[/color]" % ("Gist: " + str(Snd.cfg.gist) if str(Snd.cfg.get("gist", "")) != "" else "Ще не вивантажувалось."), 14)
+	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 8); box.add_child(hb)
+	_btn("Вивантажити поточну гру", func():
+		Snd.cfg.gh_token = le.text.strip_edges(); Snd.save_cfg(); G.save()
+		st.text = "Вивантаження…"; st.text = await Cloud.upload(self), hb)
+	_btn("Завантажити з хмари", func():
+		Snd.cfg.gh_token = le.text.strip_edges(); Snd.save_cfg()
+		st.text = "Завантаження…"; st.text = await Cloud.download(self), hb)
+	_btn("Закрити", func(): Snd.cfg.gh_token = le.text.strip_edges(); Snd.save_cfg(); _close())

@@ -198,6 +198,8 @@ func _model(t: String) -> Dictionary:
 		if lk.has("mount"):
 			sp.mount = lk.mount; sp.scale = 0.42; sp.atk = "Attack"
 		return sp
+	if t in ["gate", "tower"]:
+		return {"kind": "model", "struct": t, "idle": "", "atk": "", "n": 1, "scale": 1.0, "tint": Color.WHITE}
 	if t in ["ballista", "flamecannon"]:
 		return {"kind": "model", "siege": t, "idle": "", "atk": "", "n": 1, "scale": 0.6, "tint": Color.WHITE}
 	if BEASTS.has(t):
@@ -451,6 +453,10 @@ func _make_model(spec: Dictionary) -> Node3D:
 		return _beast(spec)
 	if spec.has("siege"):
 		var sg := _siege(spec.siege); sg.scale = Vector3.ONE * 1.25; return sg
+	if spec.has("struct"):
+		var st := _scene("bld/building_%s_red.gltf" % ("tower_A" if spec.struct == "tower" else "tower_base")).instantiate() as Node3D
+		_crisp(st); st.scale = Vector3.ONE * (0.55 if spec.struct == "tower" else 0.7)
+		var rt := Node3D.new(); rt.add_child(st); return rt
 	if spec.has("mount"):
 		return _rider(spec)
 	var inst := _scene("chars/%s.glb" % spec.file).instantiate() as Node3D
@@ -622,6 +628,60 @@ func set_terrain(terr: Dictionary, xr: Dictionary) -> void:
 			h.position = p + Vector3(0.55, -0.05, -0.45); h.scale = Vector3.ONE * 0.35; _terr_root.add_child(h)
 			var fl := _scene("props/flag_yellow.gltf").instantiate() as Node3D; _crisp(fl)
 			fl.position = p + Vector3(-0.6, 0, 0.5); fl.scale = Vector3.ONE * 0.6; _terr_root.add_child(fl)
+
+## стіни фортеці в бою облоги
+func set_walls(cells: Array) -> void:
+	if _terr_root == null: _terr_root = Node3D.new(); add_child(_terr_root)
+	for v in cells:
+		var w := _scene("bld/building_tower_base_red.gltf").instantiate() as Node3D; _crisp(w)
+		w.position = hex_pos(v.x, v.y); w.scale = Vector3(0.62, 0.45, 0.62); _terr_root.add_child(w)
+
+## ефекти заклинань
+func spell_fx(kind: String, target, from_side := "me") -> void:
+	if target != null and not squads.has(target): return
+	var tp: Vector3 = (squads[target].root.position if target != null else Vector3.ZERO)
+	var col: Color = {"bolt": Color("#cfe8ff"), "fire": Color("#ff7a2a"), "armag": Color("#ff4a1a"), "frost": Color("#9ad8ff"), "heal": Color("#9affb0"),
+		"s_strike": Color("#c070ff"), "s_storm": Color("#c070ff"), "s_rise": Color("#ffe27a"), "s_ward": Color("#ffe27a"), "mshield": Color("#7ab8ff"),
+		"stone": Color("#c8b890"), "haste": Color("#fff27a"), "slow": Color("#8a8aff"), "vamp": Color("#ff3a5a"), "rally": Color("#ffd36b")}.get(kind, Color.WHITE)
+	var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.albedo_color = col
+	mat.emission_enabled = true; mat.emission = col; mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	match kind:
+		"bolt", "s_storm":
+			# блискавка з неба
+			var pts := [tp + Vector3(0, 9, 0)]
+			for i in 6: pts.append(tp + Vector3(randf_range(-0.5, 0.5), 9.0 - 1.5 * (i + 1), randf_range(-0.5, 0.5)))
+			pts[pts.size() - 1] = tp + Vector3(0, 0.5, 0)
+			for i in pts.size() - 1:
+				var a: Vector3 = pts[i]; var b: Vector3 = pts[i + 1]
+				var seg := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.09, 0.09, a.distance_to(b)); seg.mesh = bm; seg.material_override = mat
+				add_child(seg); seg.position = (a + b) * 0.5; seg.look_at_from_position(seg.position, b, Vector3.RIGHT if absf((b - a).normalized().y) > 0.9 else Vector3.UP)
+				var tw := seg.create_tween(); tw.tween_property(mat, "albedo_color:a", 0.0, 0.45); tw.tween_callback(seg.queue_free)
+			_burst(tp + Vector3(0, 0.5, 0), col, 26)
+		"fire", "frost", "s_strike", "armag":
+			# снаряд з краю поля
+			var p0 := Vector3(-14 if from_side == "me" else 14, 6, tp.z)
+			if kind == "armag": p0 = tp + Vector3(randf_range(-2, 2), 12, randf_range(-2, 2))
+			var ball := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.35; sm.height = 0.7; ball.mesh = sm; ball.material_override = mat
+			add_child(ball); ball.position = p0
+			var tw2 := ball.create_tween(); tw2.tween_property(ball, "position", tp + Vector3(0, 0.6, 0), 0.4)
+			tw2.tween_callback(func(): _burst(tp + Vector3(0, 0.6, 0), col, 30); ball.queue_free())
+		_:
+			# сяйво: кільце, що піднімається
+			var ring := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.9; tm.outer_radius = 1.05; ring.mesh = tm; ring.material_override = mat
+			add_child(ring); ring.position = tp + Vector3(0, 0.1, 0)
+			var tw3 := ring.create_tween(); tw3.set_parallel(true)
+			tw3.tween_property(ring, "position:y", tp.y + 1.8, 0.8); tw3.tween_property(mat, "albedo_color:a", 0.0, 0.8)
+			tw3.chain().tween_callback(ring.queue_free)
+			_burst(tp + Vector3(0, 0.8, 0), col, 14, true)
+
+func _burst(p: Vector3, col: Color, n: int, up := false) -> void:
+	var pp := CPUParticles3D.new(); pp.one_shot = true; pp.amount = n; pp.lifetime = 0.7; pp.explosiveness = 0.9
+	pp.direction = Vector3.UP; pp.spread = 30.0 if up else 180.0; pp.initial_velocity_min = 1.5; pp.initial_velocity_max = 4.0
+	pp.gravity = Vector3(0, 2.0 if up else -6.0, 0); pp.scale_amount_min = 0.06; pp.scale_amount_max = 0.14
+	var bm := SphereMesh.new(); bm.radius = 0.5; bm.height = 1.0; bm.radial_segments = 6; bm.rings = 3
+	var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.albedo_color = col; mt.emission_enabled = true; mt.emission = col
+	bm.material = mt; pp.mesh = bm; add_child(pp); pp.position = p; pp.emitting = true
+	get_tree().create_timer(1.5).timeout.connect(pp.queue_free)
 
 ## іскри від удару
 func sparks(u, col := Color("#ffd27a")) -> void:

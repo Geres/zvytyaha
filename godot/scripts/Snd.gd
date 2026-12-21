@@ -6,7 +6,7 @@ const MUS := "res://assets/audio/music/"
 const SFX := "res://assets/audio/sfx/"
 
 signal changed
-var cfg := {"music": 0.6, "sfx": 0.8, "speed": 1.0, "fullscreen": true, "shadows": true, "minimap": true, "weather": true, "tips": true, "eco": false}
+var cfg := {"music": 0.6, "sfx": 0.8, "speed": 1.0, "fullscreen": true, "shadows": true, "minimap": true, "weather": true, "tips": true, "eco": false, "fastwalk": false, "keys": {}, "gh_token": "", "gist": ""}
 var _a: AudioStreamPlayer
 var _b: AudioStreamPlayer
 var _cur := ""
@@ -30,6 +30,22 @@ func _ready() -> void:
 	_b.finished.connect(func(): if _cur != "": _b.play())
 	apply()
 	get_tree().node_added.connect(_on_node)
+
+const KEYS := {"army": [KEY_U, "Армія"], "skills": [KEY_K, "Навички"], "map": [KEY_M, "Карта землі"], "hero": [KEY_I, "Герой"], "journal": [KEY_J, "Журнал"],
+	"save": [KEY_F5, "Швидке збереження"], "cam_l": [KEY_Q, "Камера ліворуч"], "cam_r": [KEY_E, "Камера праворуч"],
+	"b_def": [KEY_D, "Бій: захист"], "b_wait": [KEY_W, "Бій: чекати"], "b_auto": [KEY_A, "Бій: автобій"], "b_act": [KEY_R, "Бій: вміння загону"]}
+
+func key(id: String) -> int:
+	var k: Dictionary = cfg.get("keys", {})
+	return int(k.get(id, KEYS[id][0]))
+
+## натиснута клавіша -> стандартна клавіша дії (для перепризначення)
+func canon(kc: int) -> int:
+	for id in KEYS:
+		if key(id) == kc: return int(KEYS[id][0])
+	for id in KEYS:
+		if int(KEYS[id][0]) == kc and key(id) != kc: return 0
+	return kc
 
 func _headless() -> bool:
 	return DisplayServer.get_name() == "headless"

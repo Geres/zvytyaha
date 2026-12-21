@@ -121,6 +121,8 @@ func _victory_screen() -> void:
 	d._text("Повелителя безодні переможено. Орди відступили, і король Ратибор вітає вас як рятівника королівства.\n\n[b]Ваш шлях:[/b] рівень героя %d, клас — %s, складність — %s.\nЧас гри: %s. Перемог у боях: %d, знищено ворогів: %d.\n\nВи можете продовжувати мандрувати землями — вороги й скарби відроджуються." % [G.lvl, G.CLASSES[G.hclass].n, G.DIFF_N[G.diff], G.clock_str(G.play_t), int(G.stats.get("wins", 0)), int(G.stats.get("kills", 0))], 18)
 	d._text("[color=#9c917c]Музика й звуки: OpenGameArt і Kenney (CC0). Моделі: KayKit, Quaternius (CC0). Іконки: game-icons.net (CC BY 3.0).[/color]", 14)
 	d._btn("Продовжити мандри", func(): d.queue_free())
+	d._btn("Нова гра+ (вороги сильніші, кращі трофеї; герой, речі й золото лишаються)", func():
+		d.queue_free(); G.new_game_plus(); _make_map())
 	Snd.jingle("victory")
 
 func _hero_stats(lv: int) -> void:
@@ -145,6 +147,8 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 	battle.visible = true; battle.set_world(true)
 	battle.ranks = G.ranks()
 	G.autosave()
+	battle.siege = key.ends_with(":fort")
+	for a in st: G.seen[str(a[0])] = true
 	var boss: bool = key.ends_with(":boss") or key.ends_with(":rival")
 	Snd.music("boss" if boss else ["battle1", "battle2"][absi(hash(key)) % 2])
 	Engine.time_scale = float(Snd.cfg.speed)
@@ -279,10 +283,59 @@ func _build_setup() -> void:
 		_mapshot.call_deferred()
 	if "--newshot" in OS.get_cmdline_user_args():
 		_newshot.call_deferred()
+	if "--newshot2" in OS.get_cmdline_user_args():
+		_newshot2.call_deferred()
 
 func _snap(n: String) -> void:
 	await get_tree().create_timer(0.6).timeout
 	get_viewport().get_texture().get_image().save_png("/tmp/zv_%s.png" % n)
+
+func _newshot2() -> void:
+	await get_tree().create_timer(0.5).timeout
+	G.slot = 1; G.hclass = "warrior"; G.diff = 1; G.new_game()
+	G.lvl = 12; G.gold = 60000; G.spirit = 3; G.army = [["knight", 40], ["archer", 60], ["griffin", 12], ["priest", 20]]
+	var fl := -1; var hl := -1
+	for l in Db.REGS.size():
+		if int(Db.REGS[l].get("t", 0)) >= 2 and fl < 0: fl = l
+	G.land = fl; G.visited[fl] = true
+	_make_map()
+	await get_tree().create_timer(2.0).timeout
+	var fv := Vector2i(-1, -1); var hv := Vector2i(-1, -1); var sea := 0
+	for v in map.objs:
+		if map.objs[v].kind == "fort": fv = v
+		if map.objs[v].kind == "harbor": hv = v
+		if map.objs[v].get("sea", false): sea += 1
+	print("FORT land ", fl, " at ", fv, " harbor ", hv, " sea ", sea)
+	for t in ["q", "b", "m"]:
+		G.seen["wolf"] = true; G.seen["knight"] = true
+		map.open_journal(t); await _snap("j_" + t); map.dlg.queue_free()
+	map.open_comps(); await _snap("j_comps"); map.dlg.queue_free()
+	map.open_family(); await _snap("j_family"); map.dlg.queue_free()
+	for id in ["weapon.1.str", "ring.1.str", "boots.1.str", "boots.1.fire", "boots.1.ice"]: if Db.ITEMS.items.has(id): G.give_item(id)
+	map.open_forge(); await _snap("j_forge"); map.dlg.queue_free()
+	var rng := RandomNumberGenerator.new(); rng.randomize()
+	map._start_event("merchant", rng); await _snap("j_event"); map._hide_panel()
+	G.ship = true
+	open_settings(); dlg._rebuild(dlg.build_keys); await _snap("j_keys"); dlg.queue_free()
+	if fv.x >= 0:
+		map.fort_interact(fv); await _snap("j_fortpanel"); map._hide_panel()
+		var o: Dictionary = map.objs[fv]
+		map.start_battle.emit(o.key, o.st, "облога")
+		await get_tree().create_timer(1.5).timeout
+		print("SIEGE units ", battle.units.filter(func(u): return u.has("struct")).size(), " walls ", battle.walls.size(), " rage ", battle.rage)
+		battle.rage = 100
+		for u in battle.units:
+			if u.side == "foe" and not u.has("struct"):
+				battle.cast(battle._spell("s_strike"), u); break
+		await get_tree().create_timer(0.15).timeout
+		await _snap("j_siege")
+		battle._set_auto(true)
+		var res = await battle.finished
+		print("SIEGE RESULT ", res, " forts ", G.forts, " spirit ", G.spirit, " xp ", G.spirit_xp)
+		await get_tree().create_timer(1.5).timeout
+		await _snap("j_after")
+	print("MEDALS ", G.check_medals())
+	get_tree().quit()
 
 # перевірка нових можливостей: меню, нова гра, мінікарта, погода, суперник, бій з місцевістю, сувої
 func _newshot() -> void:
@@ -381,7 +434,8 @@ func _pathtest() -> void:
 			for v in mp.objs:
 				var o: Dictionary = mp.objs[v]
 				var ok := false
-				if o.kind in ["bld", "castle", "portal", "foe"]:
+				if o.get("sea", false): ok = true
+				elif o.kind in ["bld", "castle", "portal", "foe", "fort", "harbor"]:
 					for i in 6:
 						if reach.has(mp.nbr(v, i)): ok = true
 					if reach.has(v): ok = true
