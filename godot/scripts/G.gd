@@ -141,7 +141,7 @@ func new_game() -> void:
 		army.append([t, int(Db.START_ARMY[t])])
 	hero = Vector2i(-1, -1); done = {}; play_t = 0.0; quest_spawns = {}; started = true; pos = {}; visited = {0: true}; from_land = -1; ux = {}; gar = {}; bag = []; eq = {}; alv = {}; found = {}; sk = {}; sp = SPL; hsp = 1; quests = {}; qn = 0; bld_t = {}; shops = {}; blessing = 0; well_mana = 0
 	tut = {}; captured = {}; book = {}; story = 0; won = false; stats = {"wins": 0, "kills": 0}
-	comps = []; pet = {}; wife = ""; kids = 0; relics = {}; fatigue = 0.0; towns = {}; wagon = []; presets = {}; camp = 1; cmd = {}; horse = 0; lore = {}; prestige = ""; marks = {}; tourney_t = 0.0; raid_t = 0.0; diary = []; engines = {}; tbuild = {}; tb_t = 0.0; cards = {}; ftemplates = []; path = ""; formation = {}; res = {}; titles = []; cquests = {}; kid_t = 0.0; spirit = 0; spirit_xp = 0; ship = false; ngp = 0; medals = {}; seen = {}; event = {}; forts = {}; build = {}; build_t = 0.0; karma = 0; ending = ""; fogs = {}
+	comps = []; pet = {}; wife = ""; kids = 0; relics = {}; fatigue = 0.0; towns = {}; wagon = []; presets = {}; camp = 1; cmd = {}; horse = 0; lore = {}; prestige = ""; marks = {}; tourney_t = 0.0; raid_t = 0.0; diary = []; engines = {}; tbuild = {}; tb_t = 0.0; cards = {}; ftemplates = []; path = ""; formation = {}; res = {}; titles = []; cquests = {}; kid_t = 0.0; spirit = 0; spirit_xp = 0; ship = false; ngp = 0; medals = {}; title_on = ""; seen = {}; event = {}; forts = {}; build = {}; build_t = 0.0; karma = 0; ending = ""; fogs = {}
 	apply_class()
 	save()
 
@@ -190,7 +190,7 @@ func save() -> void:
 	if f == null:
 		return
 	f.store_string(JSON.stringify({"land": land, "gold": gold, "lvl": lvl, "exp": exp, "lead": lead, "army": army,
-		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "sk": sk, "sp": sp, "hsp": hsp, "qlist": quests, "qn": qn, "bld_t": bld_t, "shops": shops, "blessing": blessing, "well_mana": well_mana, "diff": diff, "hclass": hclass, "hero_id": hero_id, "arena": arena, "trials": trials, "cargo": cargo, "wboss_t": wboss_t, "pet": pet, "gift_day": gift_day, "relics": relics, "fatigue": fatigue, "towns": towns, "wagon": wagon, "presets": presets, "camp": camp, "cmd": cmd, "horse": horse, "lore": lore, "prestige": prestige, "marks": marks, "tourney_t": tourney_t, "raid_t": raid_t, "diary": diary, "engines": engines, "tbuild": tbuild, "tb_t": tb_t, "cards": cards, "ftemplates": ftemplates, "path": path, "formation": formation, "res": res, "titles": titles, "cquests": cquests, "tut": tut, "captured": captured, "book": book, "story": story, "won": won, "stats": stats, "comps": comps, "wife": wife, "kids": kids, "kid_t": kid_t, "spirit": spirit, "spirit_xp": spirit_xp, "ship": ship, "ngp": ngp, "medals": medals, "seen": seen, "event": event, "forts": forts, "build": build, "build_t": build_t, "karma": karma, "ending": ending, "fogs": fogs, "v": 2}))
+		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "sk": sk, "sp": sp, "hsp": hsp, "qlist": quests, "qn": qn, "bld_t": bld_t, "shops": shops, "blessing": blessing, "well_mana": well_mana, "diff": diff, "hclass": hclass, "hero_id": hero_id, "arena": arena, "trials": trials, "cargo": cargo, "wboss_t": wboss_t, "pet": pet, "gift_day": gift_day, "relics": relics, "fatigue": fatigue, "towns": towns, "wagon": wagon, "presets": presets, "camp": camp, "cmd": cmd, "horse": horse, "lore": lore, "prestige": prestige, "marks": marks, "tourney_t": tourney_t, "raid_t": raid_t, "diary": diary, "engines": engines, "tbuild": tbuild, "tb_t": tb_t, "cards": cards, "ftemplates": ftemplates, "path": path, "formation": formation, "res": res, "titles": titles, "cquests": cquests, "tut": tut, "captured": captured, "book": book, "story": story, "won": won, "stats": stats, "comps": comps, "wife": wife, "kids": kids, "kid_t": kid_t, "spirit": spirit, "spirit_xp": spirit_xp, "ship": ship, "ngp": ngp, "medals": medals, "seen": seen, "event": event, "forts": forts, "build": build, "build_t": build_t, "karma": karma, "ending": ending, "fogs": fogs, "title_on": title_on, "v": 2}))
 
 func load_game(si := -1) -> bool:
 	if si < 0: si = latest_slot()
@@ -275,7 +275,7 @@ func load_game(si := -1) -> bool:
 	story = int(j.get("story", 0)); won = bool(j.get("won", false)); stats = j.get("stats", {"wins": 0, "kills": 0})
 	comps = j.get("comps", []); wife = str(j.get("wife", "")); kids = int(j.get("kids", 0)); kid_t = float(j.get("kid_t", 0))
 	spirit = int(j.get("spirit", 0)); spirit_xp = int(j.get("spirit_xp", 0)); ship = bool(j.get("ship", false)); ngp = int(j.get("ngp", 0))
-	medals = j.get("medals", {}); seen = j.get("seen", {}); event = j.get("event", {}); forts = j.get("forts", {})
+	medals = j.get("medals", {}); _medals_migrate(); title_on = str(j.get("title_on", "")); seen = j.get("seen", {}); event = j.get("event", {}); forts = j.get("forts", {})
 	build = j.get("build", {}); build_t = float(j.get("build_t", 0)); karma = int(j.get("karma", 0)); ending = str(j.get("ending", "")); fogs = j.get("fogs", {})
 	started = true
 	return true
@@ -375,8 +375,8 @@ func bonus() -> Dictionary:
 			for k in COMPS[c].fx: b[k] = float(b.get(k, 0.0)) + float(COMPS[c].fx[k])   # присяга: бонус подвоюється
 	for rid in relics:
 		if RELICS.has(rid): for k in RELICS[rid].fx: b[k] = float(b.get(k, 0.0)) + float(RELICS[rid].fx[k])
-	var mc := medals.size()
-	b.gold += 0.01 * mc; b.lead += 5 * mc
+	var mc := medal_points()
+	b.gold += 0.005 * mc; b.lead += 3 * mc
 	if event.get("id", "") == "bounty" and float(event.get("until", 0)) > play_t: b.gold += 0.3
 	if path == "light": b.xp = float(b.xp) + 0.1
 	elif path == "dark": b.gold = float(b.gold) + 0.15
@@ -561,23 +561,92 @@ const EVENTS := {
 func event_on(id: String) -> bool:
 	return event.get("id", "") == id and float(event.get("until", 0)) > play_t
 
-# ---------- досягнення ----------
-const MEDALS := [["win10", "Перші перемоги", "Виграти 10 боїв"], ["win50", "Ветеран", "Виграти 50 боїв"], ["win150", "Легенда битв", "Виграти 150 боїв"],
-	["kill1k", "Тисяча ворогів", "Знищити 1000 ворогів"], ["kill10k", "Гроза орд", "Знищити 10000 ворогів"],
-	["lvl10", "Досвідчений", "Досягти 10 рівня"], ["lvl25", "Звитяжець", "Досягти 25 рівня"],
-	["land10", "Мандрівник", "Відвідати 10 земель"], ["land36", "Усе королівство", "Відвідати всі 36 земель"],
-	["gold20k", "Скарбник", "Мати 20000 золота"], ["items50", "Збирач", "Знайти 50 речей"], ["rival5", "Мисливець на лицарів", "Розбити 5 суперників"],
-	["fort3", "Завойовник", "Захопити 3 фортеці"], ["family", "Родина", "Одружитися"], ["boss", "Рятівник королівства", "Перемогти Повелителя безодні"]]
+# ---------- досягнення: медалі бронза/срібло/золото і титули ----------
+## [id, назва, що рахуємо, пороги [бронза, срібло, золото], значок, титул за золото]
+const ACH := [
+	["wins", "Звитяжець", "Перемог у боях", [10, 50, 150], "crossed-swords", "Непереможний"],
+	["kills", "Гроза орд", "Знищено ворогів", [500, 3000, 10000], "death-skull", "Гроза орд"],
+	["flawless", "Без втрат", "Перемог, де не загинув жоден воїн", [3, 15, 40], "edged-shield", "Бережливий полководець"],
+	["lvl", "Досвід", "Рівень героя", [10, 25, 40], "upgrade", "Великий воєвода"],
+	["lands", "Мандрівник", "Відвідано земель", [10, 24, 36], "treasure-map", "Мандрівник королівства"],
+	["steps", "Невтомний", "Кроків по карті", [1000, 5000, 20000], "boot-stomp", "Невтомний"],
+	["gold", "Скарбник", "Золота в скарбниці", [5000, 20000, 60000], "coins-pile", "Золотий князь"],
+	["loot", "Здобичник", "Золота здобуто в боях", [5000, 40000, 150000], "chest", "Щасливий здобичник"],
+	["items", "Збирач", "Знайдено речей", [20, 50, 100], "backpack", "Хранитель скарбів"],
+	["rivals", "Мисливець на лицарів", "Розбито суперників", [1, 5, 15], "black-knight-helm", "Гроза лицарів"],
+	["forts", "Завойовник", "Захоплено фортець", [1, 3, 6], "siege-tower", "Завойовник"],
+	["dun", "Підземний шукач", "Найглибший поверх підземелля", [3, 7, 12], "stairs", "Володар глибин"],
+	["arena", "Гладіатор", "Рекорд арени", [2, 5, 9], "laurels", "Гладіатор"],
+	["tourney", "Турнірний боєць", "Виграно турнірів", [1, 3, 6], "trophy", "Лицар турнірів"],
+	["cards", "Колекціонер", "Колекційних карт", [10, 30, 60], "stars-stack", "Колекціонер"],
+	["lore", "Літописець", "Знайдено сувоїв", [3, 8, 15], "scroll-unfurled", "Літописець"],
+	["pet", "Друг звірів", "Рівень звіра-компаньйона", [3, 7, 10], "wolf-head", "Друг звірів"],
+	["boss", "Рятівник королівства", "Перемог над Повелителем безодні", [1, 2, 3], "crowned-skull", "Рятівник королівства"]]
+const TIER_N := ["", "бронза", "срібло", "золото"]
+const TIER_C := ["#5a5040", "#c08850", "#c8d0d8", "#ffd24a"]
+var title_on := ""            # обраний титул героя
 
+func ach_value(id: String) -> int:
+	match id:
+		"wins": return int(stats.get("wins", 0))
+		"kills": return int(stats.get("kills", 0))
+		"flawless": return int(stats.get("flawless", 0))
+		"lvl": return lvl
+		"lands": return visited.size()
+		"steps": return int(stats.get("steps", 0))
+		"gold": return maxi(gold, int(stats.get("gold_max", 0)))
+		"loot": return int(stats.get("gold_total", 0))
+		"items": return found.size()
+		"rivals": return int(stats.get("rivals", 0))
+		"forts": return forts.size()
+		"dun": return int(stats.get("dun_best", 0))
+		"arena": return int(stats.get("arank", 0))
+		"tourney": return titles.size()
+		"cards": return cards.size()
+		"lore": return lore.size()
+		"pet": return 0 if pet.is_empty() else int(pet.get("lvl", 1))
+		"boss": return int(stats.get("boss", 0)) if int(stats.get("boss", 0)) > 0 else (1 if won else 0)
+	return 0
+
+func ach_tier(id: String) -> int:
+	var v = medals.get(id, 0)
+	return int(v) if (v is int or v is float) else 0
+
+func medal_points() -> int:
+	var p := 0
+	for a in ACH: p += ach_tier(a[0])
+	return p
+
+## титули, які герой може носити: золоті медалі + перемоги на турнірах
+func titles_open() -> Array:
+	var l := []
+	for a in ACH: if ach_tier(a[0]) >= 3: l.append(str(a[5]))
+	for t in titles: if not t in l: l.append(t)
+	return l
+
+## переводимо старі медалі (так/ні) у нові рівні
+func _medals_migrate() -> void:
+	var old := {"win10": ["wins", 1], "win50": ["wins", 2], "win150": ["wins", 3], "kill1k": ["kills", 1], "kill10k": ["kills", 3], "lvl10": ["lvl", 1], "lvl25": ["lvl", 2],
+		"land10": ["lands", 1], "land36": ["lands", 3], "gold20k": ["gold", 2], "items50": ["items", 2], "rival5": ["rivals", 2], "fort3": ["forts", 2], "boss": ["boss", 1]}
+	var nm := {}
+	for k in medals:
+		var v = medals[k]
+		if old.has(k) and typeof(v) == TYPE_BOOL:
+			var m: Array = old[k]; nm[m[0]] = maxi(int(nm.get(m[0], 0)), int(m[1]))
+		elif typeof(v) != TYPE_BOOL: nm[k] = maxi(int(nm.get(k, 0)), int(v))
+	medals = nm
+
+## повертає нові медалі: [[назва, рівень, значок, титул чи ""], ...]
 func check_medals() -> Array:
 	var got := []
-	var cond := {"win10": int(stats.get("wins", 0)) >= 10, "win50": int(stats.get("wins", 0)) >= 50, "win150": int(stats.get("wins", 0)) >= 150,
-		"kill1k": int(stats.get("kills", 0)) >= 1000, "kill10k": int(stats.get("kills", 0)) >= 10000, "lvl10": lvl >= 10, "lvl25": lvl >= 25,
-		"land10": visited.size() >= 10, "land36": visited.size() >= 36, "gold20k": gold >= 20000, "items50": found.size() >= 50,
-		"rival5": int(stats.get("rivals", 0)) >= 5, "fort3": forts.size() >= 3, "family": wife != "", "boss": won}
-	for m in MEDALS:
-		if not medals.has(m[0]) and cond.get(m[0], false):
-			medals[m[0]] = true; got.append(m[1])
+	stats.gold_max = maxi(int(stats.get("gold_max", 0)), gold)
+	for a in ACH:
+		var v := ach_value(a[0]); var th: Array = a[3]
+		var t := 0
+		for i in 3: if v >= int(th[i]): t = i + 1
+		if t > ach_tier(a[0]):
+			medals[a[0]] = t
+			got.append([str(a[1]), t, str(a[4]), str(a[5]) if t >= 3 else ""])
 	return got
 
 # ---------- Нова гра+ ----------

@@ -1868,6 +1868,41 @@ func _quest_tracker() -> void:
 		t += ("[color=#ffd84a]✔ %s — здати[/color]\n" % q.title) if q.state == "ready" else "• %s [color=#9c917c](%d/%d)[/color]\n" % [q.title, int(q.prog), int(q.need)]
 	quest_lbl.text = t
 
+# ---------- сповіщення про медаль (не заважає грі: з'являється згори й зникає) ----------
+var _medal_q: Array = []
+var _medal_busy := false
+func medal_toast(m: Array) -> void:
+	_medal_q.append(m)
+	if not _medal_busy: _medal_next()
+
+func _medal_next() -> void:
+	if _medal_q.is_empty(): _medal_busy = false; return
+	_medal_busy = true
+	var m: Array = _medal_q.pop_front()
+	var tier := int(m[1]); var col := Color(G.TIER_C[tier])
+	var pc := PanelContainer.new()
+	var st := StyleBoxFlat.new(); st.bg_color = Color(0.08, 0.06, 0.04, 0.96); st.border_color = col; st.set_border_width_all(3); st.set_corner_radius_all(14)
+	st.content_margin_left = 16; st.content_margin_right = 22; st.content_margin_top = 10; st.content_margin_bottom = 10; st.shadow_color = Color(col, 0.5); st.shadow_size = 14
+	pc.add_theme_stylebox_override("panel", st); pc.mouse_filter = Control.MOUSE_FILTER_IGNORE; pc.z_index = 100
+	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 14); pc.add_child(hb)
+	var ic := TextureRect.new(); ic.texture = Db.skill_icon(str(m[2]), col.darkened(0.35), col.lightened(0.55)); ic.custom_minimum_size = Vector2(64, 64)
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; hb.add_child(ic)
+	var rt := RichTextLabel.new(); rt.bbcode_enabled = true; rt.fit_content = true; rt.scroll_active = false; rt.custom_minimum_size = Vector2(380, 0); rt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rt.add_theme_font_size_override("normal_font_size", 17); rt.add_theme_font_size_override("bold_font_size", 22)
+	rt.text = "[b][color=#%s]Медаль: %s[/color][/b]\n%s · +0,5%% золота і +3 лідерства%s" % [col.lightened(0.2).to_html(false), m[0], G.TIER_N[tier].capitalize(),
+		("\n[color=#ffe08a]Новий титул: «%s» — оберіть у Журналі → Досягнення[/color]" % m[3]) if str(m[3]) != "" else ""]
+	hb.add_child(rt)
+	add_child(pc); pc.reset_size()
+	var vw := get_viewport_rect().size.x
+	pc.position = Vector2((vw - pc.size.x) / 2.0, -pc.size.y - 10)
+	if tier < 3: Snd.sfx("gem")
+	else: Snd.jingle("victory")
+	var tw := create_tween()
+	tw.tween_property(pc, "position:y", 64.0, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(3.6)
+	tw.tween_property(pc, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(func(): pc.queue_free(); _medal_next())
+
 # ---------- сповіщення про новий предмет ----------
 var _pop_queue: Array = []
 var _pop_sched := false
@@ -2361,6 +2396,10 @@ func battle_done(key: String, res: String, survivors: Array) -> void:
 		start_battle.emit.call_deferred(key, gw.st, "%s — наступна хвиля" % R.name)
 		return
 	if res == "win":
+		var pre := 0; var post := 0
+		for st0 in G.army: pre += int(st0[1])
+		for st1 in survivors: post += int(st1[1])
+		if post >= pre and pre > 0: G.stats.flawless = int(G.stats.get("flawless", 0)) + 1
 		G.army = survivors
 		var g: Dictionary = foe_group(objs[o_v])
 		var bb := G.bonus()
@@ -2411,7 +2450,7 @@ func battle_done(key: String, res: String, survivors: Array) -> void:
 			_refresh_markers()
 		if objs[o_v].get("boss", false):
 			G.diary_add("Переміг %s! Королівство врятоване." % str(objs[o_v].get("qname", "боса")))
-			G.won = true; G.save()
+			G.won = true; G.stats.boss = int(G.stats.get("boss", 0)) + 1; G.save()
 			game_won.emit.call_deferred()
 		var fo: Dictionary = objs[o_v]
 		if fo.get("guard", false): _quest_note(G.quest_progress("guard", G.land))
@@ -2542,7 +2581,7 @@ func _world_tick() -> void:
 	if G.bl("treasury") > 0 and G.play_t - G.build_t >= 600.0:
 		G.build_t = G.play_t; var ti := 200 * G.bl("treasury"); G.gold += ti; paid = true; _hint("Скарбниця замку принесла %d золота." % ti)
 	for m in G.check_medals():
-		_hint("Нове досягнення: «%s»! Медаль дає +1%% золота і +5 лідерства." % m); Snd.sfx("gem")
+		medal_toast(m)
 	if paid: refresh()
 	_raid_tick()
 	_caravan_tick()
@@ -3440,7 +3479,7 @@ func refresh() -> void:
 		lb.size_flags_vertical = Control.SIZE_SHRINK_CENTER; lb.mouse_filter = Control.MOUSE_FILTER_IGNORE; lb.add_theme_font_size_override("normal_font_size", 15); row.add_child(lb)
 		if a[0] == "__hero":
 			ic.texture = hero_portrait()
-			lb.text = "[b][color=#a8c8ff]Герой[/color][/b]  [color=#9c917c]рівень %d[/color]" % G.lvl
+			lb.text = "[b][color=#a8c8ff]Герой[/color][/b]  [color=#9c917c]рівень %d[/color]%s" % [G.lvl, ("\n[color=#ffd24a]%s[/color]" % G.title_on) if G.title_on != "" else ""]
 		else:
 			ic.texture = Db.fig_tex(a[0], "me")
 			var rk := G.rank_of(a[0])

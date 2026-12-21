@@ -307,7 +307,7 @@ func build_journal(map, tab := "q") -> void:
 			for i in G.LORE.size():
 				if G.lore.has(str(i)): _rt(vb, "[b][color=#e8c77a]%s[/color][/b]\n[i]%s[/i]" % [G.LORE[i][0], G.LORE[i][1]], 15)
 				else: _rt(vb, "[color=#5a5040]??? — ще не знайдено[/color]", 14)
-			if G.titles.size() > 0: _rt(vb, "\n[b]Титули:[/b] " + ", ".join(G.titles))
+			if G.titles.size() > 0: _rt(vb, "\n[b]Турнірні титули:[/b] " + ", ".join(G.titles))
 			if G.prestige != "": _rt(vb, "[b]Звання:[/b] " + G.PRESTIGE[G.prestige].n)
 		"s":
 			var st: Dictionary = G.stats
@@ -315,7 +315,7 @@ func build_journal(map, tab := "q") -> void:
 			for t in st.get("dmg", {}):
 				if int(st.dmg[t]) > fv and Db.U.has(t): fv = int(st.dmg[t]); fav = Db.U[t].n
 			_rt(vb, "Час у грі: [b]%s[/b]\nПеремог: [b]%d[/b]\nЗнищено ворогів: [b]%d[/b]\nЗароблено в боях: [b]%d[/b] золота\nКроків по карті: [b]%d[/b]\nСуперників розбито: [b]%d[/b] · фортець: [b]%d[/b]\nВідвідано земель: [b]%d/36[/b] · медалей: [b]%d[/b]\nНайкращий загін: [b]%s[/b]%s\nАрена: [b]%d[/b] рівень · кампанія: [b]%d[/b]" % [
-				G.clock_str(G.play_t), int(st.get("wins", 0)), int(st.get("kills", 0)), int(st.get("gold_total", 0)), int(st.get("steps", 0)), int(st.get("rivals", 0)), G.forts.size(), G.visited.size(), G.medals.size(),
+				G.clock_str(G.play_t), int(st.get("wins", 0)), int(st.get("kills", 0)), int(st.get("gold_total", 0)), int(st.get("steps", 0)), int(st.get("rivals", 0)), G.forts.size(), G.visited.size(), G.medal_points(),
 				fav if fav != "" else "—", (" (%d шкоди)" % fv) if fv > 0 else "", G.arena, G.camp], 16)
 			var dm: Dictionary = st.get("dmg", {})
 			var ks := dm.keys().filter(func(k): return Db.U.has(k)); ks.sort_custom(func(a, b): return int(dm[a]) > int(dm[b]))
@@ -323,10 +323,48 @@ func build_journal(map, tab := "q") -> void:
 				var w := int(500.0 * int(dm[k]) / maxf(1.0, float(fv)))
 				_rt(vb, "%s [color=#e8c77a]%s[/color] %d" % [Db.U[k].n, "█".repeat(maxi(1, w / 25)), int(dm[k])], 14)
 		"m":
-			_rt(vb, "[color=#bfb39a]Медалей: %d з %d. Кожна дає +1%% золота і +5 лідерства.[/color]" % [G.medals.size(), G.MEDALS.size()])
-			for m in G.MEDALS:
-				var have: bool = G.medals.has(m[0])
-				_rt(vb, "%s [b]%s[/b] — %s" % ["[color=#ffd86a]★[/color]" if have else "[color=#5a5040]☆[/color]", m[1], m[2]])
+			pass
+			var pts := G.medal_points()
+			var gold_n := 0; var silv := 0; var bron := 0
+			for a in G.ACH:
+				var t := G.ach_tier(a[0])
+				if t >= 1: bron += 1
+				if t >= 2: silv += 1
+				if t >= 3: gold_n += 1
+			_rt(vb, "[color=#bfb39a]Кожен рівень медалі — [b]+0,5%% золота і +3 лідерства[/b]. Золота медаль відкриває титул.[/color]\n[color=#c08850]● бронза %d[/color]   [color=#c8d0d8]● срібло %d[/color]   [color=#ffd24a]● золото %d[/color]   з %d · разом: +%s%% золота, +%d лідерства" % [bron, silv, gold_n, G.ACH.size(), str(snappedf(0.5 * pts, 0.1)).replace(".", ","), 3 * pts])
+			# титули
+			var opn: Array = G.titles_open()
+			var th := Label.new(); th.text = "Титул героя: " + (G.title_on if G.title_on != "" else "без титулу"); th.add_theme_color_override("font_color", GOLD); th.add_theme_font_size_override("font_size", 19); vb.add_child(th)
+			if opn.is_empty():
+				_rt(vb, "[color=#9c917c]Титулів ще немає: здобудьте золоту медаль або виграйте турнір.[/color]", 14)
+			else:
+				var fl := HFlowContainer.new(); fl.add_theme_constant_override("h_separation", 6); fl.add_theme_constant_override("v_separation", 6); vb.add_child(fl)
+				for tt in [""] + opn:
+					var tname: String = tt
+					var tb := Button.new(); tb.text = tname if tname != "" else "Без титулу"; tb.toggle_mode = true; tb.button_pressed = G.title_on == tname
+					tb.custom_minimum_size = Vector2(0, 40); fl.add_child(tb)
+					tb.pressed.connect(func(): G.title_on = tname; G.save(); map._hint(("Тепер ви — %s!" % tname) if tname != "" else "Титул знято."); if map.has_method("refresh"): map.refresh(); _rebuild(func(): build_journal(map, "m")))
+			# медалі
+			for a in G.ACH:
+				var t := G.ach_tier(a[0]); var th3: Array = a[3]; var v := G.ach_value(a[0])
+				var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 12); vb.add_child(row)
+				var col := Color(G.TIER_C[t])
+				var ic := TextureRect.new(); ic.texture = Db.skill_icon(str(a[4]), col.darkened(0.35) if t > 0 else Color("#2a241c"), col.lightened(0.55) if t > 0 else Color("#6a604c"))
+				ic.custom_minimum_size = Vector2(52, 52); ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; row.add_child(ic)
+				var col2 := VBoxContainer.new(); col2.size_flags_horizontal = Control.SIZE_EXPAND_FILL; col2.add_theme_constant_override("separation", 2); row.add_child(col2)
+				var stars := ""
+				for i in 3: stars += "[color=%s]●[/color]" % (G.TIER_C[i + 1] if t > i else "#3a3428")
+				var nxt := "[color=#ffd24a]усі рівні здобуто![/color]" if t >= 3 else "до «%s»: %d/%d" % [G.TIER_N[t + 1], mini(v, int(th3[t])), int(th3[t])]
+				var r := _rt(col2, "%s [b][color=#%s]%s[/color][/b] — %s · %s%s" % [stars, (col.lightened(0.2) if t > 0 else Color("#bfb39a")).to_html(false), a[1], a[2], nxt,
+					("\n[color=#9c917c]Титул за золото: «%s»[/color]" % a[5]) if t < 3 else ""], 15)
+				r.custom_minimum_size = Vector2(520, 0)
+				if t < 3:
+					var pb := ProgressBar.new(); pb.show_percentage = false; pb.custom_minimum_size = Vector2(0, 8)
+					var lo := 0 if t == 0 else int(th3[t - 1])
+					pb.min_value = 0; pb.max_value = maxi(1, int(th3[t]) - lo); pb.value = clampi(v - lo, 0, int(pb.max_value))
+					var fs := StyleBoxFlat.new(); fs.bg_color = Color(G.TIER_C[t + 1]); fs.set_corner_radius_all(4); pb.add_theme_stylebox_override("fill", fs)
+					var bs := StyleBoxFlat.new(); bs.bg_color = Color("#2a241c"); bs.set_corner_radius_all(4); pb.add_theme_stylebox_override("background", bs)
+					col2.add_child(pb)
 	_btn("Закрити (B)", _close)
 	_focus_first()
 

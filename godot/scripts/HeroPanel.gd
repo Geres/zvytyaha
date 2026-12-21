@@ -120,7 +120,7 @@ func _paint(b: Button, col: Color, selected: bool) -> void:
 
 func refresh() -> void:
 	var b := G.bonus()
-	title_lbl.text = "Герой · рівень %d" % G.lvl
+	title_lbl.text = "Герой · рівень %d%s" % [G.lvl, (" · «%s»" % G.title_on) if G.title_on != "" else ""]
 	# слоти
 	for sl in slot_btns:
 		var btn: Button = slot_btns[sl]

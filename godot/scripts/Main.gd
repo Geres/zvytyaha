@@ -745,6 +745,8 @@ func _build_setup() -> void:
 		_castleshot.call_deferred()
 	if "--padshot" in OS.get_cmdline_user_args():
 		_padshot.call_deferred()
+	if "--achshot" in OS.get_cmdline_user_args():
+		_achshot.call_deferred()
 	if "--petshot" in OS.get_cmdline_user_args():
 		_petshot.call_deferred()
 	if "--padmap" in OS.get_cmdline_user_args():
@@ -1028,6 +1030,22 @@ func _castleshot() -> void:
 	map.open_castle(); await get_tree().create_timer(0.5).timeout
 	print("CASTLE size ", map.castle_pc.size, " pos ", map.castle_pc.position)
 	await _snap("c_castle"); Snd.cfg.bigfont = false; get_tree().quit()
+
+func _achshot() -> void:
+	await get_tree().create_timer(0.3).timeout
+	G.slot = 1; G.new_game(); G.land = 0
+	G.medals = {"win10": true, "fort3": true, "family": true}; G._medals_migrate(); print("ACH migrated ", G.medals)
+	G.stats.wins = 160; G.stats.kills = 3500; G.stats.flawless = 4; G.lvl = 12; G.stats.steps = 1200
+	G.pet = {"t": "porcupine", "lvl": 7, "xp": 0}
+	_make_map(); await get_tree().create_timer(2.0).timeout; map._hide_panel()
+	var got := G.check_medals(); print("ACH got ", got, " pts ", G.medal_points(), " titles ", G.titles_open())
+	for m in got: map.medal_toast(m)
+	await get_tree().create_timer(0.7).timeout
+	await _snap("ach_toast")
+	G.title_on = "Непереможний"; map.refresh()
+	map.open_journal("m"); await get_tree().create_timer(0.6).timeout
+	await _snap("ach_journal")
+	get_tree().quit()
 
 func _petshot() -> void:
 	await get_tree().create_timer(0.3).timeout
