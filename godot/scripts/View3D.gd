@@ -685,8 +685,9 @@ func set_terrain(terr: Dictionary, xr: Dictionary) -> void:
 		var p := hex_pos(v.x, v.y)
 		var disc := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = HR * 0.92; cm.bottom_radius = HR * 0.98; cm.height = 0.06; cm.radial_segments = 6
 		disc.mesh = cm; disc.rotation.y = PI / 6; disc.position = p + Vector3(0, 0.03, 0)
-		var mm := StandardMaterial3D.new(); mm.albedo_color = Color("#3f6a2a") if terr[v] == "f" else Color("#a08a5a"); mm.roughness = 1.0
+		var mm := StandardMaterial3D.new(); mm.albedo_color = {"f": Color("#3f6a2a"), "h": Color("#a08a5a"), "s": Color("#3a3a22")}.get(terr[v], Color.GRAY); mm.roughness = 1.0
 		disc.material_override = mm; disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _terr_root.add_child(disc)
+		if terr[v] == "s": continue
 		if terr[v] == "f":
 			for k in 3:
 				var ang := TAU * k / 3.0 + 0.4

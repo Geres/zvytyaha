@@ -123,7 +123,7 @@ func build_settings() -> void:
 	var hbx := HBoxContainer.new(); hbx.add_theme_constant_override("separation", 8); box.add_child(hbx)
 	_btn("Клавіші…", func(): _rebuild(build_keys), hbx)
 	_btn("Хмарне збереження…", func(): _rebuild(build_cloud), hbx)
-	_text("[color=#9c917c]Керування: ЛКМ — іти/атакувати, Q/E — камера, коліщатко — наближення, U — армія, K — навички, M — карта, I — герой, J — журнал, R — вміння загону в бою, F5 — швидке збереження. Сенсорний екран: два пальці — поворот і наближення камери.[/color]", 14)
+	_text("[color=#9c917c]Керування: ЛКМ — іти/атакувати, Q/E — камера, коліщатко — наближення, U — армія, K — навички, M — карта, I — герой, J — журнал, G — до найближчої цілі, H — порада радника, N — маркер, P — режим фото, R — вміння загону в бою, F5 — швидке збереження. Сенсорний екран: два пальці — поворот і наближення камери.[/color]", 14)
 	_btn("Готово", func(): Snd.save_cfg(); _close())
 	_focus_first()
 
@@ -166,7 +166,7 @@ func _rebuild(f: Callable) -> void:
 # ---------- журнал: квести, бестіарій, досягнення ----------
 func build_journal(map, tab := "q") -> void:
 	_title("Журнал")
-	_tabs([["q", "Квести"], ["b", "Бестіарій"], ["m", "Досягнення"], ["d", "Похід"], ["s", "Статистика"]], tab, func(k): _rebuild(func(): build_journal(map, k)))
+	_tabs([["q", "Квести"], ["b", "Бестіарій"], ["m", "Досягнення"], ["d", "Похід"], ["l", "Легенди"], ["s", "Статистика"]], tab, func(k): _rebuild(func(): build_journal(map, k)))
 	var vb := _scroll(430)
 	match tab:
 		"q":
@@ -202,6 +202,13 @@ func build_journal(map, tab := "q") -> void:
 		"d":
 			_rt(vb, "[b]Реліквії:[/b] " + ", ".join(G.RELICS.keys().map(func(r): return ("[color=#ffd86a]%s ✓[/color]" % G.RELICS[r].n) if G.relics.has(r) else "%s %d/3" % [G.RELICS[r].n, int(G.relics.get("frag:" + r, 0))])))
 			_rt(vb, "[b]Втома армії:[/b] %s (%d%%)" % [G.fatigue_name(), roundi(G.fatigue)])
+		"l":
+			_rt(vb, "[color=#bfb39a]Старі сувої трапляються у скринях. Знайдено: %d з %d.[/color]" % [G.lore.size(), G.LORE.size()])
+			for i in G.LORE.size():
+				if G.lore.has(str(i)): _rt(vb, "[b][color=#e8c77a]%s[/color][/b]\n[i]%s[/i]" % [G.LORE[i][0], G.LORE[i][1]], 15)
+				else: _rt(vb, "[color=#5a5040]??? — ще не знайдено[/color]", 14)
+			if G.titles.size() > 0: _rt(vb, "\n[b]Титули:[/b] " + ", ".join(G.titles))
+			if G.prestige != "": _rt(vb, "[b]Звання:[/b] " + G.PRESTIGE[G.prestige].n)
 		"s":
 			var st: Dictionary = G.stats
 			var fav := ""; var fv := 0
@@ -256,6 +263,15 @@ func build_comps(map) -> void:
 		pb.alignment = HORIZONTAL_ALIGNMENT_LEFT; pb.add_theme_font_size_override("font_size", 15)
 		pb.icon = Db.skill_icon(pd.ic, Color("#4a3a28"), Color("#ffe9b0")); pb.add_theme_constant_override("icon_max_width", 30)
 		if own: pb.modulate = Color("#c8ffc0")
+	var hl := Label.new(); hl.text = "Скакун героя (швидше по карті, міцніший герой)"; hl.add_theme_color_override("font_color", GOLD); box.add_child(hl)
+	var hprice := [3000, 6000, 12000]
+	var hn := ["Вірний кінь", "Бойовий жеребець", "Крилатий скакун"]
+	if G.horse < 3:
+		var hb_ := _btn("%s → %s · %d золота" % [hn[G.horse - 1] if G.horse > 0 else "Без коня", hn[G.horse], hprice[G.horse]], func():
+			if G.gold < hprice[G.horse]: map._hint("Не вистачає золота."); return
+			G.gold -= hprice[G.horse]; G.horse += 1; Snd.sfx("buff"); map._hint("Ваш скакун тепер — %s!" % hn[G.horse - 1]); G.save(); map.refresh(); _rebuild(func(): build_comps(map)))
+		hb_.alignment = HORIZONTAL_ALIGNMENT_LEFT; hb_.add_theme_font_size_override("font_size", 15)
+	else: _text("[color=#8fe08a]У вас Крилатий скакун — найкращий у королівстві.[/color]", 15)
 	var lh := Label.new(); lh.text = "Мандрівні герої"; lh.add_theme_color_override("font_color", GOLD); box.add_child(lh)
 	_text("Мандрівні герої приєднуються за плату й дають постійний бонус. Одночасно — не більше %d." % G.MAX_COMPS)
 	for c in G.COMPS:
@@ -271,7 +287,21 @@ func build_comps(map) -> void:
 			G.save(); map.refresh(); _rebuild(func(): build_comps(map)))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 15)
 		b.icon = Db.skill_icon(d.ic, Color("#5a4428"), Color("#ffe9b0")); b.add_theme_constant_override("icon_max_width", 30)
-		if have: b.modulate = Color("#c8ffc0")
+		if have:
+			b.modulate = Color("#c8ffc0")
+			var hb2 := HBoxContainer.new(); hb2.add_theme_constant_override("separation", 6); box.add_child(hb2)
+			var cur_t: String = str(G.cmd.get(c, ""))
+			var cbtn := _btn("Командир: %s" % (Db.U[cur_t].n if cur_t != "" and Db.U.has(cur_t) else "не призначено"), func():
+				var types: Array = G.army.map(func(a): return a[0])
+				var i := types.find(cur_t)
+				G.cmd[c] = "" if types.is_empty() or i == types.size() - 1 else types[(i + 1) % types.size()]
+				G.save(); _rebuild(func(): build_comps(map)), hb2)
+			cbtn.tooltip_text = "Клацайте, щоб вибрати загін, яким командуватиме супутник (+2 атаки й захисту)."
+			var qs: String = str(G.cquests.get(c, ""))
+			if qs == "":
+				_btn("Особистий квест", func(): map.start_cquest(c); _rebuild(func(): build_comps(map)), hb2)
+			else:
+				var ql := Label.new(); ql.text = "присягнув вам (бонус ×2)" if qs == "done" else "квест: земля «%s»" % Db.REGS[int(qs.split(":")[1])].name; hb2.add_child(ql)
 	_btn("Закрити (B)", _close)
 	_focus_first()
 

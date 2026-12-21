@@ -18,6 +18,14 @@ var towns := {}               # рівень розвитку сіл: земля
 var wagon: Array = []         # обоз: запасні загони
 var presets := {}             # збережені склади армії
 var camp := 1                 # кампанія (1 — Королівство, 2 — Північ)
+var cmd := {}                 # командири: супутник -> тип загону
+var horse := 0                # рівень скакуна героя
+var lore := {}                # знайдені легенди
+var prestige := ""            # престижний клас (з 20 рівня)
+var marks := {}               # маркери на карті: земля -> масив [x, y]
+var tourney_t := 0.0          # коли відкриється наступний турнір
+var titles := []              # здобуті титули
+var cquests := {}             # квести супутників: супутник -> стан
 var wboss_t := 0.0            # коли з'явиться мандрівний бос
 var tut := {}                 # показані підказки навчання
 var captured := {}            # ключ будівлі -> true, захоплено суперником
@@ -123,7 +131,7 @@ func new_game() -> void:
 		army.append([t, int(Db.START_ARMY[t])])
 	hero = Vector2i(-1, -1); done = {}; play_t = 0.0; quest_spawns = {}; started = true; pos = {}; visited = {0: true}; from_land = -1; ux = {}; gar = {}; bag = []; eq = {}; alv = {}; found = {}; sk = {}; sp = SPL; hsp = 1; quests = {}; qn = 0; bld_t = {}; shops = {}; blessing = 0; well_mana = 0
 	tut = {}; captured = {}; book = {}; story = 0; won = false; stats = {"wins": 0, "kills": 0}
-	comps = []; pet = {}; wife = ""; kids = 0; relics = {}; fatigue = 0.0; towns = {}; wagon = []; presets = {}; camp = 1; kid_t = 0.0; spirit = 0; spirit_xp = 0; ship = false; ngp = 0; medals = {}; seen = {}; event = {}; forts = {}; build = {}; build_t = 0.0; karma = 0; ending = ""; fogs = {}
+	comps = []; pet = {}; wife = ""; kids = 0; relics = {}; fatigue = 0.0; towns = {}; wagon = []; presets = {}; camp = 1; cmd = {}; horse = 0; lore = {}; prestige = ""; marks = {}; tourney_t = 0.0; titles = []; cquests = {}; kid_t = 0.0; spirit = 0; spirit_xp = 0; ship = false; ngp = 0; medals = {}; seen = {}; event = {}; forts = {}; build = {}; build_t = 0.0; karma = 0; ending = ""; fogs = {}
 	apply_class()
 	save()
 
@@ -172,7 +180,7 @@ func save() -> void:
 	if f == null:
 		return
 	f.store_string(JSON.stringify({"land": land, "gold": gold, "lvl": lvl, "exp": exp, "lead": lead, "army": army,
-		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "sk": sk, "sp": sp, "hsp": hsp, "qlist": quests, "qn": qn, "bld_t": bld_t, "shops": shops, "blessing": blessing, "well_mana": well_mana, "diff": diff, "hclass": hclass, "hero_id": hero_id, "arena": arena, "trials": trials, "cargo": cargo, "wboss_t": wboss_t, "pet": pet, "gift_day": gift_day, "relics": relics, "fatigue": fatigue, "towns": towns, "wagon": wagon, "presets": presets, "camp": camp, "tut": tut, "captured": captured, "book": book, "story": story, "won": won, "stats": stats, "comps": comps, "wife": wife, "kids": kids, "kid_t": kid_t, "spirit": spirit, "spirit_xp": spirit_xp, "ship": ship, "ngp": ngp, "medals": medals, "seen": seen, "event": event, "forts": forts, "build": build, "build_t": build_t, "karma": karma, "ending": ending, "fogs": fogs, "v": 2}))
+		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "sk": sk, "sp": sp, "hsp": hsp, "qlist": quests, "qn": qn, "bld_t": bld_t, "shops": shops, "blessing": blessing, "well_mana": well_mana, "diff": diff, "hclass": hclass, "hero_id": hero_id, "arena": arena, "trials": trials, "cargo": cargo, "wboss_t": wboss_t, "pet": pet, "gift_day": gift_day, "relics": relics, "fatigue": fatigue, "towns": towns, "wagon": wagon, "presets": presets, "camp": camp, "cmd": cmd, "horse": horse, "lore": lore, "prestige": prestige, "marks": marks, "tourney_t": tourney_t, "titles": titles, "cquests": cquests, "tut": tut, "captured": captured, "book": book, "story": story, "won": won, "stats": stats, "comps": comps, "wife": wife, "kids": kids, "kid_t": kid_t, "spirit": spirit, "spirit_xp": spirit_xp, "ship": ship, "ngp": ngp, "medals": medals, "seen": seen, "event": event, "forts": forts, "build": build, "build_t": build_t, "karma": karma, "ending": ending, "fogs": fogs, "v": 2}))
 
 func load_game(si := -1) -> bool:
 	if si < 0: si = latest_slot()
@@ -253,7 +261,7 @@ func load_game(si := -1) -> bool:
 		for a in sh.get("units", []): un.append([str(a[0]), int(a[1])])
 		shops[int(k)] = {"t": float(sh.get("t", 0)), "arts": sh.get("arts", []), "units": un}
 	blessing = int(j.get("blessing", 0)); well_mana = int(j.get("well_mana", 0))
-	diff = int(j.get("diff", 1)); hclass = str(j.get("hclass", "warrior")); hero_id = str(j.get("hero_id", "ratybor")); arena = int(j.get("arena", 0)); trials = j.get("trials", {}); cargo = j.get("cargo", {}); wboss_t = float(j.get("wboss_t", 0)); pet = j.get("pet", {}); gift_day = str(j.get("gift_day", "")); relics = j.get("relics", {}); fatigue = float(j.get("fatigue", 0)); towns = j.get("towns", {}); wagon = j.get("wagon", []); presets = j.get("presets", {}); camp = int(j.get("camp", 1)); tut = j.get("tut", {}); captured = j.get("captured", {}); book = j.get("book", {})
+	diff = int(j.get("diff", 1)); hclass = str(j.get("hclass", "warrior")); hero_id = str(j.get("hero_id", "ratybor")); arena = int(j.get("arena", 0)); trials = j.get("trials", {}); cargo = j.get("cargo", {}); wboss_t = float(j.get("wboss_t", 0)); pet = j.get("pet", {}); gift_day = str(j.get("gift_day", "")); relics = j.get("relics", {}); fatigue = float(j.get("fatigue", 0)); towns = j.get("towns", {}); wagon = j.get("wagon", []); presets = j.get("presets", {}); camp = int(j.get("camp", 1)); cmd = j.get("cmd", {}); horse = int(j.get("horse", 0)); lore = j.get("lore", {}); prestige = str(j.get("prestige", "")); marks = j.get("marks", {}); tourney_t = float(j.get("tourney_t", 0)); titles = j.get("titles", []); cquests = j.get("cquests", {}); tut = j.get("tut", {}); captured = j.get("captured", {}); book = j.get("book", {})
 	story = int(j.get("story", 0)); won = bool(j.get("won", false)); stats = j.get("stats", {"wins": 0, "kills": 0})
 	comps = j.get("comps", []); wife = str(j.get("wife", "")); kids = int(j.get("kids", 0)); kid_t = float(j.get("kid_t", 0))
 	spirit = int(j.get("spirit", 0)); spirit_xp = int(j.get("spirit_xp", 0)); ship = bool(j.get("ship", false)); ngp = int(j.get("ngp", 0))
@@ -348,6 +356,13 @@ func bonus() -> Dictionary:
 		"winter": b.gold += 0.2
 		"kupala": b.xp += 0.2
 		"spring": b.lead += 50
+	if PRESTIGE.has(prestige):
+		for k in PRESTIGE[prestige].fx: b[k] = float(b.get(k, 0.0)) + float(PRESTIGE[prestige].fx[k])
+	b.hhp += 120 * horse; b.hspd += 1 if horse >= 2 else 0
+	b.gold += 0.05 * titles.size()
+	for c in cquests:
+		if str(cquests[c]) == "done" and COMPS.has(c) and c in comps:
+			for k in COMPS[c].fx: b[k] = float(b.get(k, 0.0)) + float(COMPS[c].fx[k])   # присяга: бонус подвоюється
 	for rid in relics:
 		if RELICS.has(rid): for k in RELICS[rid].fx: b[k] = float(b.get(k, 0.0)) + float(RELICS[rid].fx[k])
 	var mc := medals.size()
@@ -531,6 +546,38 @@ func relic_next() -> String:
 	for id in RELICS:
 		if not relics.has(id): return id
 	return ""
+
+# ---------- престижні класи (з 20 рівня) ----------
+const PRESTIGE := {
+	"paladin": {"n": "Паладин", "from": "warrior", "ds": "+3 захисту військам, +500 здоров'я героя, герой лікується щоходу на 10%.", "fx": {"def": 3, "hhp": 500}},
+	"archmage": {"n": "Архімаг", "from": "mage", "ds": "Сила заклинань +30%, +30 мани, +3 інтелекту.", "fx": {"spell": 0.3, "mana": 30, "int": 3}},
+	"warlord": {"n": "Воєвода", "from": "commander", "ds": "+300 лідерства, +2 атаки військам, ще один загін.", "fx": {"lead": 300, "atk": 2}}}
+func prestige_ready() -> String:
+	if prestige != "" or lvl < 20: return ""
+	for k in PRESTIGE: if PRESTIGE[k].from == hclass: return k
+	return ""
+
+# ---------- книга легенд ----------
+const LORE := [
+	["Про заснування", "Перший князь Звитяги заклав замок там, де впала зоря. Кажуть, її уламок досі під троном."],
+	["Пісня про Святослава", "Меч Святослава кували три ночі в кузні гномів. На третю ніч у сталь вплели блискавку."],
+	["Ольжина корона", "Княгиня Ольга не вела військ, але її слово зупиняло орди. Корона берегла її мудрість."],
+	["Волхв і зима", "Старий волхв колись приспав Крижаного короля. Посох волхва — ключ до його сну."],
+	["Безодня", "Під Мертвими землями лежить безодня без дна. Звідти раз на сто літ виходить її Повелитель."],
+	["Ельфи лісу", "Ельфи не рахують років. Для них людське королівство — як весняна квітка: гарне й недовге."],
+	["Гноми гір", "Гноми не забувають боргів. Ні добрих, ні лихих."],
+	["Орчі степи", "Орки шанують лише силу. Переможи їхнього ватажка — і половина орди піде за тобою."],
+	["Мандрівні боси", "Деякі чудовиська не мають дому. Вони блукають землями, поки їх не зупинить звитяжець."],
+	["Шкатулка ярості", "У шкатулці замкнений дух давнього воїна. Він прокидається від люті битви."],
+	["Морські змії", "Рибалки кажуть: у глибоких озерах живуть змії, старші за саме королівство."],
+	["Турнір у столиці", "Раз на сезон у столиці збираються найкращі воїни. Переможець отримує титул і королівський дар."]]
+func lore_find(rng: RandomNumberGenerator) -> String:
+	var left := []
+	for i in LORE.size(): if not lore.has(str(i)): left.append(i)
+	if left.is_empty(): return ""
+	var i: int = left[rng.randi() % left.size()]
+	lore[str(i)] = true
+	return LORE[i][0]
 
 # ---------- втома армії ----------
 func fatigue_add(v: float) -> void:
@@ -734,7 +781,7 @@ func sk_learn(id: String) -> bool:
 	return true
 
 func max_stacks() -> int:
-	return mini(5 + skr("legion") + int(CLASSES.get(hclass, {}).get("stack", 0)), Db.SLOT.size())
+	return mini(5 + skr("legion") + int(CLASSES.get(hclass, {}).get("stack", 0)) + (1 if prestige == "warlord" else 0), Db.SLOT.size())
 
 func hero_int() -> int:
 	return 2 + lvl + int(CLASSES.get(hclass, {}).get("int", 0)) + int(bonus().int) + skr("wis") + 2 * skr("mind") + 5 * skr("genius")
@@ -761,7 +808,7 @@ func battle_bonus() -> Dictionary:
 	var cl: Dictionary = CLASSES.get(hclass, CLASSES.warrior)
 	b.spell += float(cl.get("spell", 0)); b.rng += float(cl.get("rng", 0))
 	b.palis = skr("hpalis")
-	b.hregen = 0.1 * skr("hregen") + (0.1 if "marta" in comps else 0.0); b.hlife = skr("hlife") > 0; b.hcrit = 0.1 * skr("hcrit"); b.hduel = skr("hduel") > 0
+	b.hregen = 0.1 * skr("hregen") + (0.1 if "marta" in comps else 0.0) + (0.1 if prestige == "paladin" else 0.0); b.hlife = skr("hlife") > 0; b.hcrit = 0.1 * skr("hcrit"); b.hduel = skr("hduel") > 0
 	return b
 
 # ---------- квести, крамниці, будівлі ----------

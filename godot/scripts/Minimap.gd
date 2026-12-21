@@ -41,6 +41,9 @@ func _draw() -> void:
 			"portal": draw_circle(p, 3.6, Color("#6ac0ff")); draw_arc(p, 4.8, 0, TAU, 12, Color("#cfeaff"), 1.0)
 			"castle": draw_rect(Rect2(p - Vector2(4, 4), Vector2(8, 8)), Color("#e8c77a"))
 			"bld": draw_rect(Rect2(p - Vector2(2, 2), Vector2(4, 4)), Color("#ff5a4a") if G.captured.has(map._bkey(v)) else Color("#d8b890"))
+	for m in G.marks.get(str(G.land), []):
+		var mp := _cell_pos(Vector2i(int(m[0]), int(m[1])))
+		draw_rect(Rect2(mp - Vector2(3, 3), Vector2(6, 6)), Color("#ffe14a"), false, 1.5)
 	var hp := _cell_pos(map.hero_pos)
 	draw_circle(hp, 4.2, Color.BLACK); draw_circle(hp, 3.2, Color.WHITE)
 

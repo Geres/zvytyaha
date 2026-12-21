@@ -89,6 +89,7 @@ func _ready() -> void:
 	_refresh_markers()
 	refresh()
 	_fog_init()
+	_draw_marks()
 	_fx_setup()
 	minimap = preload("res://scripts/Minimap.gd").new(); minimap.map = self; add_child(minimap)
 	minimap.visible = bool(Snd.cfg.minimap)
@@ -233,6 +234,7 @@ func _daynight() -> void:
 
 # ---------- вороги, що ходять картою, і суперник ----------
 var _ai_t := 0.0
+var busy_pirates := false
 var cam_focus := Vector3.INF
 var _boat_n: Node3D
 func _boat(on: bool) -> void:
@@ -1053,6 +1055,7 @@ func _process(delta: float) -> void:
 		_top_text()
 		_daynight()
 		_world_tick()
+		_night_tick()
 		if _mk_tick % 10 == 0 and not "--pathtest" in OS.get_cmdline_user_args(): _wboss_check()
 		if minimap:
 			minimap.visible = bool(Snd.cfg.minimap) and not photo and not (hero_open() or panels_open() or castle_open() or overview_open() or shop_open())
@@ -1175,6 +1178,10 @@ func go_to(v: Vector2i) -> void:
 		var tw := create_tween()
 		var wsp := 0.5 if bool(Snd.cfg.get("fastwalk", false)) else 1.0
 		if G.event_on("blizzard"): wsp *= 1.6
+		wsp *= 1.0 - 0.12 * G.horse
+		# пірати на воді
+		if ter.get(step, "") in ["w", "r"] and not cross.has(step) and randf() < 0.015 and not busy_pirates:
+			busy_pirates = true; _pirates.call_deferred()
 		G.fatigue_add(0.12); G.stats.steps = int(G.stats.get("steps", 0)) + 1
 		if G.wagon.size() > 0 and randf() < 0.004:
 			var wi := randi() % G.wagon.size(); var lost := maxi(1, int(int(G.wagon[wi][1]) * 0.15))
@@ -1192,6 +1199,9 @@ func go_to(v: Vector2i) -> void:
 		if o != null and not G.done.has(o.get("key", "~")):
 			if o.kind == "chest":
 				Snd.sfx("lock"); Snd.sfx("coin"); Snd.say("chest")
+				if randf() < 0.12:
+					var lr := RandomNumberGenerator.new(); lr.randomize(); var ln := G.lore_find(lr)
+					if ln != "": _hint("У скрині знайдено старий сувій: «%s» — записано до Книги легенд (Журнал)." % ln)
 				if o.get("sea", false):
 					var srng := RandomNumberGenerator.new(); srng.randomize()
 					var sid := G.roll_item(int(R.get("t", 0)) + 2, srng); G.give_item(sid); item_popup(sid, "Затонулий скарб")
@@ -2092,6 +2102,17 @@ func battle_done(key: String, res: String, survivors: Array) -> void:
 		_dun_battle(res, survivors); return
 	if key == "arena:duel":
 		_hint("Дуель виграно! Слава переможцю." if res == "win" else "Дуель програно — друг цього разу сильніший."); refresh(); return
+	if key.begins_with("tourney:"):
+		var tn := int(key.split(":")[1])
+		if res != "win":
+			_hint("Турнір програно на %d-му колі. Спробуйте наступного разу!" % tn); G.tourney_t = G.play_t + 3600.0; refresh(); return
+		if tn < 3:
+			_hint("Коло %d виграно! Наступний суперник уже виходить на арену…" % tn)
+			start_battle.emit.call_deferred("tourney:%d" % (tn + 1), tourney_st(tn + 1), "Турнір у столиці — коло %d з 3" % (tn + 1)); return
+		var title: String = ["Чемпіон турніру", "Лицар Корони", "Звитяжець року", "Меч королівства"][G.titles.size() % 4]
+		G.titles.append(title); G.tourney_t = G.play_t + 3 * 3600.0
+		var tr := RandomNumberGenerator.new(); tr.randomize(); var tid := G.roll_item(9, tr); G.give_item(tid); item_popup(tid, "Королівський дар")
+		G.gold += 5000; _hint("Ви виграли турнір! Титул «%s» (+5%% золота назавжди), 5000 золота і королівський дар." % title); Snd.jingle("victory"); refresh(); G.save(); return
 	if key.begins_with("arena:"):
 		var n := int(key.split(":")[1])
 		if res == "win":
@@ -2128,6 +2149,11 @@ func battle_done(key: String, res: String, survivors: Array) -> void:
 		if G.lvl > lvl0: Snd.say("levelup")
 		if G.lvl > lvl0: _tip("level", "Новий рівень! Відкрийте «Навички» (K), щоб вивчити нові вміння, і «Героя» (I), щоб подивитися на зрослі характеристики.")
 		msg += G.pet_win()
+		var cqk := key.split(":")
+		if key.contains(":cq:") and cqk.size() >= 3 and G.cquests.has(cqk[2]):
+			G.cquests[cqk[2]] = "done"
+			msg += " %s присягає вам на вірність — її бонус подвоєно!" % G.COMPS[cqk[2]].n if G.COMPS.has(cqk[2]) else ""
+		if G.prestige_ready() != "": _prestige_offer.call_deferred()
 		var spm := G.spirit_add(wx / 4)
 		if spm != "": msg += spm
 		if objs[o_v].kind == "secret":
@@ -2211,7 +2237,7 @@ func battle_done(key: String, res: String, survivors: Array) -> void:
 var dlg: Control
 func open_map_menu() -> void:
 	_show_panel("[b][color=#e8c77a]Меню[/color][/b]\nГра зберігається автоматично після кожного кроку; автозбереження робиться й перед кожним боєм.",
-		[["Продовжити (B)", _hide_panel], ["Журнал (J)", func(): _hide_panel(); open_journal()], ["Обоз", func(): _hide_panel(); _dlg_call("build_wagon")], ["Режим фото (P)", func(): _hide_panel(); photo_mode(true)], ["Зберегти…", func(): _hide_panel(); want_save.emit()], ["Налаштування", func(): _hide_panel(); want_settings.emit()],
+		[["Продовжити (B)", _hide_panel], ["Журнал (J)", func(): _hide_panel(); open_journal()], ["Порада (H)", func(): _hide_panel(); advisor()], ["Обоз", func(): _hide_panel(); _dlg_call("build_wagon")], ["Режим фото (P)", func(): _hide_panel(); photo_mode(true)], ["Зберегти…", func(): _hide_panel(); want_save.emit()], ["Налаштування", func(): _hide_panel(); want_settings.emit()],
 		 ["Головне меню", func(): _hide_panel(); G.save(); to_menu.emit()]])
 
 func open_scrolls() -> void:
@@ -2465,7 +2491,7 @@ func open_arena() -> void:
 	var lst := []
 	for a in st: lst.append("%s ×%d" % [Db.U[a[0]].n, int(a[1])])
 	_show_panel("[b][color=#e8c77a]Арена · рівень %d[/color][/b]\nНавчальні бої: військо після бою відновлюється повністю. Кожен рівень важчий; кожен 5-й дає артефакт.\nСуперник: %s\nНагорода: [b]%d[/b] золота. Найкращий результат: %d." % [n, ", ".join(lst), 300 * n, G.arena],
-		[["До бою (A)", func(): _hide_panel(); close_castle(); start_battle.emit("arena:%d" % n, st, "Арена — рівень %d" % n)], ["Дуель з другом", func(): _hide_panel(); open_duel()], ["Пізніше (B)", _hide_panel]], "crossed-swords")
+		[["До бою (A)", func(): _hide_panel(); close_castle(); start_battle.emit("arena:%d" % n, st, "Арена — рівень %d" % n)], ["Дуель з другом", func(): _hide_panel(); open_duel()], ["Турнір у столиці", func(): _hide_panel(); open_tourney()], ["Пізніше (B)", _hide_panel]], "crossed-swords")
 
 # ---------- дуель з армією друга через код ----------
 func army_code() -> String:
@@ -2574,6 +2600,142 @@ func screenshot() -> void:
 	get_viewport().get_texture().get_image().save_png(fn)
 	if _photo_lbl and photo: _photo_lbl.visible = true
 	_hint("Знімок збережено: " + ProjectSettings.globalize_path(fn)); Snd.sfx("click")
+
+# ---------- пірати ----------
+func _pirates() -> void:
+	var t := int(R.get("t", 0))
+	var st := [["bandit", 30 + 12 * t], ["xbow", 15 + 6 * t], ["seaserp", 1 + t / 2]]
+	Snd.sfx("roar")
+	_show_panel("[b][color=#ff8a7a]Пірати![/color][/b]\nДо корабля підходить піратська галера. Абордаж неминучий!", [["До бою! (A)", func():
+		_hide_panel(); busy_pirates = false
+		var key := "%d:pirates:%d" % [G.land, int(G.play_t)]
+		objs[hero_pos + Vector2i(99, 99)] = {"kind": "foe", "key": key, "qname": "Пірати", "st": st, "gold": 800 * (t + 1), "exp": 500 * (t + 1), "wboss": true}
+		start_battle.emit(key, st, "%s — абордаж" % R.name)]], "sailboat")
+
+# ---------- нічні вороги: з'являються вночі, зникають удень ----------
+var _night_on := false
+func _night_tick() -> void:
+	var light := 0.5 + 0.5 * cos(fmod(G.play_t / 720.0, 1.0) * TAU)
+	var night := light < 0.25
+	if night == _night_on: return
+	_night_on = night
+	if night:
+		var t := int(R.get("t", 0)); var n := 0
+		var free := []
+		for v in ter: if passable(v) and not objs.has(v) and cube_dist(v, hero_pos) > 4 and cube_dist(v, castle) > 4: free.append(v)
+		free.shuffle()
+		for v in free.slice(0, 2):
+			var st := [["vampire", 4 + 2 * t], ["ghost", 10 + 4 * t]] if n == 0 else [["ghost", 12 + 4 * t], ["banshee", 2 + t]]
+			objs[v] = {"kind": "foe", "night": true, "wboss": true, "key": "%d:night:%d:%d" % [G.land, int(G.play_t), n], "qname": "Нічні мари", "st": st, "aggro": true, "home": v, "gold": 400 * (t + 1), "exp": 350 * (t + 1)}
+			_spawn_obj(v); n += 1
+		_hint("Настала ніч — з темряви виходять нічні мари. Удень вони зникнуть.")
+	else:
+		for v in objs.keys():
+			if objs[v].get("night", false):
+				if obj_nodes.has(v): obj_nodes[v].queue_free(); obj_nodes.erase(v)
+				objs.erase(v)
+		_hint("Світає — нічні мари розвіялися.")
+	if minimap: minimap.queue_redraw()
+
+# ---------- турнір у столиці ----------
+func tourney_st(n: int) -> Array:
+	var b := arena_st(G.arena + 3 * n)
+	return b
+
+func open_tourney() -> void:
+	if G.play_t < G.tourney_t:
+		_show_panel("Наступний турнір у столиці — через %s часу гри. Титулів: %d." % [G.clock_str(G.tourney_t - G.play_t), G.titles.size()], [["Гаразд (A)", _hide_panel]], "trophy"); return
+	_show_panel("[b][color=#ffd86a]Турнір у столиці[/color][/b]\nТри бої поспіль із найкращими воїнами королівства. Військо не гине, але програш — і турнір скінчено.\nНагорода: титул (+5%% золота назавжди), 5000 золота і королівський дар.", [["Записатися (A)", func():
+		_hide_panel(); close_castle(); start_battle.emit("tourney:1", tourney_st(1), "Турнір у столиці — коло 1 з 3")], ["Пізніше (B)", _hide_panel]], "trophy")
+
+# ---------- квести супутників ----------
+func start_cquest(c: String) -> void:
+	var lands := G.visited.keys().filter(func(l): return int(l) != G.land and int(l) != G.BOSS_LAND)
+	if lands.is_empty(): lands = [G.land]
+	var tl: int = int(lands[randi() % lands.size()])
+	var TR: Dictionary = Db.REGS[tl]
+	var tg: Array = TR.groups.keys()
+	var st := []
+	for a in TR.groups[tg[tg.size() - 1]].st: st.append([a[0], int(ceil(int(a[1]) * 1.4))])
+	var story := {"lina": "Ліна шукає розбійників, що спалили її хутір", "ostap": "Остап хоче повернути вкрадену книгу заклять", "bohdan": "Богдан мусить змити ганьбу — перемогти колишнього сюзерена",
+		"marta": "Марта просить знищити відьом, що труять криниці", "taras": "Тарас знає, де ховається ватажок, що вбив його брата"}
+	G.add_quest_spawn(tl, {"key": "%d:cq:%s" % [tl, c], "st": st, "resp": 0, "name": "Ворог супутника"})
+	G.cquests[c] = "active:%d" % tl
+	_hint("%s. Ціль — на землі «%s» (позначено ★)." % [story.get(c, "Супутник просить про допомогу"), TR.name])
+	G.save()
+
+# ---------- престижний клас ----------
+func _prestige_offer() -> void:
+	var k := G.prestige_ready()
+	if k == "": return
+	var d: Dictionary = G.PRESTIGE[k]
+	_show_panel("[b][color=#ffd86a]Двадцятий рівень![/color][/b]\nВи можете стати [b]%s[/b]: %s" % [d.n, d.ds], [["Прийняти звання (A)", func(): G.prestige = k; G.save(); _hide_panel(); refresh(); _hint("Відтепер ви — %s!" % d.n); Snd.jingle("victory")], ["Пізніше (B)", _hide_panel]], "imperial-crown")
+
+# ---------- маркери ----------
+func toggle_mark(v: Vector2i) -> void:
+	var lst: Array = G.marks.get(str(G.land), [])
+	var key := [v.x, v.y]
+	var found := -1
+	for i in lst.size(): if int(lst[i][0]) == v.x and int(lst[i][1]) == v.y: found = i
+	if found >= 0: lst.remove_at(found); _hint("Маркер прибрано.")
+	else: lst.append(key); _hint("Маркер поставлено (видно на мінікарті).")
+	G.marks[str(G.land)] = lst; _draw_marks()
+	if minimap: minimap.queue_redraw()
+
+var _mark_root: Node3D
+func _draw_marks() -> void:
+	if _mark_root: _mark_root.queue_free()
+	_mark_root = Node3D.new(); world.add_child(_mark_root)
+	for m in G.marks.get(str(G.land), []):
+		var fl := _scene("props/flag_yellow.gltf").instantiate() as Node3D; bview._crisp(fl)
+		fl.position = hex_pos(Vector2i(int(m[0]), int(m[1]))); fl.scale = Vector3.ONE * 1.2; _mark_root.add_child(fl)
+
+# ---------- автохід до найближчої цілі ----------
+func auto_go() -> void:
+	var best := Vector2i(-1, -1); var bd := 1e9; var what := ""
+	for v in objs:
+		var o: Dictionary = objs[v]
+		if o.has("key") and G.done.has(o.key): continue
+		if not explored(v): continue
+		var ok := false
+		if o.kind in ["chest", "flag", "art"]: ok = true
+		elif o.kind == "foe" and quest_active(o) and not o.get("guard", false) and not o.get("boss", false):
+			ok = _power(foe_group(o).st) / maxf(1.0, _power(G.army)) < 0.8
+		if not ok: continue
+		var p := find_path(hero_pos, v)
+		var d: float = float(p.size()) if p.size() > 0 else 1e9
+		if d < bd: bd = d; best = v; what = o.kind
+	if best.x < 0: _hint("Поблизу немає доступних скринь чи ворогів під силу."); return
+	if what == "foe":
+		for i in 6:
+			var n := nbr(best, i)
+			if passable(n) and not objs.has(n): go_to(n); _hint("Йду до ворога під силу."); return
+	go_to(best); _hint("Йду до найближчої цілі.")
+
+# ---------- порада радника ----------
+func advisor() -> void:
+	var tips := []
+	if G.sp + G.hsp > 0: tips.append("У вас є невикористані очки навичок (%d) — відкрийте «Навички» (K)." % (G.sp + G.hsp))
+	if G.prestige_ready() != "": tips.append("Ви досягли 20 рівня: можна прийняти престижне звання.")
+	var ready := G.active_quests().filter(func(q): return q.state == "ready")
+	if ready.size() > 0: tips.append("Квест «%s» виконано — поверніться по нагороду." % ready[0].title)
+	if G.gold > 3000 and G.army.size() < G.max_stacks(): tips.append("Є золото й вільні місця в армії — найміть ще загін у замку.")
+	if G.fatigue >= 60: tips.append("Армія втомлена — виграйте бій або відпочиньте в замку.")
+	var weak := 0; var strong := 0
+	for v in objs:
+		var o: Dictionary = objs[v]
+		if o.kind == "foe" and not G.done.has(o.get("key", "~")) and quest_active(o):
+			var r := _power(foe_group(o).st) / maxf(1.0, _power(G.army))
+			if r < 0.8: weak += 1
+			elif r > 1.3: strong += 1
+	if weak > 0: tips.append("На цій землі %d ворогів вам під силу — натисніть G, щоб піти до найближчого." % weak)
+	elif strong > 0: tips.append("Вороги тут сильні. Прокачайтеся на попередніх землях або посильте армію.")
+	var portal_open := false
+	for v in objs: if objs[v].get("guard", false) and G.done.has(objs[v].key): portal_open = true
+	if not portal_open: tips.append("Переможіть сторожу порталу, щоб відкрити шлях на нові землі.")
+	if G.ship == false and objs.values().any(func(o): return o.kind == "harbor"): tips.append("На цій землі є пристань — корабель відкриє затонулі скарби.")
+	if tips.is_empty(): tips.append("Усе йде добре! Досліджуйте землю, шукайте таємні місця й скрині.")
+	_show_panel("[b][color=#e8c77a]Радник[/color][/b]\n• " + "\n• ".join(tips.slice(0, 4)), [["Дякую (A)", _hide_panel]], "beard")
 
 func open_journal(tab := "q") -> void:
 	if dlg and is_instance_valid(dlg): dlg.queue_free()
@@ -2792,6 +2954,10 @@ func _input(e: InputEvent) -> void:
 	_touch(e)
 	if e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode == KEY_F12: screenshot(); get_viewport().set_input_as_handled(); return
+		if not panel.visible and not castle_open() and not panels_open() and not photo:
+			if e.keycode == KEY_G: auto_go(); get_viewport().set_input_as_handled(); return
+			if e.keycode == KEY_H: advisor(); get_viewport().set_input_as_handled(); return
+			if e.keycode == KEY_N and (hover.x >= 0 or cursor_on): toggle_mark(hover if hover.x >= 0 else cursor); get_viewport().set_input_as_handled(); return
 		if e.keycode == KEY_P and not panel.visible and not castle_open() and not panels_open(): photo_mode(not photo); get_viewport().set_input_as_handled(); return
 		if photo and e.keycode == KEY_ESCAPE: photo_mode(false); get_viewport().set_input_as_handled(); return
 	if e is InputEventKey and e.pressed and e.keycode in [Snd.key("army"), Snd.key("skills"), Snd.key("journal")] and not castle_open() and not panel.visible:

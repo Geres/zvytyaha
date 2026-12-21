@@ -302,7 +302,15 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 	elif map.biome == "snow" and wr < 0.6: wth = "snow"
 	elif map.biome in ["forest", "dead"] and wr < 0.4: wth = "fog"
 	elif wr < 0.12: wth = "rain"
+	if map.biome == "desert" and wr < 0.5 and wth == "": wth = "sand"
 	battle.weather = wth
+	battle.biome = map.biome
+	battle.cmd_t = []
+	for cc in G.cmd: if cc in G.comps and G.cmd[cc] != "": battle.cmd_t.append(str(G.cmd[cc]))
+	battle.foe_name = ""; battle.foe_style = ""
+	if key.ends_with(":rival") or key.ends_with(":boss"):
+		battle.foe_name = title.split(" — ")[-1].replace("Суперник: ", "")
+		battle.foe_style = ["bolt", "slow", "heal"][absi(hash(battle.foe_name)) % 3]
 	for a in st: G.seen[str(a[0])] = true
 	var boss: bool = key.ends_with(":boss") or key.ends_with(":rival")
 	Snd.music("boss" if boss else ["battle1", "battle2"][absi(hash(key)) % 2])
@@ -445,6 +453,8 @@ func _build_setup() -> void:
 		_balance.call_deferred()
 	if "--siegetest" in OS.get_cmdline_user_args():
 		_siegetest.call_deferred()
+	if "--newshot7" in OS.get_cmdline_user_args():
+		_newshot7.call_deferred()
 	if "--newshot6" in OS.get_cmdline_user_args():
 		_newshot6.call_deferred()
 	if "--newshot5" in OS.get_cmdline_user_args():
@@ -518,6 +528,37 @@ func _siegetest() -> void:
 	print("SIEGE ", res, " forts ", G.forts, " gold ", G.gold, " bag ", G.bag.size(), " fortobj ", map.objs.get(fv, {}).get("kind", "-"))
 	G.play_t += 700.0; map._world_tick()
 	print("INCOME gold ", G.gold)
+	get_tree().quit()
+
+func _newshot7() -> void:
+	await get_tree().create_timer(0.3).timeout
+	G.slot = 1; G.new_game(); G.gold = 30000; G.lvl = 20; G.hclass = "warrior"; G.army = [["knight", 60], ["archer", 120], ["priest", 30]]
+	G.comps = ["lina"]; G.cmd = {"lina": "archer"}
+	G.land = 0; _make_map(); await get_tree().create_timer(2.0).timeout; map._hide_panel()
+	map._prestige_offer(); await _snap("r_prestige"); map.panel_btns.get_child(0).pressed.emit()
+	print("PRESTIGE ", G.prestige, " def ", G.bonus().def)
+	map.open_comps(); await _snap("r_comps")
+	map.dlg.queue_free()
+	map.start_cquest("lina"); print("CQ ", G.cquests)
+	map.advisor(); await _snap("r_advisor"); map._hide_panel()
+	map.toggle_mark(map.hero_pos + Vector2i(2, 0))
+	map.auto_go(); await get_tree().create_timer(1.0).timeout; print("AUTOGO busy ", map.busy)
+	await get_tree().create_timer(3.0).timeout
+	G.play_t = 360.0; map._night_tick()
+	var nn := 0; for v in map.objs: if map.objs[v].get("night", false): nn += 1
+	print("NIGHT foes ", nn)
+	G.play_t = 0.0; map._night_tick()
+	nn = 0; for v in map.objs: if map.objs[v].get("night", false): nn += 1
+	print("DAY foes ", nn)
+	G.lore = {"0": true, "4": true}; map.open_journal("l"); await _snap("r_lore"); map.dlg.queue_free()
+	map.open_tourney(); await _snap("r_tourney"); map._hide_panel()
+	var fv := Vector2i(-1, -1)
+	for v in map.objs: if map.objs[v].kind == "foe" and not map.objs[v].get("guard", false) and not G.done.has(map.objs[v].key): fv = v; break
+	var o: Dictionary = map.objs[fv]
+	map.start_battle.emit(o.key, map.foe_group(o).st, "test")
+	await get_tree().create_timer(1.5).timeout
+	print("CMD ", battle.cmd_t)
+	await _snap("r_battle")
 	get_tree().quit()
 
 func _newshot6() -> void:
@@ -1102,7 +1143,7 @@ func _shot() -> void:
 	get_viewport().get_texture().get_image().save_png("/tmp/zv_battle3.png")
 	get_tree().quit()
 
-var _tests := 0
+var _tests := int(OS.get_environment("ZV_T0")) if OS.get_environment("ZV_T0") != "" else 0
 func _autotest() -> void:
 	_show_setup()
 	land_opt.select(_tests % Db.REGS.size()); _fill_groups()

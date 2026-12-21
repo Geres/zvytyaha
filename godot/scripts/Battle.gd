@@ -32,6 +32,10 @@ var act_on := {}            # BUnit -> діюче вміння (натиск, п
 var b_act: Button
 var hotseat := false       # двоє гравців на одному пристрої
 var fatigue := 0.0         # втома армії (з пригоди)
+var foe_style := ""        # характер ворожого героя: bolt, slow, heal
+var foe_name := ""
+var biome := ""            # місцевість поля бою
+var cmd_t := []            # загони з командирами-супутниками
 var ally_t := ""           # союзний загін дружньої раси
 var ally_n := 0
 var palisade_n := 0
@@ -42,7 +46,7 @@ var pet_n := 0
 var siege := false         # бій облоги фортеці
 var weather := ""          # rain, fog, night, snow
 var foe_hero := 0          # сила ворожого героя (0 — немає)
-const WEATHER_N := {"rain": "Дощ: стрільці −20% шкоди", "fog": "Туман: постріли далі 4 клітинок −30%", "night": "Ніч: нежить +20% шкоди", "snow": "Заметіль: стрільці −15% шкоди"}
+const WEATHER_N := {"sand": "Піщана буря: стрільці −25% шкоди", "rain": "Дощ: стрільці −20% шкоди", "fog": "Туман: постріли далі 4 клітинок −30%", "night": "Ніч: нежить +20% шкоди", "snow": "Заметіль: стрільці −15% шкоди"}
 var walls := []
 var rage := 0
 var rage_lbl: Label
@@ -349,10 +353,12 @@ func roll(a: BUnit, b: BUnit, mult: float, rg: bool) -> int:
 	if a.side == "me" and fatigue >= 85: mult *= 0.9
 	match weather:
 		"rain": if rg: mult *= 0.8
+		"sand": if rg: mult *= 0.75
 		"snow": if rg: mult *= 0.85
 		"fog": if rg and dist(pos(a), pos(b)) > 4: mult *= 0.7
 		"night": if str(U(a).get("race", "")) == "undead": mult *= 1.2
 	if terr.get(pos(a), "") == "h": mult *= 1.2                 # удар з пагорба сильніший
+	if terr.get(pos(b), "") == "s": mult *= 1.15                # у трясовині важко боронитися
 	return maxi(1, roundi(base * mod * mult))
 
 func strike(a: BUnit, b: BUnit, mult: float, verb: String, rg := false) -> void:
@@ -406,6 +412,10 @@ func melee(a: BUnit, b: BUnit, moved := 0) -> void:
 	var sh := a.shots > 0 or int(U(a).shots) > 0
 	var charge := a.has("charge")
 	var am := 1.5 if act_on.get(a, "") == "charge" else 1.0
+	# комбо: ще один ваш загін поруч із ціллю — удар з флангу
+	for x in units:
+		if x != a and x.side == a.side and x.count > 0 and dist(pos(x), pos(b)) == 1:
+			am *= 1.2; add_log("Комбо! %s б'ють з флангу разом із %s (+20%%)" % [a.name(), x.name().to_lower()], a.side); break
 	act_on.erase(a)
 	strike(a, b, am * (0.5 if sh else 1.0) * (1.0 + 0.1 * moved if charge else 1.0), ("з розгону (%d) атакують" % moved) if (moved and charge) else "атакують")
 	if a.has("breath") and a.count > 0:
@@ -474,7 +484,10 @@ func start(my_army: Array, foe_st: Array, title: String) -> void:
 		view.add_unit(u)
 	log_box.clear()
 	if weather != "": add_log("Погода — " + WEATHER_N[weather], "")
-	if foe_hero > 0: add_log("Військо веде ворожий герой: щодругий раунд він чаклує.", "foe")
+	if foe_hero > 0: add_log("Військо веде %s: щодругий раунд чаклує%s." % [foe_name if foe_name != "" else "ворожий герой", {"bolt": " (улюблене — блискавка)", "slow": " (любить уповільнювати)", "heal": " (лікує своїх)"}.get(foe_style, "")], "foe")
+	for u in units:
+		if u.side == "me" and u.t in cmd_t: u.b_a += 2; u.b_d += 2
+	if cmd_t.size() > 0: add_log("Командири ведуть загони: %s (+2 атаки й захисту)." % ", ".join(cmd_t.map(func(t): return Db.U[t].n)), "me")
 	if fatigue >= 60: add_log("Армія втомлена: бойовий дух −1%s. Перемога або відпочинок у замку повністю відновлять дух." % (", шкода −10%" if fatigue >= 85 else ""), "me")
 	if ally_t != "": add_log("На допомогу прийшли союзники: %s ×%d" % [Db.U[ally_t].n, ally_n], "me")
 	over = ""; round_n = 1; busy = false; auto_b = false; spell_mode = ""; hlife_used = false
@@ -502,8 +515,11 @@ func _gen_terrain() -> void:
 		if cand.size() > 0: xrocks[cand.pop_back()] = true
 	for i in rng.randi_range(2, 5):
 		if cand.size() > 0: terr[cand.pop_back()] = "f"
-	for i in rng.randi_range(1, 3):
+	for i in rng.randi_range(1, 3) + (3 if biome in ["hills", "snow", "volcano"] else 0):
 		if cand.size() > 0: terr[cand.pop_back()] = "h"
+	if biome in ["swamp", "dead"]:
+		for i in rng.randi_range(3, 5):
+			if cand.size() > 0: terr[cand.pop_back()] = "s"
 	# кожна сторона може стояти на пагорбі чи в лісі біля свого краю
 	for c0 in [1, C - 2]:
 		if rng.randf() < 0.5:
@@ -583,6 +599,10 @@ func _foe_hero_cast() -> void:
 	var theirs := units.filter(func(u): return u.side == "foe" and u.count > 0 and not u.has("struct"))
 	if mine.is_empty() or theirs.is_empty(): return
 	var r := randi() % 3
+	match foe_style:
+		"bolt": r = 0 if randf() < 0.75 else r
+		"slow": r = 1 if randf() < 0.75 else r
+		"heal": r = 2 if randf() < 0.75 else r
 	if r == 2:
 		var w: BUnit = null; var ww := 0
 		for x in theirs:
@@ -1026,6 +1046,7 @@ func info(u: BUnit, extra := "") -> void:
 	var tt: String = terr.get(pos(u), "")
 	if tt == "f": hint += " [color=#8fe08a]Стоїть у лісі: −30% шкоди від стріл.[/color]"
 	elif tt == "h": hint += " [color=#e8c77a]Стоїть на пагорбі: +20% шкоди.[/color]"
+	elif tt == "s": hint += " [color=#c0a070]Застряг у трясовині: отримує +15% шкоди.[/color]"
 	refresh()
 
 func _on_def() -> void:
