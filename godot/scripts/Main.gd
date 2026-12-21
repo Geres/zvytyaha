@@ -49,6 +49,7 @@ func _build_menu(cc: Control) -> void:
 	_mbtn(vb, "Нова гра", func(): _new_game_dialog())
 	load_btn = _mbtn(vb, "Завантажити", func(): _slots_dialog(false))
 	_mbtn(vb, "Налаштування", func(): open_settings())
+	_mbtn(vb, "Навчання", func(): _tutorial_dialog())
 	_mbtn(vb, "Випробування", func(): _trials_dialog())
 	_mbtn(vb, "Гаряче місце (2 гравці)", func(): _hotseat_dialog())
 	_mbtn(vb, "Тестовий бій", func(): _show_setup())
@@ -83,7 +84,7 @@ func _menu_tick(delta: float) -> void:
 		menu_view.orbit(delta * 4.0)
 
 func _mbtn(vb: Control, txt: String, cb: Callable) -> Button:
-	var b := Button.new(); b.text = txt; b.custom_minimum_size = Vector2(0, 58); b.add_theme_font_size_override("font_size", 24)
+	var b := Button.new(); b.text = txt; b.custom_minimum_size = Vector2(0, 50); b.add_theme_font_size_override("font_size", 23)
 	b.pressed.connect(cb); vb.add_child(b); return b
 
 func _show_menu() -> void:
@@ -113,6 +114,71 @@ const TRIALS := [
 	["t4", "Північна буря", "Північні велетні сунуть з гір.", 12, [["dwarf", 80], ["runelord", 10], ["ballista", 4]], [["frostgiant", 6], ["yeti", 12], ["mammoth", 4], ["icewolf", 50]]],
 	["t5", "Без жодного стрільця", "Лише піхота проти стрільців з укриттів.", 9, [["sword", 120], ["cav", 30], ["royalguard", 10]], [["elf", 120], ["ranger", 60], ["xbow", 80]]],
 	["t6", "Брама безодні", "Генеральна битва з демонами.", 18, [["paladin", 40], ["griffin", 30], ["mage", 40], ["templar", 30], ["golddragon", 1]], [["pitlord", 5], ["demon", 30], ["hellcaster", 25], ["cerberus", 20]]]]
+
+# ---------- навчальна кампанія: 5 коротких місій ----------
+var tut_id := -1
+const TUTOR := [
+	["Перші кроки", "Ваші загони ходять по черзі — хто швидший, той перший. Торкніться підсвіченої клітинки, щоб піти, або ворога поруч, щоб ударити. Ворог відповідає один раз за раунд, тож нападайте першими. Переможіть розбійників.", 1,
+		[["sword", 30], ["archer", 20]], [["bandit", 18]], "meadow", ""],
+	["Стрільці й укриття", "Лучники б'ють здалеку, але поруч із ворогом стріляють удвічі слабше. Ліс захищає від стріл, а пагорб посилює удар. Тримайте стрільців позаду, а мечників попереду.", 2,
+		[["archer", 40], ["pike", 30]], [["orcbow", 25], ["goblin", 50]], "forest", ""],
+	["Сила магії", "Герой чаклує раз на хід свого загону: оберіть закляття внизу, потім ціль. Блискавка б'є одного ворога, Зцілення повертає полеглих. Мана відновлюється щораунду.", 4,
+		[["sword", 25], ["priest", 10]], [["skeleton", 50], ["zombie", 15]], "dead", ""],
+	["Вміння загонів і захист", "Кнопка «Натиск» (клавіша R або R2) — разове вміння загону. «Захист» (X) додає захисту до наступного ходу, «Чекати» (Y) — походити пізніше. Автобій (L2) — гра воює сама.", 5,
+		[["knight", 12], ["archer", 30], ["monk", 15]], [["wolf", 30], ["orc", 20]], "hills", ""],
+	["Облога", "Ворог за стіною з брамою й вежами. Розбийте браму або перелетіть, стрільці на вежах б'ють здалеку. Перед боєм можна розставити загони — поставте найміцніших навпроти брами.", 7,
+		[["knight", 20], ["archer", 50], ["priest", 15], ["sword", 40]], [["pike", 60], ["xbow", 40], ["halberd", 15]], "meadow", "siege"]]
+
+func _tutorial_dialog() -> void:
+	var d := _dialog()
+	d._title("Навчання")
+	d._text("П'ять коротких місій покажуть усе головне в бою. Пройдені позначено зіркою. Наприкінці гра підкаже, як грати на карті.", 16)
+	var done: Dictionary = Snd.cfg.get("tutor", {})
+	for i in TUTOR.size():
+		var t: Array = TUTOR[i]
+		var b: Button = d._btn("%s %d. %s" % ["★" if done.has(str(i)) else "☆", i + 1, t[0]], func(): d.queue_free(); _tutor_intro(i))
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	d._btn("Назад", func(): d.queue_free())
+	d._focus_first()
+
+func _tutor_intro(i: int) -> void:
+	var t: Array = TUTOR[i]
+	var d := _dialog()
+	d._title("Місія %d: %s" % [i + 1, t[0]])
+	d._text(t[1], 18)
+	d._btn("До бою!", func(): d.queue_free(); _start_tutor(i))
+	d._btn("Назад", func(): d.queue_free(); _tutorial_dialog())
+	d._focus_first()
+
+func _start_tutor(i: int) -> void:
+	var t: Array = TUTOR[i]
+	tut_id = i
+	setup_box.get_parent().get_parent().visible = false; menu_bg.visible = false
+	_hero_stats(int(t[2])); battle.hb = {}; battle.ranks = {}; battle.weather = ""; battle.foe_hero = 0
+	battle.siege = t[6] == "siege"; battle.siege_def = false; battle.pet_t = ""; battle.ally_t = ""; battle.fatigue = 0.0; battle.boss_mode = ""
+	battle.deploy_on = t[6] == "siege"; battle.mana_max = 30
+	battle.visible = true; battle.set_world(true)
+	Db.apply_biome(battle.view, t[5])
+	Snd.music("battle1")
+	battle.start(t[3], t[4], "Навчання %d: %s" % [i + 1, t[0]])
+
+func _tutor_done(res: String) -> void:
+	var i := tut_id; tut_id = -1
+	var d := _dialog()
+	if res == "win":
+		var done: Dictionary = Snd.cfg.get("tutor", {}); done[str(i)] = true; Snd.cfg.tutor = done; Snd.save_cfg()
+		d._title("Місію %d пройдено!" % (i + 1))
+		if i + 1 < TUTOR.size():
+			d._text("Чудово! Наступна місія: «%s»." % TUTOR[i + 1][0], 18)
+			d._btn("Далі", func(): d.queue_free(); _tutor_intro(i + 1))
+		else:
+			d._text("Навчання завершено! На карті: торкайтеся клітинки, щоб іти; скрині й ресурси підбираються самі; у замку наймайте військо; знаки «!» на будівлях — завдання. Клавіша H (або R3) — порада радника, G (або Ⓧ) — до найближчої цілі. Удачі, герою!", 17)
+			d._btn("Почати пригоду", func(): d.queue_free(); _new_game_dialog())
+	else:
+		d._title("Спробуйте ще раз")
+		d._text("Не біда! Порада: тримайте стрільців позаду, нападайте першими й не забувайте про закляття.", 17)
+		d._btn("Ще раз", func(): d.queue_free(); _start_tutor(i))
+	d._btn("До меню", func(): d.queue_free())
 
 func _trials_dialog() -> void:
 	var d := _dialog()
@@ -665,6 +731,8 @@ func _build_setup() -> void:
 		var f := FileAccess.open(OS.get_environment("ZV_DUMP"), FileAccess.WRITE)
 		f.store_string(JSON.stringify(G.voice_lines(), " ")); f.close()
 		print("VOICE LINES ", G.voice_lines().size()); get_tree().quit(); return
+	if "--newshot10" in OS.get_cmdline_user_args():
+		_newshot10.call_deferred()
 	if "--newshot9" in OS.get_cmdline_user_args():
 		_newshot9.call_deferred()
 	if "--newshot8" in OS.get_cmdline_user_args():
@@ -886,6 +954,26 @@ func _webtest() -> void:
 	_make_map(); await get_tree().create_timer(3.0).timeout
 	map._hide_panel()
 	print("WEBTEST map ready, world children ", map.world.get_child_count())
+
+func _newshot10() -> void:
+	await get_tree().create_timer(0.5).timeout
+	await _snap("u_menu")
+	_tutor_intro(4); await _snap("u_tutor"); dlg.queue_free()
+	_start_tutor(4); await get_tree().create_timer(2.0).timeout
+	print("TUT deploying ", battle.deploying, " siege ", battle.siege)
+	await _snap("u_deploy")
+	battle._end_deploy(); await get_tree().create_timer(1.0).timeout; print("TUT started round ", battle.round_n)
+	battle.visible = false; battle.set_world(false); tut_id = -1
+	G.slot = 1; G.new_game(); G.gold = 9000; G.lvl = 6; G.ship = true; G.army = [["knight", 40], ["archer", 80]]
+	G.land = 0; _make_map(); await get_tree().create_timer(2.0).timeout; map._hide_panel()
+	map._car_t = 0.0; map._caravan_tick()
+	var cv := Vector2i(-1, -1); for v in map.objs: if map.objs[v].kind == "caravan": cv = v
+	print("CARAVAN ", cv)
+	if cv.x >= 0: map.caravan_interact(cv); await _snap("u_caravan"); map._hide_panel()
+	map._voy_start(); await _snap("u_voyage"); map._hide_panel(); map.voy = {}
+	G.path = ""; map.R["t"] = 2; map._path_offer(); await _snap("u_path"); map._hide_panel()
+	map.open_journal("e"); await _snap("u_ency")
+	get_tree().quit()
 
 func _newshot9() -> void:
 	await get_tree().create_timer(0.3).timeout
@@ -1653,6 +1741,8 @@ func _on_finished(_res: String) -> void:
 		battle.hotseat = false; _show_menu(); return
 	if daily_on:
 		daily_on = false; _show_menu(); _daily_done(_res); return
+	if tut_id >= 0:
+		_show_menu(); _tutor_done(_res); return
 	if trial_id != "":
 		var tr := trial_id; trial_id = ""
 		if _res == "win":

@@ -184,7 +184,7 @@ func _rebuild(f: Callable) -> void:
 # ---------- журнал: квести, бестіарій, досягнення ----------
 func build_journal(map, tab := "q") -> void:
 	_title("Журнал")
-	_tabs([["q", "Квести"], ["b", "Бестіарій"], ["m", "Досягнення"], ["d", "Похід"], ["l", "Легенди"], ["s", "Статистика"]], tab, func(k): _rebuild(func(): build_journal(map, k)))
+	_tabs([["q", "Квести"], ["b", "Бестіарій"], ["m", "Досягнення"], ["d", "Похід"], ["l", "Легенди"], ["e", "Енциклопедія"], ["s", "Статистика"]], tab, func(k): _rebuild(func(): build_journal(map, k)))
 	var vb := _scroll(430)
 	match tab:
 		"q":
@@ -220,6 +220,33 @@ func build_journal(map, tab := "q") -> void:
 		"d":
 			_rt(vb, "[b]Реліквії:[/b] " + ", ".join(G.RELICS.keys().map(func(r): return ("[color=#ffd86a]%s ✓[/color]" % G.RELICS[r].n) if G.relics.has(r) else "%s %d/3" % [G.RELICS[r].n, int(G.relics.get("frag:" + r, 0))])))
 			_rt(vb, "[b]Втома армії:[/b] %s (%d%%)" % [G.fatigue_name(), roundi(G.fatigue)])
+		"e":
+			_rt(vb, "[b][color=#e8c77a]Заклинання[/color][/b] [color=#9c917c](✓ — у книзі героя; решту продають маги у вежах або дають навички)[/color]")
+			for sp in Db.SPELLS:
+				if str(sp.id).begins_with("s_"): continue
+				var known: bool = G.book.has(str(sp.id))
+				_rt(vb, "%s [b]%s[/b] — мана %d · %s" % ["[color=#8fe08a]✓[/color]" if known else "·", sp.n, int(sp.cost), sp.ds if str(sp.ds) != "" else ("шкода %d" % int(sp.v) if sp.tg == "foe" else "лікування %d" % int(sp.v))], 14)
+			_rt(vb, "\n[b][color=#e8c77a]Здібності загонів[/color][/b]")
+			for k in Db.ABL:
+				if k in ["captain", "nomorale", "struct"]: continue
+				var ab: Array = Db.ABL[k]
+				_rt(vb, "[b]%s[/b] — %s" % [ab[0], ab[1] if ab.size() > 1 else ""], 14)
+			_rt(vb, "\n[b][color=#e8c77a]Будівлі замку[/color][/b]")
+			for id in G.BUILD:
+				_rt(vb, "[b]%s[/b] (рівень %d з %d) — %s" % [G.BUILD[id].n, G.bl(id), G.BUILD_MAX, G.BUILD[id].ds], 14)
+			_rt(vb, "\n[b][color=#e8c77a]Ремесло[/color][/b] [color=#9c917c](у кузні поселення)[/color]")
+			for r in G.RECIPES:
+				var need := []
+				for k2 in r.need: need.append("%s %d" % [G.RES_N[k2], int(r.need[k2])])
+				_rt(vb, "[b]%s[/b] (%s) — %s" % [r.n, ", ".join(need), r.ds], 14)
+			var own := {}
+			for id in G.bag: own[id] = true
+			for sl in G.eq: if str(G.eq[sl]) != "": own[G.eq[sl]] = true
+			for id in G.found: own[id] = true
+			_rt(vb, "\n[b][color=#e8c77a]Знайдені речі[/color][/b] — %d" % own.size())
+			var names := []
+			for id in own: if Db.ITEMS.items.has(id): names.append("[color=%s]%s[/color]" % [Db.ITEMS.rar[int(G.item(id).tier)].get("c", "#e8dcc0"), G.item(id).n])
+			_rt(vb, ", ".join(names) if names.size() > 0 else "[color=#9c917c]Ще нічого не знайдено.[/color]", 14)
 		"l":
 			_rt(vb, "[color=#bfb39a]Старі сувої трапляються у скринях. Знайдено: %d з %d.[/color]" % [G.lore.size(), G.LORE.size()])
 			for i in G.LORE.size():
