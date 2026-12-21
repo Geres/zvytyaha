@@ -7,7 +7,7 @@ const SFX := "res://assets/audio/sfx/"
 
 signal changed
 signal subtitle(text: String)   # поточна репліка озвучки ("" — сховати)
-var cfg := {"music": 0.6, "sfx": 0.8, "speed": 1.0, "fullscreen": true, "shadows": true, "minimap": true, "weather": true, "tips": true, "eco": false, "fastwalk": false, "fog": true, "voice": 0.9, "subs": true, "bigfont": false, "fps": false, "keys": {}, "gh_token": "", "gist": ""}
+var cfg := {"music": 0.6, "sfx": 0.8, "speed": 1.0, "fullscreen": true, "shadows": true, "minimap": true, "weather": true, "tips": true, "eco": false, "fastwalk": false, "fog": true, "voice": 0.9, "subs": true, "bigfont": false, "fps": false, "keys": {}, "gh_token": "", "gist": "", "quality": 2, "cloud_auto": false, "deploy": true}
 var _a: AudioStreamPlayer
 var _b: AudioStreamPlayer
 var _cur := ""
@@ -28,6 +28,9 @@ func _ready() -> void:
 	# Steam Deck: за замовчуванням легша графіка
 	if OS.get_environment("SteamDeck") == "1" or OS.get_environment("SteamOS") != "":
 		cfg.shadows = false; cfg.eco = true
+	# браузер і телефони/планшети: середня якість за замовчуванням
+	if OS.has_feature("web") or OS.has_feature("mobile"):
+		cfg.quality = 1; cfg.shadows = false
 	load_cfg()
 	_a = AudioStreamPlayer.new(); add_child(_a)
 	_b = AudioStreamPlayer.new(); add_child(_b)
@@ -69,6 +72,17 @@ func load_cfg() -> void:
 	for k in j:
 		if cfg.has(k): cfg[k] = j[k]
 
+## Якість графіки: 0 — низька (швидко на слабкому планшеті), 1 — середня, 2 — висока.
+const QUALITY_N := ["Низька", "Середня", "Висока"]
+func _apply_quality() -> void:
+	if _headless() or not is_inside_tree(): return
+	var q := int(cfg.get("quality", 2))
+	var vp := get_viewport()
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_scale = [0.6, 0.8, 1.0][clampi(q, 0, 2)]
+	vp.msaa_3d = Viewport.MSAA_2X if q >= 2 else Viewport.MSAA_DISABLED
+	if q == 0: cfg.shadows = false
+
 func save_cfg() -> void:
 	var f := FileAccess.open(CFG, FileAccess.WRITE)
 	if f: f.store_string(JSON.stringify(cfg))
@@ -80,6 +94,7 @@ func apply() -> void:
 		_b.volume_db = v if _b == _active() else _b.volume_db
 		_stinger.volume_db = _db(float(cfg.music))
 	Engine.max_fps = 30 if bool(cfg.eco) else 0
+	_apply_quality()
 	if not OS.get_cmdline_user_args().is_empty() or _headless(): return
 	var want := DisplayServer.WINDOW_MODE_FULLSCREEN if bool(cfg.fullscreen) else DisplayServer.WINDOW_MODE_WINDOWED
 	if DisplayServer.window_get_mode() != want and not (want == DisplayServer.WINDOW_MODE_FULLSCREEN and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN):

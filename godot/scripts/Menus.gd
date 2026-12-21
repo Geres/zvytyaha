@@ -117,6 +117,15 @@ func build_settings() -> void:
 	_slider("Гучність звуків", "sfx", 0.0, 1.0, 0.05)
 	_slider("Гучність озвучки", "voice", 0.0, 1.0, 0.05)
 	_slider("Швидкість анімацій бою", "speed", 0.5, 3.0, 0.25)
+	var qh := HBoxContainer.new(); qh.add_theme_constant_override("separation", 6); box.add_child(qh)
+	var ql := Label.new(); ql.text = "Якість графіки:"; ql.custom_minimum_size = Vector2(220, 0); qh.add_child(ql)
+	for qi in 3:
+		var qb: Button = _btn(Snd.QUALITY_N[qi], func():
+			Snd.cfg.quality = qi
+			if qi == 0: Snd.cfg.shadows = false
+			Snd.save_cfg(); Snd.apply(); Snd.changed.emit(); _rebuild(func(): build_settings()), qh)
+		qb.toggle_mode = true; qb.button_pressed = int(Snd.cfg.get("quality", 2)) == qi; qb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_text("[color=#9c917c]Низька — найплавніше на слабкому планшеті й у браузері; висока — найчіткіша картинка.[/color]", 13)
 	_check("Повний екран", "fullscreen")
 	_check("Тіні (вимкніть на Steam Deck для плавності)", "shadows")
 	_check("Економія батареї: 30 кадрів/с (Steam Deck)", "eco")
@@ -124,6 +133,7 @@ func build_settings() -> void:
 	_check("Великий шрифт (зручно дітям і на маленькому екрані)", "bigfont")
 	_check("Показувати FPS (кадри за секунду)", "fps")
 	_check("Субтитри до озвучки", "subs")
+	_check("Розстановка загонів перед боєм", "deploy")
 	_check("Погода й ефекти на карті", "weather")
 	_check("Підказки для новачка", "tips")
 	_check("Швидка ходьба героя на карті", "fastwalk")
@@ -407,6 +417,9 @@ func build_cloud() -> void:
 	_btn("Завантажити з хмари", func():
 		Snd.cfg.gh_token = le.text.strip_edges(); Snd.save_cfg()
 		st.text = "Завантаження…"; st.text = await Cloud.download(self), hb)
+	var ca := CheckBox.new(); ca.text = "Автоматично вивантажувати гру в хмару кожні 5 хвилин"; ca.button_pressed = bool(Snd.cfg.get("cloud_auto", false)); box.add_child(ca)
+	ca.toggled.connect(func(v): Snd.cfg.cloud_auto = v; Snd.save_cfg())
+	_text("[color=#9c917c]Працює і в браузерній версії: грайте на ПК, а продовжуйте на планшеті через «Завантажити з хмари».[/color]", 13)
 	_btn("Закрити", func(): Snd.cfg.gh_token = le.text.strip_edges(); Snd.save_cfg(); _close())
 
 # ---------- будівництво власного замку ----------

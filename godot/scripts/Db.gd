@@ -41,7 +41,14 @@ func _ready() -> void:
 		if tr < 4: GEN[tr].append(id)
 	FIG = JSON.parse_string(FileAccess.get_file_as_string("res://data/figs.json"))
 
+## нові елітні загони показуються моделлю й портретом схожого загону (з іншим відтінком)
+const ALIAS := {"lionguard": ["royalguard", "#ffe08a"], "moonarcher": ["ranger", "#b8c8ff"], "anvilguard": ["dwarf", "#c8c8d0"], "orcjugger": ["troll", "#c09070"],
+	"bonedragon": ["dragon", "#f0ead8"], "archdevil": ["pitlord", "#ff9090"], "frostwitch": ["shaman", "#d0f0ff"], "kingbasilisk": ["basilisk", "#c0e090"]}
+func look_of(t: String) -> String:
+	return str(ALIAS[t][0]) if ALIAS.has(t) else t
+
 func fig_tex(t: String, side: String) -> Texture2D:
+	t = look_of(t)
 	var key := t + "_" + side
 	if _tex.has(key):
 		return _tex[key]
@@ -63,6 +70,7 @@ func font(bold := false) -> Font:
 	return load("res://data/fonts/LiberationSerif-%s.ttf" % ("Bold" if bold else "Regular"))
 
 func fig_origin(t: String, side: String) -> Vector2:
+	t = look_of(t)
 	var m = FIG[t + "_" + side].b if FIG.has(t + "_" + side) else [-20, -50, 40, 52]
 	return Vector2(m[0], m[1])
 

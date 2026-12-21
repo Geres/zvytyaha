@@ -8,7 +8,7 @@ names |= {"high-shot", "boot-stomp", "crowned-heart", "sailboat", "anvil-impact"
 	"hood", "beard", "castle", "siege-tower", "stone-tower", "dragon-head", "fairy", "queen-crown", "round-shield", "broadsword", "wizard-staff", "crystal-ball", "chest", "angry-eyes", "lightning-storm", "sunbeams", "ankh", "death-skull", "vine-whip", "oak", "wolf-head", "eagle-head", "bear-head", "sun", "wooden-fence"}
 # іконки інтерфейсу (кнопки бою, заклинання, верхня панель)
 names |= {"edged-shield", "sands-of-time", "clockwork", "run", "heavy-lightning", "health-increase", "sprint", "stone-block", "fire", "snail", "heart-drop",
-	"crowned-explosion", "two-coins", "rally-the-troops", "stars-stack", "stopwatch", "padlock", "crossed-swords", "backpack", "treasure-map", "upgrade", "magic-swirl", "stairs", "campfire", "dwarf-face", "black-knight-helm", "sailboat", "castle"}
+	"crowned-explosion", "two-coins", "rally-the-troops", "stars-stack", "stopwatch", "padlock", "crossed-swords", "backpack", "treasure-map", "upgrade", "magic-swirl", "stairs", "campfire", "dwarf-face", "black-knight-helm", "sailboat", "castle", "thorny-vine", "wasp-sting", "sprout", "claw-slashes", "fire-wave", "meteor-impact", "fire-shield", "fire-ring", "frozen-block", "snowing", "ice-shield", "ice-spell-cast"}
 idx = {}
 for p in glob.glob(os.path.join(GI, "**", "*.svg"), recursive=True):
     a = os.path.relpath(p, GI).split(os.sep)[0]

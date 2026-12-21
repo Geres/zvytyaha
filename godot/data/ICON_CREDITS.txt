@@ -141,6 +141,7 @@ bullseye — skoll
 campfire — lorc
 castle — delapouite
 chest — delapouite
+claw-slashes — lorc
 clockwork — lorc
 coins — delapouite
 coins-pile — delapouite
@@ -162,6 +163,10 @@ edged-shield — lorc
 empty-hourglass — lorc
 fairy — delapouite
 fire — sbed
+fire-ring — lorc
+fire-shield — lorc
+fire-wave — lorc
+frozen-block — lorc
 health-increase — sbed
 health-potion — delapouite
 heart-drop — lorc
@@ -170,6 +175,8 @@ heavy-lightning — lorc
 high-shot — lorc
 hood — lorc
 hourglass — lorc
+ice-shield — lorc
+ice-spell-cast — delapouite
 imperial-crown — delapouite
 knight-banner — delapouite
 laurels — lorc
@@ -177,6 +184,7 @@ lightning-storm — lorc
 magic-swirl — lorc
 mailed-fist — lorc
 medal — lorc
+meteor-impact — lorc
 oak — lorc
 open-book — lorc
 padlock — lorc
@@ -191,8 +199,10 @@ sands-of-time — lorc
 scroll-unfurled — lorc
 siege-tower — delapouite
 snail — lorc
+snowing — lorc
 spell-book — delapouite
 sprint — lorc
+sprout — lorc
 stairs — delapouite
 stars-stack — delapouite
 stone-block — lorc
@@ -200,11 +210,13 @@ stone-tower — lorc
 stopwatch — skoll
 sun — lorc
 sunbeams — lorc
+thorny-vine — lorc
 treasure-map — lorc
 trophy — lorc
 two-coins — delapouite
 upgrade — delapouite
 vine-whip — lorc
+wasp-sting — lorc
 wizard-staff — lorc
 wolf-head — lorc
 wooden-fence — lorc

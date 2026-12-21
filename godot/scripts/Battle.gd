@@ -49,6 +49,13 @@ var def_towers := 2        # скільки веж у вашій обороні
 var def_gate := 1          # міцність брами (кількість «секцій»)
 var def_garrison := []     # залога замку: [[тип, кількість], ...]
 var rec := []              # запис бою для повтору
+var deploy_on := false     # розстановка загонів перед боєм
+var boss_mode := ""        # "" — звичайний бій; "abyss" / "ice" / "wild" — бос із фазами
+var boss_phase := 0
+var _boss_hp0 := 0
+var deploying := false
+var deploy_sel: BUnit = null
+var b_deploy: Button
 var replaying := false
 var _rep_units := []
 var _rep_stop := false
@@ -75,7 +82,7 @@ var foe_box: RichTextLabel
 var order_box: HBoxContainer
 var mana_lbl: Label
 var mana_bar: ProgressBar
-const SPELL_IC := {"holy": "sunbeams", "resur": "ankh", "curse": "death-skull", "drainlife": "heart-drop", "roots": "vine-whip", "bark": "oak", "bolt": "heavy-lightning", "heal": "health-increase", "haste": "sprint", "stone": "stone-block", "fire": "fire", "slow": "snail", "vamp": "heart-drop", "armag": "crowned-explosion"}
+const SPELL_IC := {"holy": "sunbeams", "resur": "ankh", "curse": "death-skull", "drainlife": "heart-drop", "roots": "vine-whip", "bark": "oak", "bolt": "heavy-lightning", "heal": "health-increase", "haste": "sprint", "stone": "stone-block", "fire": "fire", "slow": "snail", "vamp": "heart-drop", "armag": "crowned-explosion", "thorns": "thorny-vine", "swarm": "wasp-sting", "regrow": "sprout", "wild": "claw-slashes", "flamewall": "fire-wave", "meteor": "meteor-impact", "fireshield": "fire-shield", "inferno": "fire-ring", "freeze": "frozen-block", "blizzard": "snowing", "frostarmor": "ice-shield", "shatter": "ice-spell-cast"}
 var spell_box: GridContainer
 var b_def: Button
 var b_wait: Button
@@ -133,6 +140,8 @@ func _build_ui() -> void:
 	b_pal = Button.new(); b_pal.text = "Частокіл"; b_pal.custom_minimum_size = Vector2(150, 30); b_pal.add_theme_font_size_override("font_size", 13)
 	b_pal.tooltip_text = "Навичка героя «Фортифікатор»: у першому раунді поставити частокіл перед стрільцями."
 	b_pal.pressed.connect(func(): place_palisade()); mv.add_child(b_pal)
+	b_deploy = Button.new(); b_deploy.text = "До бою! (Start)"; b_deploy.custom_minimum_size = Vector2(170, 30); b_deploy.add_theme_font_size_override("font_size", 14)
+	b_deploy.pressed.connect(func(): _end_deploy()); mv.add_child(b_deploy); b_deploy.visible = false
 	spell_box = GridContainer.new(); spell_box.columns = 5
 	spell_box.position = Vector2(26, 672); spell_box.size = Vector2(746, 70)
 	spell_box.add_theme_constant_override("h_separation", 4); spell_box.add_theme_constant_override("v_separation", 4)
@@ -504,12 +513,68 @@ func start(my_army: Array, foe_st: Array, title: String) -> void:
 	if fatigue >= 60: add_log("Армія втомлена: бойовий дух −1%s. Перемога або відпочинок у замку повністю відновлять дух." % (", шкода −10%" if fatigue >= 85 else ""), "me")
 	if ally_t != "": add_log("На допомогу прийшли союзники: %s ×%d" % [Db.U[ally_t].n, ally_n], "me")
 	over = ""; round_n = 1; busy = false; auto_b = false; spell_mode = ""; hlife_used = false
+	boss_phase = 0; _boss_hp0 = 0
 	mana = mana_max + int(hb.get("start_mana", 0))
 	if int(hb.get("insp", 0)) >= 2:
 		for u in units:
 			if u.side == "me" and u.t != "captain": u.mor = mini(2, u.mor + 1)
 	result_panel.visible = false
 	add_log("[b]Бій: %s[/b]" % title, "")
+	_apply_formation()
+	if deploy_on and not hotseat and not auto_b:
+		_start_deploy(); return
+	new_round()
+	begin()
+
+# ---------- розстановка перед боєм ----------
+func _deploy_ok(v: Vector2i) -> bool:
+	return v.x >= 0 and v.x <= 2 and v.y >= 0 and v.y < RW and not is_rock(v.x, v.y) and not xrocks.has(v) and not walls.has(v)
+
+func _apply_formation() -> void:
+	var fm: Dictionary = G.formation if "formation" in G else {}
+	if fm.is_empty() or siege_def: return
+	for u in units:
+		if u.side != "me" or u.pet or not fm.has(u.t): continue
+		var v := Vector2i(int(fm[u.t][0]), int(fm[u.t][1]))
+		if not _deploy_ok(v): continue
+		var o := at(v.x, v.y)
+		if o == u: continue
+		if o == null:
+			u.c = v.x; u.r = v.y
+		elif o.side == "me" and not o.pet:
+			o.c = u.c; o.r = u.r; u.c = v.x; u.r = v.y
+	for u in units: if view.squads.has(u): view.squads[u].root.position = view.hex_pos(u.c, u.r)
+
+func _start_deploy() -> void:
+	deploying = true; deploy_sel = null; b_deploy.visible = true
+	hint = "Розстановка: торкніться свого загону, потім клітинки в перших трьох стовпцях (або іншого загону — поміняються місцями). Розстановка запам'ятовується. Готові — «До бою!»"
+	add_log("Розставте загони перед боєм.", "")
+	refresh()
+
+func _deploy_click(h: Vector2i) -> void:
+	var u := at(h.x, h.y)
+	if deploy_sel == null:
+		if u and u.side == "me" and not u.pet and not u.has("struct"):
+			deploy_sel = u; hint = "Обрано: %s. Тепер — куди поставити." % u.name()
+		refresh(); return
+	if u == deploy_sel:
+		deploy_sel = null; refresh(); return
+	if not _deploy_ok(h) or (u != null and (u.side != "me" or u.pet or u.has("struct"))):
+		hint = "Сюди не можна: лише вільні клітинки в перших трьох стовпцях або власні загони."; refresh(); return
+	var from := pos(deploy_sel)
+	if u: u.c = from.x; u.r = from.y; view.squads[u].root.position = view.hex_pos(u.c, u.r)
+	deploy_sel.c = h.x; deploy_sel.r = h.y; view.squads[deploy_sel].root.position = view.hex_pos(h.x, h.y)
+	Snd.sfx("click", 0.6)
+	deploy_sel = null; hint = "Ще переставити — або «До бою!»"
+	refresh()
+
+func _end_deploy() -> void:
+	if not deploying: return
+	deploying = false; deploy_sel = null; b_deploy.visible = false; hint = ""
+	var fm := {}
+	for u in units: if u.side == "me" and not u.pet and not u.has("struct"): fm[u.t] = [u.c, u.r]
+	if "formation" in G: G.formation = fm
+	if not rec.is_empty(): rec[0] = ["init", _snap_units(true)]
 	new_round()
 	begin()
 
@@ -698,9 +763,41 @@ func check_end() -> bool:
 	_end_battle("win" if me else "lose")
 	return true
 
+func _foe_hp() -> int:
+	var t := 0
+	for u in units: if u.side == "foe" and not u.has("struct"): t += u.total()
+	return t
+
+## Бос із фазами: на половині сил кличе підмогу, на чверті — шаленіє.
+func _boss_check() -> void:
+	if boss_mode == "" or over != "": return
+	if _boss_hp0 <= 0: _boss_hp0 = maxi(1, _foe_hp()); return
+	var f := float(_foe_hp()) / float(_boss_hp0)
+	if boss_phase == 0 and f < 0.55:
+		boss_phase = 1
+		var summ: Dictionary = {"abyss": ["imp", "hound"], "ice": ["icewolf", "yeti"], "wild": ["wolf", "boar"]}
+		var kinds: Array = summ.get(boss_mode, ["skeleton", "ghost"])
+		var added := 0
+		for k in kinds:
+			if not Db.U.has(k): continue
+			for cell in [Vector2i(C - 1, 0), Vector2i(C - 1, RW - 1), Vector2i(C - 2, 0), Vector2i(C - 2, RW - 1), Vector2i(C - 1, RW / 2)]:
+				if at(cell.x, cell.y) == null and not is_rock(cell.x, cell.y) and not xrocks.has(cell):
+					var n := maxi(2, int(_boss_hp0 * 0.12 / maxi(1, int(Db.U[k].hp))))
+					var nu := BUnit.new(k, "foe", cell.x, cell.y, n); units.append(nu); view.add_unit(nu); added += 1; break
+		Snd.sfx("roar"); view.boom(units[units.size() - 1], Color("#b04aff")) if added > 0 else null
+		add_log("[b]Друга фаза![/b] Бос кличе підмогу з глибин: прибуло загонів — %d." % added, "foe")
+		Snd.speak("Ви думали, що це кінець? Слуги мої, до мене!")
+	elif boss_phase == 1 and f < 0.25:
+		boss_phase = 2
+		for u in units: if u.side == "foe" and u.count > 0 and not u.has("struct"): u.b_a += 4; u.b_sp += 1; float_txt(u, "ЛЮТЬ!", Color("#ff5a3a"))
+		Snd.sfx("roar")
+		add_log("[b]Третя фаза![/b] Бос шаленіє: усі вороги +4 атаки й +1 швидкості.", "foe")
+		Snd.speak("Досить! Тепер ви побачите мою справжню силу!")
+
 func next_turn() -> void:
 	if over != "" or check_end():
 		return
+	_boss_check()
 	oi += 1
 	while oi < order.size() and order[oi].count <= 0:
 		oi += 1
@@ -1100,11 +1197,61 @@ func cast(sp: Dictionary, u: BUnit) -> void:
 			add_log("Бойовий клич: бойовий дух усіх загонів +1", "me")
 		"vamp":
 			u.drain_b = true; float_txt(u, "Кривава жага", Color("#ff9a9a")); add_log("%s відчули кривавий голод" % u.name(), "me")
+		# ---- школа лісу ----
+		"thorns":
+			var bt: int = u.count; u.set_total(u.total() - v); u.poison_d = maxi(u.poison_d, v / 3); u.poison_n = maxi(u.poison_n, 2)
+			float_txt(u, "−%d" % v, Color("#8fe08a")); add_log("Шипи впиваються в %s: загинуло %d, отрута на 2 ходи" % [u.name().to_lower(), bt - u.count], "me")
+		"swarm":
+			var ds := 0
+			for x in units:
+				if x.side == "foe" and x.count > 0 and not x.has("struct"):
+					var bx: int = x.count; x.set_total(x.total() - v); ds += bx - x.count; float_txt(x, "−%d" % v, Color("#e0d050"))
+			add_log("Рій ос жалить усіх ворогів: загинуло %d" % ds, "me")
+		"regrow":
+			for x in units:
+				if x.side == "me" and x.count > 0: x.set_total(mini(x.n0 * x.hp_max(), x.total() + v)); float_txt(x, "+HP", Color("#c9ffc0"), -14)
+			add_log("Відродження лісу лікує всю армію", "me")
+		"wild":
+			u.b_a += v; u.b_sp += 1; float_txt(u, "+%d ат., +1 шв." % v, Color("#b0e090")); add_log("%s сповнені дикої сили" % u.name(), "me")
+		# ---- школа вогню ----
+		"flamewall":
+			var dw := 0
+			for x in units:
+				if x.side == "foe" and x.count > 0 and x.r == u.r and not x.has("struct"):
+					var bw: int = x.count; fx_boom(x, Color("#ff7a2a")); x.set_total(x.total() - v); dw += bw - x.count; float_txt(x, "−%d" % v, Color("#ffb36b"))
+			add_log("Вогняна стіна палає вздовж рядка: загинуло %d" % dw, "me")
+		"meteor":
+			fx_boom(u, Color("#ff5a1a")); var bm: int = u.count; u.set_total(u.total() - v); float_txt(u, "−%d" % v, Color("#ff7a3a"))
+			add_log("Метеор падає на %s: загинуло %d" % [u.name().to_lower(), bm - u.count], "me")
+		"fireshield":
+			u.b_d += v; u.drain_b = u.drain_b; float_txt(u, "+%d зах." % v, Color("#ffb36b")); add_log("%s огорнуті вогняним щитом" % u.name(), "me")
+		"inferno":
+			var di := 0
+			for x in units:
+				if x.side == "foe" and x.count > 0 and not x.has("struct"):
+					var bi: int = x.count; fx_boom(x, Color("#ff3a1a")); x.set_total(x.total() - v); di += bi - x.count; float_txt(x, "−%d" % v, Color("#ff7a3a"))
+			add_log("Пекельне полум'я накриває поле: загинуло %d" % di, "me")
+		# ---- школа криги ----
+		"freeze":
+			u.stun = 1; float_txt(u, "Скуто кригою", Color("#bfe6ff")); add_log("%s скуті кригою й пропустять хід" % u.name(), "me")
+		"blizzard":
+			var dz := 0
+			for x in units:
+				if x.side == "foe" and x.count > 0 and not x.has("struct"):
+					var bz: int = x.count; x.set_total(x.total() - v); x.b_sp -= 1; dz += bz - x.count; float_txt(x, "−%d" % v, Color("#bfe6ff"))
+			add_log("Хуртовина: усі вороги повільніші, загинуло %d" % dz, "me")
+		"frostarmor":
+			u.b_d += v; float_txt(u, "+%d зах." % v, Color("#bfe6ff")); add_log("%s вкриті крижаним обладунком" % u.name(), "me")
+		"shatter":
+			var sv := v * (2 if u.b_sp < 0 else 1); var bsh: int = u.count; fx_boom(u, Color("#9ad8ff")); u.set_total(u.total() - sv); float_txt(u, "−%d" % sv, Color("#bfe6ff"))
+			add_log("Розкол криги%s: %s втрачають %d" % [" (подвійна шкода!)" if sv > v else "", u.name().to_lower(), bsh - u.count], "me")
 	if not check_end():
 		refresh()
 
 # ---------- введення ----------
 func click_hex(h: Vector2i) -> void:
+	if deploying and h.x >= 0:
+		_deploy_click(h); return
 	if h.x < 0 or busy or over != "":
 		return
 	var s := cur()
@@ -1199,6 +1346,7 @@ func _end_battle(res: String) -> void:
 		_flip(); res = {"win": "lose", "lose": "win"}.get(res, res)
 	over = res
 	busy = false
+	boss_mode = ""; deploy_on = false
 	var lost := []
 	for u in units:
 		if u.side == "me" and u.t != "captain" and u.count < u.n0:
@@ -1285,6 +1433,8 @@ func _input(e: InputEvent) -> void:
 		if over != "":
 			if e.button_index == JOY_BUTTON_A: finished.emit(over)
 			return
+		if deploying and e.button_index in [JOY_BUTTON_START, JOY_BUTTON_X]:
+			_end_deploy(); return
 		match e.button_index:
 			JOY_BUTTON_A: click_hex(cursor)
 			JOY_BUTTON_B:

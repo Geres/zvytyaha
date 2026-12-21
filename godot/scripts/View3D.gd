@@ -233,6 +233,11 @@ func reset_weather() -> void:
 	if sun: sun.light_energy = 1.0; sun.light_color = Color("#fff1d6")
 
 func _model(t: String) -> Dictionary:
+	if Db.ALIAS.has(t):
+		var sp0: Dictionary = _model(str(Db.ALIAS[t][0])).duplicate()
+		sp0.tint = Color(str(Db.ALIAS[t][1]))
+		if t == "bonedragon": sp0.gray = true
+		return sp0
 	var u: Dictionary = Db.U[t]
 	var arch: String = u.get("arch", "man")
 	var opt: Dictionary = u.get("opt", {})
@@ -712,7 +717,9 @@ func spell_fx(kind: String, target, from_side := "me") -> void:
 	var tp: Vector3 = (squads[target].root.position if target != null else Vector3.ZERO)
 	var col: Color = {"bolt": Color("#cfe8ff"), "fire": Color("#ff7a2a"), "armag": Color("#ff4a1a"), "frost": Color("#9ad8ff"), "heal": Color("#9affb0"),
 		"s_strike": Color("#c070ff"), "s_storm": Color("#c070ff"), "s_rise": Color("#ffe27a"), "s_ward": Color("#ffe27a"), "mshield": Color("#7ab8ff"),
-		"stone": Color("#c8b890"), "haste": Color("#fff27a"), "slow": Color("#8a8aff"), "vamp": Color("#ff3a5a"), "rally": Color("#ffd36b")}.get(kind, Color.WHITE)
+		"stone": Color("#c8b890"), "haste": Color("#fff27a"), "slow": Color("#8a8aff"), "vamp": Color("#ff3a5a"), "rally": Color("#ffd36b"),
+		"thorns": Color("#6fd04a"), "swarm": Color("#e8d040"), "regrow": Color("#7aff8a"), "wild": Color("#a0e060"), "flamewall": Color("#ff6a1a"), "meteor": Color("#ff4a0a"),
+		"fireshield": Color("#ff9a3a"), "inferno": Color("#ff3a0a"), "freeze": Color("#bfeaff"), "blizzard": Color("#dff4ff"), "frostarmor": Color("#9ad8ff"), "shatter": Color("#7ac8ff")}.get(kind, Color.WHITE)
 	var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.albedo_color = col
 	mat.emission_enabled = true; mat.emission = col; mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	match kind:
@@ -727,10 +734,10 @@ func spell_fx(kind: String, target, from_side := "me") -> void:
 				add_child(seg); seg.position = (a + b) * 0.5; seg.look_at_from_position(seg.position, b, Vector3.RIGHT if absf((b - a).normalized().y) > 0.9 else Vector3.UP)
 				var tw := seg.create_tween(); tw.tween_property(mat, "albedo_color:a", 0.0, 0.45); tw.tween_callback(seg.queue_free)
 			_burst(tp + Vector3(0, 0.5, 0), col, 26)
-		"fire", "frost", "s_strike", "armag":
+		"fire", "frost", "s_strike", "armag", "meteor", "shatter", "thorns":
 			# снаряд з краю поля
 			var p0 := Vector3(-14 if from_side == "me" else 14, 6, tp.z)
-			if kind == "armag": p0 = tp + Vector3(randf_range(-2, 2), 12, randf_range(-2, 2))
+			if kind in ["armag", "meteor"]: p0 = tp + Vector3(randf_range(-2, 2), 12, randf_range(-2, 2))
 			var ball := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = 0.35; sm.height = 0.7; ball.mesh = sm; ball.material_override = mat
 			add_child(ball); ball.position = p0
 			var tw2 := ball.create_tween(); tw2.tween_property(ball, "position", tp + Vector3(0, 0.6, 0), 0.4)

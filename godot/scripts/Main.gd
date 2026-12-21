@@ -274,6 +274,7 @@ func _on_sub(t: String) -> void:
 
 # ---------- геймпад: підказки кнопок (як на Steam Deck) і фокус у вікнах ----------
 var pad_mode := false
+var _cloud_t := 0
 var _pad_bar: PanelContainer
 var _pad_lbl: Label
 func _build_padbar() -> void:
@@ -375,6 +376,8 @@ func _process(delta: float) -> void:
 	# час гри іде на карті й у боях пригоди (не в меню і не в тестовому бою)
 	if map and is_instance_valid(map) and (map.visible or (battle.visible and map_key != "")):
 		G.play_t += delta
+		if bool(Snd.cfg.get("cloud_auto", false)) and str(Snd.cfg.get("gh_token", "")) != "" and map.visible and Time.get_ticks_msec() - _cloud_t > 300000:
+			_cloud_t = Time.get_ticks_msec(); G.save(); Cloud.upload(self)
 
 func _make_map() -> void:
 	_menu3d(false)
@@ -510,6 +513,8 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 		battle.call_deferred("add_log", "[i]«%s»[/i]" % tt, "foe")
 	else:
 		Snd.say("battle_start")
+	battle.boss_mode = ("ice" if G.camp >= 2 else "abyss") if key.ends_with(":boss") else ("wild" if key.contains(":wboss") and not key.contains(":night") else "")
+	battle.deploy_on = OS.get_cmdline_user_args().is_empty() and bool(Snd.cfg.get("deploy", true)) and not key.contains(":dunr")
 	battle.start(G.army, st, title)
 	if "--botplay" in OS.get_cmdline_user_args(): battle._set_auto(true); Engine.time_scale = 8.0
 	Db.apply_biome(battle.view, map.biome)
@@ -650,6 +655,8 @@ func _build_setup() -> void:
 		_siegetest.call_deferred()
 	if "--botplay" in OS.get_cmdline_user_args():
 		_botplay.call_deferred()
+	if OS.has_feature("web") and str(JavaScriptBridge.eval("location.search", true)).contains("zvtest"):
+		_webtest.call_deferred()
 	if "--vocheck" in OS.get_cmdline_user_args():
 		G.hero_id = "zoryana"
 		print("VOCHECK intro ", Snd.speak(G.INTRO1[0]), " tip ", ResourceLoader.exists(Snd.vpath("x")), " hero ", ResourceLoader.exists("res://assets/audio/voice/tts/hero_f/chest_1.ogg"))
@@ -872,6 +879,13 @@ func _bot_pick() -> Array:
 		var o2: Dictionary = map.objs[v]
 		if o2.kind == "foe" and o2.get("boss", false) and not G.done.has(o2.key) and _bot_adj(v).x > -999 and _bot_power(map.foe_group(o2).st) / my < 1.1: return ["fight", v]
 	return ["wait"]
+
+func _webtest() -> void:
+	await get_tree().create_timer(1.0).timeout
+	G.slot = 1; G.new_game(); G.tut = {"start": true, "story0": true}
+	_make_map(); await get_tree().create_timer(3.0).timeout
+	map._hide_panel()
+	print("WEBTEST map ready, world children ", map.world.get_child_count())
 
 func _newshot9() -> void:
 	await get_tree().create_timer(0.3).timeout
