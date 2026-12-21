@@ -542,6 +542,7 @@ func start(my_army: Array, foe_st: Array, title: String) -> void:
 	if ally_t != "": add_log("На допомогу прийшли союзники: %s ×%d" % [Db.U[ally_t].n, ally_n], "me")
 	over = ""; round_n = 1; busy = false; auto_b = false; spell_mode = ""; hlife_used = false
 	boss_phase = 0; _boss_hp0 = 0; _wx_changed = false
+	_trig = true   # курок спершу треба відпустити: на Steam Deck вісь курка може «стояти» натиснутою й вмикати автобій
 	mana = mana_max + int(hb.get("start_mana", 0))
 	if int(hb.get("insp", 0)) >= 2:
 		for u in units:

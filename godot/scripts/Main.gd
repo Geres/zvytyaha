@@ -429,8 +429,6 @@ func _new_game_dialog() -> void:
 		for i in 3:
 			if not FileAccess.file_exists(G.SLOTS[i]): G.slot = i; break
 		G.hclass = x.cls; G.diff = x.diff; G.hero_id = str(x.get("hero", "ratybor"))
-		if int(x.diff) == 3 and not bool(Snd.cfg.get("kid", false)):
-			Snd.cfg.kid = true; Snd.cfg.bigfont = true; Snd.cfg.deploy = false; Snd.save_cfg(); Snd.changed.emit()
 		G.new_game(); _intro())
 	d.closed.connect(func(): cont_btn.grab_focus() if not cont_btn.disabled else null)
 
@@ -593,7 +591,6 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 	battle.deploy_on = OS.get_cmdline_user_args().is_empty() and bool(Snd.cfg.get("deploy", true)) and not key.contains(":dunr")
 	battle.start(G.army, st, title)
 	if "--botplay" in OS.get_cmdline_user_args(): battle._set_auto(true); Engine.time_scale = 8.0
-	elif bool(Snd.cfg.get("kid", false)): battle._set_auto(true)
 	Db.apply_biome(battle.view, map.biome)
 
 const GOLD := Color("#e8c77a")
