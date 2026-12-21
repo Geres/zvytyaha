@@ -7,7 +7,7 @@ const SFX := "res://assets/audio/sfx/"
 
 signal changed
 signal subtitle(text: String)   # поточна репліка озвучки ("" — сховати)
-var cfg := {"music": 0.6, "sfx": 0.8, "speed": 1.0, "fullscreen": true, "shadows": true, "minimap": true, "weather": true, "tips": true, "eco": false, "fastwalk": false, "fog": true, "voice": 0.9, "subs": true, "bigfont": false, "fps": false, "keys": {}, "gh_token": "", "gist": "", "quality": 2, "cloud_auto": false, "deploy": true}
+var cfg := {"music": 0.6, "sfx": 0.8, "speed": 1.0, "fullscreen": true, "shadows": true, "minimap": true, "weather": true, "tips": true, "eco": false, "fastwalk": false, "fog": true, "voice": 0.9, "subs": true, "bigfont": false, "fps": false, "keys": {}, "gh_token": "", "gist": "", "quality": 2, "cloud_auto": false, "deploy": true, "kid": false}
 var _a: AudioStreamPlayer
 var _b: AudioStreamPlayer
 var _cur := ""

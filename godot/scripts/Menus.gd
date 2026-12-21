@@ -134,6 +134,8 @@ func build_settings() -> void:
 	_check("Показувати FPS (кадри за секунду)", "fps")
 	_check("Субтитри до озвучки", "subs")
 	_check("Розстановка загонів перед боєм", "deploy")
+	var kc := CheckBox.new(); kc.text = "Дитячий режим: великий шрифт, автобій, без розстановки"; kc.button_pressed = bool(Snd.cfg.get("kid", false)); box.add_child(kc)
+	kc.toggled.connect(func(v): Snd.cfg.kid = v; Snd.cfg.bigfont = v or bool(Snd.cfg.get("bigfont", false)); Snd.cfg.deploy = not v; Snd.save_cfg(); Snd.changed.emit())
 	_check("Погода й ефекти на карті", "weather")
 	_check("Підказки для новачка", "tips")
 	_check("Швидка ходьба героя на карті", "fastwalk")
@@ -184,7 +186,7 @@ func _rebuild(f: Callable) -> void:
 # ---------- журнал: квести, бестіарій, досягнення ----------
 func build_journal(map, tab := "q") -> void:
 	_title("Журнал")
-	_tabs([["q", "Квести"], ["b", "Бестіарій"], ["m", "Досягнення"], ["d", "Похід"], ["l", "Легенди"], ["e", "Енциклопедія"], ["c", "Карти"], ["s", "Статистика"]], tab, func(k): _rebuild(func(): build_journal(map, k)))
+	_tabs([["q", "Квести"], ["b", "Бестіарій"], ["m", "Досягнення"], ["d", "Похід"], ["l", "Легенди"], ["e", "Енциклопедія"], ["c", "Карти"], ["w", "Щоденник"], ["s", "Статистика"]], tab, func(k): _rebuild(func(): build_journal(map, k)))
 	var vb := _scroll(430)
 	match tab:
 		"q":
@@ -220,6 +222,12 @@ func build_journal(map, tab := "q") -> void:
 		"d":
 			_rt(vb, "[b]Реліквії:[/b] " + ", ".join(G.RELICS.keys().map(func(r): return ("[color=#ffd86a]%s ✓[/color]" % G.RELICS[r].n) if G.relics.has(r) else "%s %d/3" % [G.RELICS[r].n, int(G.relics.get("frag:" + r, 0))])))
 			_rt(vb, "[b]Втома армії:[/b] %s (%d%%)" % [G.fatigue_name(), roundi(G.fatigue)])
+		"w":
+			_rt(vb, "[color=#bfb39a]Літопис ваших звитяг — записується сам.[/color]")
+			if G.diary.is_empty(): _rt(vb, "[color=#9c917c]Поки що порожньо.[/color]")
+			var dl: Array = G.diary.duplicate(); dl.reverse()
+			for e in dl.slice(0, 80):
+				_rt(vb, "[color=#9c917c]%s · %s[/color]  %s" % [G.clock_str(float(e[0])), G.land_name(int(e[1])), str(e[2])], 14)
 		"c":
 			var full := G.card_sets()
 			_rt(vb, "[color=#bfb39a]Перемагайте нові види ворогів, щоб збирати карти. Кожна карта: +3 лідерства; повний набір раси: ще +40.[/color]\nЗібрано: [b]%d[/b] · повних наборів: [b]%d[/b] (+%d лідерства)" % [G.cards.size(), full.size(), 3 * G.cards.size() + 40 * full.size()])
@@ -323,6 +331,9 @@ func build_comps(map) -> void:
 		pb.alignment = HORIZONTAL_ALIGNMENT_LEFT; pb.add_theme_font_size_override("font_size", 15)
 		pb.icon = Db.skill_icon(pd.ic, Color("#4a3a28"), Color("#ffe9b0")); pb.add_theme_constant_override("icon_max_width", 30)
 		if own: pb.modulate = Color("#c8ffc0")
+	if not G.pet.is_empty():
+		var sk: Array = G.pet_skills()
+		_text("[color=#bfb39a]Уміння улюбленця: %s. Наступні — на рівнях 3, 5, 7 і 10.[/color]" % (", ".join(sk) if sk.size() > 0 else "ще немає"), 14)
 	var hl := Label.new(); hl.text = "Скакун героя (швидше по карті, міцніший герой)"; hl.add_theme_color_override("font_color", GOLD); box.add_child(hl)
 	var hprice := [3000, 6000, 12000]
 	var hn := ["Вірний кінь", "Бойовий жеребець", "Крилатий скакун"]

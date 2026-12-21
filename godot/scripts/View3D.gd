@@ -834,7 +834,9 @@ func update_unit(u) -> void:
 	s.lbl.text = str(u.count)
 	var lost: bool = u.side == "me" and u.count < u.n0
 	s.lbl.modulate = Color("#fff0e0") if lost else Color("#1a2230")
-	s.flag.modulate = Color(0.6, 0.6, 0.6) if lost else Color.WHITE
+	# колір прапорця показує бойовий дух: золотий — високий, зелений — добрий, помаранчевий/червоний — низький
+	var mc: Color = {2: Color("#ffe27a"), 1: Color("#c8ffb0"), 0: Color.WHITE, -1: Color("#ffb070"), -2: Color("#ff6a5a")}.get(clampi(int(u.mor), -2, 2), Color.WHITE)
+	s.flag.modulate = mc.darkened(0.35) if lost else mc
 	var f := clampf(float(u.total()) / float(u.n0 * u.hp_max()), 0.0, 1.0)
 	s.hp.scale = Vector3(maxf(0.01, f), 1, 1)
 	s.hp.modulate = Color("#e8c77a") if f > 0.5 else (Color("#e8902a") if f > 0.25 else Color("#e0402a"))

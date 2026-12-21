@@ -43,6 +43,7 @@ var b_pal: Button
 var flipped := false
 var pet_t := ""            # тварина-компаньйон героя
 var pet_n := 0
+var pet_lvl := 1
 var siege := false         # бій облоги фортеці
 var siege_def := false     # облога вашого замку: стіна з брамою перед вашим військом
 var def_towers := 2        # скільки веж у вашій обороні
@@ -53,6 +54,7 @@ var deploy_on := false     # розстановка загонів перед б
 var boss_mode := ""        # "" — звичайний бій; "abyss" / "ice" / "wild" — бос із фазами
 var boss_phase := 0
 var force_river := false
+var engines := []          # облогові машини героя: ram, catapult
 var _boss_hp0 := 0
 var deploying := false
 var deploy_sel: BUnit = null
@@ -374,6 +376,7 @@ func roll(a: BUnit, b: BUnit, mult: float, rg: bool) -> int:
 	var d_eff: float = 0.0 if a.has("magic") else def_of(b) * (0.5 if a.has("pierce") else 1.0)
 	var mod := clampf(1.0 + 0.06 * (atk_of(a) - d_eff), 0.3, 2.5)
 	if b.has("tough"): mult *= 0.7
+	if b.has("struct") and a.t in ["ram", "catapult"]: mult *= 3.0    # облогові машини руйнують мури
 	if rg and b.has("shieldwall"): mult *= 0.5
 	if a.has("rage") and a.count < a.n0 / 2.0: mult *= 1.5
 	var mor_v: int = a.mor
@@ -497,11 +500,21 @@ func start(my_army: Array, foe_st: Array, title: String) -> void:
 	if pet_t != "" and Db.U.has(pet_t):
 		for cell in [Vector2i(0, 3), Vector2i(0, 2), Vector2i(0, 4), Vector2i(1, 2), Vector2i(1, 4), Vector2i(0, 1), Vector2i(0, 5)]:
 			if at(cell.x, cell.y) == null:
-				var pu := BUnit.new(pet_t, "me", cell.x, cell.y, pet_n, 1); pu.pet = true; units.append(pu); break
+				var pu := BUnit.new(pet_t, "me", cell.x, cell.y, pet_n, 1); pu.pet = true
+				if pet_lvl >= 3: pu.b_a += 2
+				if pet_lvl >= 5: pu.b_sp += 1
+				if pet_lvl >= 7: pu.b_d += 3
+				if pet_lvl >= 10: pu.b_a += 3; pu.mor = 2
+				units.append(pu); break
 	if ally_t != "" and Db.U.has(ally_t):
 		for cell in [Vector2i(1, 0), Vector2i(1, 6), Vector2i(0, 0), Vector2i(0, 6), Vector2i(1, 1), Vector2i(1, 5)]:
 			if cell.y < RW and at(cell.x, cell.y) == null:
 				var au := BUnit.new(ally_t, "me", cell.x, cell.y, ally_n, 0); au.pet = true; units.append(au); break
+	if siege:
+		for et in engines:
+			for cell in [Vector2i(0, 1), Vector2i(0, 5), Vector2i(0, 0), Vector2i(0, 6), Vector2i(1, 0), Vector2i(1, 6)]:
+				if cell.y < RW and at(cell.x, cell.y) == null:
+					var eu := BUnit.new(et, "me", cell.x, cell.y, 1, 1); eu.pet = true; units.append(eu); break
 	for u in units:
 		if u.side == "me" and ranks.has(u.t): u.rk = int(ranks[u.t])
 		if u.side == "me" and u.shots > 0: u.shots += int(hb.get("shots", 0))
@@ -528,7 +541,7 @@ func start(my_army: Array, foe_st: Array, title: String) -> void:
 	if fatigue >= 60: add_log("Армія втомлена: бойовий дух −1%s. Перемога або відпочинок у замку повністю відновлять дух." % (", шкода −10%" if fatigue >= 85 else ""), "me")
 	if ally_t != "": add_log("На допомогу прийшли союзники: %s ×%d" % [Db.U[ally_t].n, ally_n], "me")
 	over = ""; round_n = 1; busy = false; auto_b = false; spell_mode = ""; hlife_used = false
-	boss_phase = 0; _boss_hp0 = 0
+	boss_phase = 0; _boss_hp0 = 0; _wx_changed = false
 	mana = mana_max + int(hb.get("start_mana", 0))
 	if int(hb.get("insp", 0)) >= 2:
 		for u in units:
@@ -805,6 +818,7 @@ func place_palisade() -> void:
 
 func new_round() -> void:
 	_foe_hero_cast()
+	_weather_shift()
 	order.clear()
 	for u in units:
 		if u.count > 0:
@@ -857,6 +871,22 @@ func _boss_check() -> void:
 		Snd.sfx("roar")
 		add_log("[b]Третя фаза![/b] Бос шаленіє: усі вороги +4 атаки й +1 швидкості.", "foe")
 		Snd.speak("Досить! Тепер ви побачите мою справжню силу!")
+
+## Погода може змінитися посеред бою (з 3-го раунду, раз за бій).
+var _wx_changed := false
+func _weather_shift() -> void:
+	if _wx_changed or round_n < 3 or siege or siege_def or hotseat or replaying: return
+	if "--autotest" in OS.get_cmdline_user_args() or randf() > 0.25: return
+	_wx_changed = true
+	var opts := ["rain", "fog"] if weather == "" else [""]
+	if biome == "snow": opts = ["snow"] if weather == "" else [""]
+	elif biome == "desert": opts = ["sand"] if weather == "" else [""]
+	var nw: String = opts[randi() % opts.size()]
+	if nw == weather: return
+	weather = nw
+	if view.has_method("set_weather"): view.set_weather(weather)
+	add_log("[b]Погода змінилася:[/b] %s" % (WEATHER_N[weather] if weather != "" else "небо прояснилось, усі штрафи погоди зникли."), "")
+	Snd.sfx("buff")
 
 func next_turn() -> void:
 	if over != "" or check_end():
@@ -1411,6 +1441,7 @@ func info(u: BUnit, extra := "") -> void:
 	elif tt == "u": hint += " [color=#d8ccb0]За руїнами: −30% шкоди від стріл, −10% у ближньому бою.[/color]"
 	elif tt == "d": hint += " [color=#9ad0ff]Стоїть у броді: отримує +15% шкоди.[/color]"
 	elif tt == "b": hint += " [color=#d8b890]На мосту.[/color]"
+	if u.mor != 0: hint += " [color=#bfb39a](Колір прапорця показує бойовий дух.)[/color]"
 	refresh()
 
 func _on_def() -> void:
@@ -1455,7 +1486,7 @@ func _end_battle(res: String) -> void:
 		_flip(); res = {"win": "lose", "lose": "win"}.get(res, res)
 	over = res
 	busy = false
-	boss_mode = ""; deploy_on = false
+	boss_mode = ""; deploy_on = false; engines = []; force_river = false
 	var lost := []
 	for u in units:
 		if u.side == "me" and u.t != "captain" and u.count < u.n0:

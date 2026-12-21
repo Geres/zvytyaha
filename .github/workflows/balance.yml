@@ -1,0 +1,38 @@
+name: Звіт про баланс (щотижня)
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  balance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Завантажити свіжу збірку гри
+        run: |
+          wget -q -O game https://github.com/${{ github.repository }}/releases/download/godot/Zvytyaha-Godot.x86_64
+          chmod +x game
+      - name: Встановити віртуальний екран
+        run: sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglu1-mesa >/dev/null
+      - name: Прогнати бої на всіх землях
+        run: |
+          export ZV_BAL_OUT=$PWD/balance_report.txt
+          timeout 3000 xvfb-run -a -s "-screen 0 1280x800x24" ./game --rendering-driver opengl3 --windowed --resolution 1280x800 -- --balance > bal.log 2>&1 || true
+          grep -E "^BAL|SCRIPT ERROR" bal.log | tail -40 || true
+          [ -f balance_report.txt ] || { echo "(звіт не створено — див. bal.log)" > balance_report.txt; grep -E "SCRIPT ERROR" -A3 bal.log | head -30 >> balance_report.txt; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: balance-report
+          path: |
+            balance_report.txt
+            bal.log
+      - name: Додати звіт до релізу
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: godot
+          name: Звитяга на Godot (тестова версія)
+          prerelease: true
+          make_latest: false
+          files: balance_report.txt

@@ -425,6 +425,8 @@ func _new_game_dialog() -> void:
 		for i in 3:
 			if not FileAccess.file_exists(G.SLOTS[i]): G.slot = i; break
 		G.hclass = x.cls; G.diff = x.diff; G.hero_id = str(x.get("hero", "ratybor"))
+		if int(x.diff) == 3 and not bool(Snd.cfg.get("kid", false)):
+			Snd.cfg.kid = true; Snd.cfg.bigfont = true; Snd.cfg.deploy = false; Snd.save_cfg(); Snd.changed.emit()
 		G.new_game(); _intro())
 	d.closed.connect(func(): cont_btn.grab_focus() if not cont_btn.disabled else null)
 
@@ -539,6 +541,7 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 	G.autosave()
 	battle.siege = key.ends_with(":fort")
 	battle.siege_def = key.contains(":raid:")
+	battle.engines = G.engines.keys() if battle.siege else []
 	battle.def_towers = mini(5, 2 + G.bl("dtowers")); battle.def_gate = 1 + G.bl("walls")
 	battle.def_garrison = []
 	var tg := int(map.R.get("t", 0)) + 1
@@ -546,7 +549,7 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 	if G.bl("garrison") >= 2: battle.def_garrison.append(["pike", 25 * tg])
 	if G.bl("garrison") >= 3: battle.def_garrison.append(["halberd", 12 * tg])
 	battle.pet_t = "" if (G.pet.is_empty() or key.begins_with("arena:")) else str(G.pet.t)
-	battle.pet_n = G.pet_count()
+	battle.pet_n = G.pet_count(); battle.pet_lvl = int(G.pet.get("lvl", 1)) if not G.pet.is_empty() else 1
 	battle.fatigue = G.fatigue
 	battle.ally_t = ""; battle.ally_n = 0
 	var t_ := int(map.R.get("t", 0))
@@ -586,6 +589,7 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 	battle.deploy_on = OS.get_cmdline_user_args().is_empty() and bool(Snd.cfg.get("deploy", true)) and not key.contains(":dunr")
 	battle.start(G.army, st, title)
 	if "--botplay" in OS.get_cmdline_user_args(): battle._set_auto(true); Engine.time_scale = 8.0
+	elif bool(Snd.cfg.get("kid", false)): battle._set_auto(true)
 	Db.apply_biome(battle.view, map.biome)
 
 const GOLD := Color("#e8c77a")
@@ -734,6 +738,8 @@ func _build_setup() -> void:
 		var f := FileAccess.open(OS.get_environment("ZV_DUMP"), FileAccess.WRITE)
 		f.store_string(JSON.stringify(G.voice_lines(), " ")); f.close()
 		print("VOICE LINES ", G.voice_lines().size()); get_tree().quit(); return
+	if "--newshot12" in OS.get_cmdline_user_args():
+		_newshot12.call_deferred()
 	if "--newshot11" in OS.get_cmdline_user_args():
 		_newshot11.call_deferred()
 	if "--newshot10" in OS.get_cmdline_user_args():
@@ -758,6 +764,7 @@ func _snap(n: String) -> void:
 	get_viewport().get_texture().get_image().save_png("/tmp/zv_%s.png" % n)
 
 ## тест балансу: типова армія для кожної землі проти її ворогів (автобій)
+var _bal_rows := []
 func _balance() -> void:
 	print("BAL start")
 	await get_tree().process_frame
@@ -794,8 +801,22 @@ func _balance() -> void:
 			for a in G.army: tot += int(Db.U[a[0]].hp) * int(a[1])
 			var ls: Dictionary = battle.losses()
 			for k in ls: lost += int(Db.U[k].hp) * int(ls[k])
-			line += "  %s=%s/%d%%" % [gk, str(res).substr(0, 1), roundi(100.0 * lost / maxi(1, tot))]
+			var lp := roundi(100.0 * lost / maxi(1, tot))
+			line += "  %s=%s/%d%%" % [gk, str(res).substr(0, 1), lp]
+			_bal_rows.append([R.name, str(R.groups[gk].n), str(res), lp])
 		print(line)
+	if OS.get_environment("ZV_BAL_OUT") != "":
+		var out := ["Звіт про баланс «Звитяги» (%s)" % Time.get_datetime_string_from_system().substr(0, 16), "Типова армія з крамниці замку проти кожного загону землі (автобій).", ""]
+		var hard := []; var easy := []
+		for r in _bal_rows:
+			var verdict := "нормально"
+			if r[2] != "win" or int(r[3]) > 60: verdict = "ЗАСИЛЬНИЙ"; hard.append("%s — %s" % [r[0], r[1]])
+			elif int(r[3]) < 8: verdict = "заслабкий"; easy.append("%s — %s" % [r[0], r[1]])
+			out.append("%-22s %-28s %-5s втрати %3d%%  %s" % [r[0], r[1], "перемога" if r[2] == "win" else "поразка", int(r[3]), verdict])
+		out.append(""); out.append("Засильні вороги (%d): %s" % [hard.size(), ", ".join(hard) if hard.size() else "немає"])
+		out.append("Заслабкі вороги (%d): %s" % [easy.size(), ", ".join(easy) if easy.size() else "немає"])
+		var bf := FileAccess.open(OS.get_environment("ZV_BAL_OUT"), FileAccess.WRITE)
+		if bf: bf.store_string("\n".join(out)); bf.close()
 	get_tree().quit()
 
 func _siegetest() -> void:
@@ -822,6 +843,7 @@ func _siegetest() -> void:
 # ---------- бот-тестер: сам проходить гру й шукає застрягання ----------
 var _bot_log := []
 var _bot_st := 0
+var _bot_wait := 0.0
 func _blog(t: String) -> void:
 	var line := "[%5ds] %s" % [int(Time.get_ticks_msec() / 1000), t]
 	print("BOT ", line); _bot_log.append(line)
@@ -862,7 +884,20 @@ func _botplay() -> void:
 		if sig == last_sig: idle += 1
 		else: idle = 0; last_sig = sig
 		if idle > 60:
-			_blog("ЗАСТРЯГ на землі %d біля %s: немає доступних цілей і шляху далі" % [G.land, str(map.hero_pos)]); break
+			# спершу дочекатися відродження ворогів і скринь (до 35 хв часу гри), лише потім — застряг
+			var soon := 1e9
+			for v in map.objs:
+				var o: Dictionary = map.objs[v]
+				if o.has("key") and G.done.has(o.key):
+					var r: int = map.resp_of(o)
+					if r > 0: soon = minf(soon, G.time_left(o.key, r))
+			if soon < 35 * 60 and _bot_wait < 35 * 60:
+				if idle == 61: _blog("чекаю відродження ворогів (~%s часу гри)" % G.clock_str(soon))
+				_bot_wait += 0.25 * Engine.time_scale; idle = 61
+				Engine.time_scale = 8.0
+				continue
+			_blog("ЗАСТРЯГ на землі %d біля %s: немає доступних цілей і шляху далі (рівень %d, сила %d)" % [G.land, str(map.hero_pos), G.lvl, int(_bot_power(G.army))]); break
+		if idle == 0: _bot_wait = 0.0
 		var act := _bot_pick()
 		if OS.get_environment("ZV_BOT_DBG") != "": print("BOTDBG ", act, " hero ", map.hero_pos, " busy ", map.busy)
 		match act[0]:
@@ -941,7 +976,7 @@ func _bot_pick() -> Array:
 		elif o.kind == "portal":
 			portals.append(v)
 	if not best.is_empty(): return best
-	if not guard.is_empty() and guard[1] < 1.0 and _bot_adj(guard[0]).x > -999: return ["fight", guard[0]]
+	if not guard.is_empty() and guard[1] < 1.15 and _bot_adj(guard[0]).x > -999: return ["fight", guard[0]]
 	var guard_dead := guard.is_empty()
 	if guard_dead and portals.size() > 0:
 		portals.sort_custom(func(a, b): return (1 if G.visited.has(map.objs[a].to) else 0) * 100 + int(Db.REGS[map.objs[a].to].lvl) < (1 if G.visited.has(map.objs[b].to) else 0) * 100 + int(Db.REGS[map.objs[b].to].lvl))
@@ -960,6 +995,31 @@ func _webtest() -> void:
 	_make_map(); await get_tree().create_timer(3.0).timeout
 	map._hide_panel()
 	print("WEBTEST map ready, world children ", map.world.get_child_count())
+
+func _newshot12() -> void:
+	await get_tree().create_timer(0.3).timeout
+	G.slot = 1; G.new_game(); G.gold = 20000; G.lvl = 8; G.army = [["knight", 40], ["archer", 80]]
+	G.pet = {"t": "wolf", "lvl": 7, "xp": 0}; G.engines = {"ram": true, "catapult": true}
+	G.land = 0; _make_map(); await get_tree().create_timer(2.0).timeout; map._hide_panel()
+	var fv := Vector2i(-1, -1)
+	for v in map.objs: if map.objs[v].kind == "foe" and not map.objs[v].get("guard", false): fv = v; break
+	map._tip_pos = Vector2(500, 300); map.hover = fv; map._hover_tip(fv); await _snap("w_tip"); map._tip_lbl.visible = false
+	map._gn_t = 0.0; map._gnome_tick()
+	var gv := Vector2i(-1, -1); for v in map.objs: if map.objs[v].kind == "gnome": gv = v
+	print("GNOME ", gv); if gv.x >= 0: map.gnome_interact(gv); await _snap("w_gnome"); map._hide_panel()
+	G.play_t = 360.0; map._night_tick()
+	var wv := Vector2i(-1, -1); for v in map.objs: if map.objs[v].kind == "wisp": wv = v
+	print("WISP ", wv); if wv.x >= 0: map.wisp_interact(wv); await _snap("w_wisp"); map._hide_panel()
+	map.open_engines(); await _snap("w_engines"); map._hide_panel()
+	G.diary_add("Тестовий запис щоденника."); map.open_journal("w"); await _snap("w_diary"); map.dlg.queue_free()
+	var fk := ""
+	for v in map.objs: if map.objs[v].kind == "fort": fk = map.objs[v].key
+	map.start_battle.emit("0:fort:test:fort", [["pike", 30], ["xbow", 20]], "test fort")
+	await get_tree().create_timer(2.5).timeout
+	battle._end_deploy(); await get_tree().create_timer(1.0).timeout
+	print("SIEGE ", battle.siege, " me ", battle.units.filter(func(u): return u.side == "me").map(func(u): return "%s b_a%d" % [u.t, u.b_a]))
+	await _snap("w_siege")
+	get_tree().quit()
 
 func _newshot11() -> void:
 	await get_tree().create_timer(0.3).timeout
