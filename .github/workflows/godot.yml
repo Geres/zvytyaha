@@ -32,6 +32,7 @@ jobs:
       - name: Озвучка діалогів (Piper, uk_UA ukrainian_tts — MIT, датасет CC0)
         continue-on-error: true
         run: |
+          sudo apt-get install -y -qq ffmpeg >/dev/null
           pip install -q piper-tts==1.2.0
           mkdir -p voices
           B=https://huggingface.co/rhasspy/piper-voices/resolve/main/uk/uk_UA/ukrainian_tts/medium
