@@ -233,8 +233,9 @@ func joy_btn(b: int) -> bool:
 		if Input.is_joy_button_pressed(d, b): return true
 	return false
 
-static func joy_axis(ax: int) -> float:
-	var best := 0.0
+var _axes := {}
+func joy_axis(ax: int) -> float:
+	var best: float = float(_axes.get(ax, 0.0))
 	for d in Input.get_connected_joypads():
 		var v := Input.get_joy_axis(d, ax)
 		if absf(v) > absf(best): best = v
@@ -312,3 +313,5 @@ func pad_ui_map() -> void:
 func _input(e: InputEvent) -> void:
 	if e is InputEventJoypadButton:
 		_held[(e as InputEventJoypadButton).button_index] = e.pressed
+	elif e is InputEventJoypadMotion:
+		_axes[(e as InputEventJoypadMotion).axis] = (e as InputEventJoypadMotion).axis_value

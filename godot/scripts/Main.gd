@@ -20,6 +20,7 @@ var _base_fs := 16
 var dlg: Control
 
 func _ready() -> void:
+	var dk: Node = load("res://scripts/DeckUI.gd").new(); dk.name = "DeckUI"; add_child(dk)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = make_theme()
 	_base_fs = theme.default_font_size if theme.default_font_size > 0 else 16
@@ -368,7 +369,7 @@ func _pad_tick() -> void:
 	_pad_bar.visible = pad_mode
 	if not pad_mode: return
 	var t := ""
-	if _modal_open(): t = "Ⓐ Вибрати   Ⓑ Назад   ✚ Перехід між кнопками"
+	if _modal_open(): t = "Ⓐ Вибрати   Ⓑ Назад   ✚ Кнопки   R-стік або палець — гортати   L1/R1 Вкладки"
 	elif battle.visible: t = "Ⓐ Дія   Ⓑ Скасувати   Ⓧ Захист   Ⓨ Чекати   L1/R1 Закляття   R2 Вміння загону   L2 Автобій"
 	elif map and is_instance_valid(map) and map.visible: t = "Ⓐ Іти   Ⓧ До цілі   Ⓨ Герой   L1 Армія   R1 Навички   L3 Журнал   R3 Порада   ⧉ Карта   ☰ Меню"
 	_pad_lbl.text = t
@@ -745,6 +746,10 @@ func _build_setup() -> void:
 		_castleshot.call_deferred()
 	if "--padshot" in OS.get_cmdline_user_args():
 		_padshot.call_deferred()
+	if "--deckpanels" in OS.get_cmdline_user_args():
+		_deckpanels.call_deferred()
+	if "--decktest" in OS.get_cmdline_user_args():
+		_decktest.call_deferred()
 	if "--achshot" in OS.get_cmdline_user_args():
 		_achshot.call_deferred()
 	if "--petshot" in OS.get_cmdline_user_args():
@@ -1030,6 +1035,72 @@ func _castleshot() -> void:
 	map.open_castle(); await get_tree().create_timer(0.5).timeout
 	print("CASTLE size ", map.castle_pc.size, " pos ", map.castle_pc.position)
 	await _snap("c_castle"); Snd.cfg.bigfont = false; get_tree().quit()
+
+func _mev(pos: Vector2, pressed: int) -> void:
+	# pressed: 1 — натиснути, 0 — відпустити, -1 — рух із затиснутою кнопкою
+	if pressed == -1:
+		var mm := InputEventMouseMotion.new(); mm.position = pos; mm.global_position = pos; mm.button_mask = MOUSE_BUTTON_MASK_LEFT
+		mm.relative = pos - _mlast; _mlast = pos; Input.parse_input_event(mm)
+	else:
+		var mb := InputEventMouseButton.new(); mb.button_index = MOUSE_BUTTON_LEFT; mb.pressed = pressed == 1; mb.position = pos; mb.global_position = pos
+		_mlast = pos; Input.parse_input_event(mb)
+	await get_tree().process_frame; await get_tree().process_frame
+var _mlast := Vector2.ZERO
+
+## тест Steam Deck: гортання пальцем журналу без випадкових натискань, правий стік, L1/R1
+func _decktest() -> void:
+	await get_tree().create_timer(0.3).timeout
+	G.slot = 1; G.new_game(); G.land = 0
+	for i in 12: G.add_quest_spawn(0, {"key": "q:t%d" % i, "st": [["wolf", 8]], "resp": 120, "name": "Тест %d" % i})
+	_make_map(); await get_tree().create_timer(2.0).timeout; map._hide_panel()
+	map.open_journal("m"); await get_tree().create_timer(0.6).timeout
+	var sc: ScrollContainer = null
+	for n in map.dlg.find_children("*", "ScrollContainer", true, false): sc = n; break
+	var y0 := sc.scroll_vertical
+	var r := sc.get_global_rect(); var p := r.position + Vector2(r.size.x * 0.4, r.size.y * 0.8)
+	var fired := [false]
+	for b in sc.find_children("*", "Button", true, false): (b as Button).pressed.connect(func(): fired[0] = true)
+	# тягнемо пальцем угору, починаючи на кнопці титулу чи рядку
+	await _mev(p, 1)
+	for k in 10: await _mev(p - Vector2(0, 30 * (k + 1)), -1)
+	await _mev(p - Vector2(0, 300), 0)
+	await get_tree().create_timer(0.3).timeout
+	print("DECK drag scroll %d -> %d %s, button fired: %s" % [y0, sc.scroll_vertical, "OK" if sc.scroll_vertical > y0 + 100 else "BAD", "BAD" if fired[0] else "OK"])
+	# правий стік
+	var y1 := sc.scroll_vertical
+	var ev := InputEventJoypadMotion.new(); ev.axis = JOY_AXIS_RIGHT_Y; ev.axis_value = -1.0; ev.device = 0; Input.parse_input_event(ev)
+	await get_tree().create_timer(0.4).timeout
+	ev = InputEventJoypadMotion.new(); ev.axis = JOY_AXIS_RIGHT_Y; ev.axis_value = 0.0; ev.device = 0; Input.parse_input_event(ev)
+	print("DECK stick (joypads %s) %d -> %d" % [Input.get_connected_joypads(), y1, sc.scroll_vertical])
+	# короткий дотик — кнопка натискається як звичайно
+	var tb: Button = null
+	for b in map.dlg.find_children("*", "Button", true, false): if (b as Button).text == "Статистика": tb = b
+	var c := tb.get_global_rect().get_center()
+	await _mev(c + Vector2(1, 0), -1); await _mev(c, 1); await _mev(c, 0)
+	await get_tree().create_timer(0.5).timeout
+	await _snap("deck_tap")
+	# L1/R1 — вкладки
+	_pjb(JOY_BUTTON_RIGHT_SHOULDER, true); await get_tree().create_timer(0.1).timeout; _pjb(JOY_BUTTON_RIGHT_SHOULDER, false)
+	await get_tree().create_timer(0.6).timeout
+	var cur := ""
+	for n in get_tree().get_nodes_in_group("zv_tabs"):
+		if (n as Control).is_visible_in_tree():
+			for b in n.get_children(): if b is BaseButton and (b as BaseButton).button_pressed: cur = b.text
+	print("DECK tab after R1: ", cur)
+	await _snap("deck_tab")
+	get_tree().quit()
+
+func _deckpanels() -> void:
+	await get_tree().create_timer(0.3).timeout
+	G.slot = 1; G.new_game(); G.land = 0; G.lvl = 15; G.gold = 50000
+	G.army = [["knight", 12], ["archer", 30], ["monk", 15], ["sword", 40], ["priest", 9]]
+	_make_map(); await get_tree().create_timer(2.0).timeout; map._hide_panel()
+	map.open_army(); await _snap("dp_army"); map.army_pc.visible = false
+	map.open_skills(); await _snap("dp_skills"); map.skills_pc.visible = false
+	map.open_hero(); await _snap("dp_hero"); map.hero_pc.visible = false; map.refresh()
+	map.open_castle(); await get_tree().create_timer(0.5).timeout; await _snap("dp_castle"); map.close_castle()
+	map.open_map_menu(); await get_tree().create_timer(0.5).timeout; await _snap("dp_menu")
+	get_tree().quit()
 
 func _achshot() -> void:
 	await get_tree().create_timer(0.3).timeout

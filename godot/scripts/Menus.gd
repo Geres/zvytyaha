@@ -205,7 +205,7 @@ func _rt(parent: Node, t: String, sz := 15) -> RichTextLabel:
 	r.custom_minimum_size = Vector2(600, 0); parent.add_child(r); return r
 
 func _tabs(items: Array, cur: String, cb: Callable) -> void:
-	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 6); box.add_child(hb)
+	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 6); box.add_child(hb); hb.add_to_group("zv_tabs")
 	for it in items:
 		var b := Button.new(); b.text = it[1]; b.toggle_mode = true; b.button_pressed = it[0] == cur; b.custom_minimum_size = Vector2(0, 40)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; var k: String = it[0]; b.pressed.connect(func(): cb.call(k)); hb.add_child(b)
