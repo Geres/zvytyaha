@@ -208,6 +208,16 @@ func hero_spec() -> Dictionary:
 	var aid: String = G.eq.get("armor", "")
 	if aid != "": tint = [Color(0.8, 0.88, 1.0), Color(0.85, 0.9, 1.0), Color(0.75, 0.85, 1.0), Color(1.0, 0.85, 0.6), Color(1.0, 0.75, 0.45)][clampi(int(G.item(aid).tier), 0, 4)]
 	var file: String = G.HEROES.get(G.hero_id, G.HEROES.ratybor).file
+	if file == "Rogue":
+		# Богдана — жіноча модель ватажка північних дружин: бойова сокира (дворучна — на епічній зброї), теплі північні барви
+		var axe := "Axe_Double" if wt >= 3 else "Axe"
+		var att := [[axe, "r"]]
+		if wt < 3 and G.eq.get("shield", "") != "": att.append(["Dagger", "l"])
+		var sh2 := ["Rogue_Cape"] if G.eq.get("cloak", "") != "" else []
+		var t2 := Color(1.0, 0.74, 0.6)
+		if aid != "": t2 = t2.lerp(Color(1.0, 0.72, 0.5), 0.15 * clampi(int(G.item(aid).tier), 0, 4))
+		return {"kind": "model", "file": "Rogue", "keep": [], "show": sh2, "attach": att, "idle": "Idle",
+			"atk": "2H_Melee_Attack_Slice" if wt >= 3 else "1H_Melee_Attack_Chop", "n": 1, "scale": 0.72, "tint": t2}
 	var tr: Dictionary = {"Barbarian": {"1H_Sword": "1H_Axe", "2H_Sword": "2H_Axe", "Badge_Shield": "Barbarian_Round_Shield", "Round_Shield": "Barbarian_Round_Shield", "Rectangle_Shield": "Barbarian_Round_Shield", "Spike_Shield": "Barbarian_Round_Shield", "Knight_Helmet": "Barbarian_Hat", "Knight_Cape": "Barbarian_Cape"},
 		"Rogue_Hooded": {"1H_Sword": "Knife", "2H_Sword": "2H_Crossbow", "Badge_Shield": "Knife_Offhand", "Round_Shield": "Knife_Offhand", "Rectangle_Shield": "Knife_Offhand", "Spike_Shield": "Knife_Offhand", "Knight_Cape": "Rogue_Cape"},
 		"Mage": {"1H_Sword": "1H_Wand", "2H_Sword": "2H_Staff", "Badge_Shield": "Spellbook", "Round_Shield": "Spellbook", "Rectangle_Shield": "Spellbook_open", "Spike_Shield": "Spellbook_open", "Knight_Helmet": "Mage_Hat", "Knight_Cape": "Mage_Cape"}}.get(file, {})

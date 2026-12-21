@@ -759,6 +759,8 @@ func _build_setup() -> void:
 		_castleshot.call_deferred()
 	if "--padshot" in OS.get_cmdline_user_args():
 		_padshot.call_deferred()
+	if "--heroshot" in OS.get_cmdline_user_args():
+		_heroshot.call_deferred()
 	if "--itemtest" in OS.get_cmdline_user_args():
 		_itemtest.call_deferred()
 	if "--featshot" in OS.get_cmdline_user_args():
@@ -1109,6 +1111,23 @@ func _decktest() -> void:
 			for b in n.get_children(): if b is BaseButton and (b as BaseButton).button_pressed: cur = b.text
 	print("DECK tab after R1: ", cur)
 	await _snap("deck_tab")
+	get_tree().quit()
+
+func _heroshot() -> void:
+	await get_tree().create_timer(0.3).timeout
+	_new_game_dialog(); dlg._hero = "bohdana"; dlg._upd_ng(); await get_tree().create_timer(0.8).timeout; await _snap("h_newgame"); dlg.queue_free()
+	await get_tree().create_timer(0.3).timeout
+	G.slot = 1; G.hero_id = "bohdana"; G.new_game(); G.land = 0
+	G.give_item("weapon_0"); G.eq["weapon"] = "weapon_0"; G.give_item("cloak_0"); G.eq["cloak"] = "cloak_0"
+	_make_map(); await get_tree().create_timer(2.0).timeout; map._hide_panel()
+	map.open_hero(); await get_tree().create_timer(0.8).timeout; await _snap("h_panel"); map.hero_pc.visible = false
+	G.eq["weapon"] = "excal"; G.give_item("excal")
+	map.start_battle.emit("x:test", [["wolf", 10]], "test"); await get_tree().create_timer(3.0).timeout
+	for u in battle.units:
+		if u.t == "captain":
+			var v = battle.view; v.target = v.hex_pos(u.c, u.r); v.dist = 5.0; v.pitch = 22.0; v.yaw = 60.0; v.update_camera()
+	await get_tree().create_timer(0.8).timeout
+	await _snap("h_battle")
 	get_tree().quit()
 
 func _itemtest() -> void:
