@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Генерує озвучку діалогів «Звитяги» вільними голосами Piper (uk_UA ukrainian_tts, MIT; датасет CC0).
+Вхід: voice_lines.json від гри (--dumpvoice) + підказки _tip(...) з коду + фрази героя з data/voice.json.
+Вихід: assets/audio/voice/tts/<md5>.ogg і tts/hero_m|hero_f/<ключ>_<n>.ogg
+Запуск: python3 gen_voice.py <model.onnx> <voice_lines.json> <тека godot>"""
+import hashlib, json, os, re, subprocess, sys, tempfile
+
+model, lines_json, root = sys.argv[1], sys.argv[2], sys.argv[3]
+out = os.path.join(root, "assets/audio/voice/tts")
+os.makedirs(out, exist_ok=True)
+
+# голос: (мовець, швидкість length_scale, висота тону)
+VOICES = {
+    "narr": (1, 1.12, 0.90), "hero_m": (1, 1.0, 1.0), "hero_f": (2, 1.0, 1.0), "vill": (0, 1.0, 1.0),
+    "comp_lina": (2, 0.95, 1.06), "comp_marta": (0, 1.08, 0.95), "comp_ostap": (1, 1.05, 1.08),
+    "comp_bohdan": (1, 1.0, 0.86), "comp_taras": (1, 0.93, 1.0),
+}
+
+def clean(t):
+    return re.sub(r"\[[^\]]*\]", "", t).replace("«", "").replace("»", "").strip()
+
+def md5(t):
+    return hashlib.md5(t.encode("utf-8")).hexdigest()
+
+jobs = []  # (voice, text, relpath)
+for e in json.load(open(lines_json, encoding="utf-8")):
+    jobs.append((e["v"], e["t"], e["f"] + ".ogg"))
+src = open(os.path.join(root, "scripts/Map3D.gd"), encoding="utf-8").read()
+for m in re.finditer(r'_tip\("\w+", "((?:[^"\\]|\\.)*)"\)', src):
+    t = m.group(1).replace("\\n", "\n").replace('\\"', '"')
+    if "%" in t: continue
+    t = clean(t); jobs.append(("narr", t, md5(t) + ".ogg"))
+for g in ["m", "f"]:
+    for key, arr in json.load(open(os.path.join(root, "data/voice.json"), encoding="utf-8")).items():
+        for i, t in enumerate(arr, 1):
+            jobs.append(("hero_" + g, t, "hero_%s/%s_%d.ogg" % (g, key, i)))
+
+seen = set(); todo = {}
+for v, t, rel in jobs:
+    if rel in seen or not t: continue
+    seen.add(rel); todo.setdefault(v, []).append((t, rel))
+
+tmp = tempfile.mkdtemp()
+n = 0
+for v, items in todo.items():
+    spk, ls, pitch = VOICES[v]
+    feed = "".join(json.dumps({"text": t.replace("\n", " ").replace("—", ","), "speaker_id": spk,
+                               "output_file": os.path.join(tmp, "%s_%d.wav" % (v, i))}, ensure_ascii=False) + "\n"
+                   for i, (t, rel) in enumerate(items))
+    subprocess.run(["piper", "--model", model, "--json-input", "--length_scale", str(ls), "--sentence_silence", "0.25"],
+                   input=feed.encode("utf-8"), check=True, stdout=subprocess.DEVNULL)
+    for i, (t, rel) in enumerate(items):
+        dst = os.path.join(out, rel); os.makedirs(os.path.dirname(dst), exist_ok=True)
+        af = "asetrate=22050*%.3f,aresample=22050,atempo=%.3f,loudnorm=I=-16" % (pitch, 1 / pitch) if pitch != 1.0 else "loudnorm=I=-16"
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", os.path.join(tmp, "%s_%d.wav" % (v, i)),
+                        "-af", af, "-ac", "1", "-ar", "22050", "-c:a", "libvorbis", "-q:a", "4", dst], check=True)
+        n += 1
+print("Озвучено реплік:", n)

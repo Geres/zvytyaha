@@ -3,3 +3,4 @@ desktop/dist/
 desktop/app/
 godot/.godot/
 godot/build/
+godot/assets/audio/voice/tts/

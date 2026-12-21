@@ -170,10 +170,39 @@ func say(key: String) -> void:
 		for ext in ["ogg", "wav"]:
 			var pth := "res://assets/audio/voice/%s_%d.%s" % [key, i, ext]
 			if ResourceLoader.exists(pth): opts.append(pth)
+	if opts.is_empty():
+		var g := "f" if G.hero_id in ["zoryana", "bohdana"] else "m"
+		for i in range(1, 6):
+			var tp := "res://assets/audio/voice/tts/hero_%s/%s_%d.ogg" % [g, key, i]
+			if ResourceLoader.exists(tp): opts.append(tp)
 	if opts.is_empty(): return
 	_vlast = now
 	if _voice == null: _voice = AudioStreamPlayer.new(); add_child(_voice)
 	_voice.stream = _stream(opts[randi() % opts.size()]); _voice.volume_db = _db(float(cfg.get("voice", 0.9))); _voice.play()
+
+## Озвучка діалогів вільними голосами (Piper, uk_UA ukrainian_tts — MIT/CC0), файли генерує збірка CI:
+## res://assets/audio/voice/tts/<md5 очищеного тексту>.ogg. Немає файлу — тиша.
+static func vclean(t: String) -> String:
+	var re := RegEx.new(); re.compile("\\[[^\\]]*\\]")
+	return re.sub(t, "", true).replace("«", "").replace("»", "").strip_edges()
+
+static func vpath(t: String) -> String:
+	return "res://assets/audio/voice/tts/%s.ogg" % vclean(t).md5_text()
+
+## Промовляє репліку; повертає тривалість у секундах (0 — озвучки немає).
+func speak(t: String) -> float:
+	if float(cfg.get("voice", 0.9)) <= 0.01: return 0.0
+	var pth := vpath(t)
+	if not ResourceLoader.exists(pth): return 0.0
+	var st := _stream(pth)
+	if st == null: return 0.0
+	if _voice == null: _voice = AudioStreamPlayer.new(); add_child(_voice)
+	_voice.stream = st; _voice.volume_db = _db(float(cfg.get("voice", 0.9))); _voice.play()
+	_vlast = Time.get_ticks_msec()
+	return st.get_length()
+
+func hush() -> void:
+	if _voice: _voice.stop()
 
 ## Музика для біому карти.
 func map_music(biome: String) -> void:

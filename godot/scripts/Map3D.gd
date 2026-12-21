@@ -157,7 +157,7 @@ func _story() -> void:
 		G.tut[key] = true; G.story = maxi(G.story, G.land)
 		var fpos := hex_pos(castle)
 		for bv in objs: if objs[bv].get("boss", false): fpos = hex_pos(bv)
-		cutscene(fpos, 7.0)
+		cutscene(fpos, maxf(7.0, Snd.speak(txt) + 1.0))
 		_show_panel("[b][color=#e8c77a]Літопис[/color][/b]\n" + txt, [["Вперед (A)", func():
 			_hide_panel()
 			if G.land == 0: _tip("start", "Клацніть по клітинці, щоб іти. Скрині й знаки лідерства підбираються самі. Замок (зліва) — найм війська. Esc — меню, F5 — швидке збереження.")]], "imperial-crown")
@@ -1201,7 +1201,9 @@ func go_to(v: Vector2i) -> void:
 				Snd.sfx("lock"); Snd.sfx("coin"); Snd.say("chest")
 				if randf() < 0.12:
 					var lr := RandomNumberGenerator.new(); lr.randomize(); var ln := G.lore_find(lr)
-					if ln != "": _hint("У скрині знайдено старий сувій: «%s» — записано до Книги легенд (Журнал)." % ln)
+					if ln != "":
+						_hint("У скрині знайдено старий сувій: «%s» — записано до Книги легенд (Журнал)." % ln)
+						for lo in G.LORE: if lo[0] == ln: Snd.speak(str(lo[1]))
 				if o.get("sea", false):
 					var srng := RandomNumberGenerator.new(); srng.randomize()
 					var sid := G.roll_item(int(R.get("t", 0)) + 2, srng); G.give_item(sid); item_popup(sid, "Затонулий скарб")
@@ -1413,19 +1415,21 @@ func _quest_dialog(v: Vector2i, head: String) -> void:
 	var q := G.quest_for_giver(G.land, v)
 	if not q.is_empty():
 		if q.state == "ready":
-			_claim(q, head + "«Ви впорались! Ось обіцяна нагорода.»\n"); return
+			Snd.speak(G.QUEST_SAY[4]); _claim(q, head + "«Ви впорались! Ось обіцяна нагорода.»\n"); return
 		_show_panel(head + "[b]%s[/b]\n%s\nПрогрес: %d / %d\n%s" % [q.title, q.desc, int(q.prog), int(q.need), _reward_txt(q.reward)],
 			[["Гаразд (A)", _hide_panel], ["Відмовитись", func(): _abandon(q); _hide_panel()]])
 		return
 	var k := "q:" + _bkey(v)
 	var left := 300.0 - (G.play_t - float(G.bld_t.get(k, -9999.0)))
 	if left > 0:
+		Snd.speak(G.QUEST_SAY[5])
 		_show_panel(head + "«Дякуємо за допомогу! Зайдіть пізніше, можливо, знову знадобитеся.»\nНове завдання — через %s часу гри." % G.clock_str(left), [["Гаразд (A)", _hide_panel]])
 		return
 	var nq := _make_quest(v)
 	if nq.is_empty():
-		_show_panel(head + "«Поки що все спокійно, допомога не потрібна.»", [["Гаразд (A)", _hide_panel]]); return
-	var greet: Array = ["«Слава богам, ви тут!»", "«Пане, ви наша остання надія.»", "«Кажуть, ви не боїтеся труднощів…»", "«Допоможіть, і не пошкодуєте!»"]
+		Snd.speak(G.QUEST_SAY[6]); _show_panel(head + "«Поки що все спокійно, допомога не потрібна.»", [["Гаразд (A)", _hide_panel]]); return
+	var greet: Array = G.QUEST_SAY.slice(0, 4).map(func(x): return "«%s»" % x)
+	Snd.speak(greet[absi(hash(nq.id)) % greet.size()])
 	_show_panel(head + "%s\n[b]%s[/b]\n%s\n%s" % [greet[absi(hash(nq.id)) % greet.size()], nq.title, nq.desc, _reward_txt(nq.reward)],
 		[["Допомогти (A)", func(): G.karma += 1; _accept(nq); _hide_panel(); Snd.say("quest")],
 		 ["Вимагати більше (+40% золота)", func():
@@ -2273,6 +2277,7 @@ var _tip_tw: Tween
 func _tip(key: String, txt: String) -> void:
 	if not bool(Snd.cfg.tips) or G.tut.has(key) or "--pathtest" in OS.get_cmdline_user_args(): return
 	G.tut[key] = true
+	Snd.speak(txt)
 	if tip_pc == null:
 		tip_pc = PanelContainer.new(); tip_pc.position = Vector2(250, 66); tip_pc.size = Vector2(720, 10); add_child(tip_pc)
 		var hb := HBoxContainer.new(); tip_pc.add_child(hb)
@@ -2657,8 +2662,8 @@ func start_cquest(c: String) -> void:
 	var tg: Array = TR.groups.keys()
 	var st := []
 	for a in TR.groups[tg[tg.size() - 1]].st: st.append([a[0], int(ceil(int(a[1]) * 1.4))])
-	var story := {"lina": "Ліна шукає розбійників, що спалили її хутір", "ostap": "Остап хоче повернути вкрадену книгу заклять", "bohdan": "Богдан мусить змити ганьбу — перемогти колишнього сюзерена",
-		"marta": "Марта просить знищити відьом, що труять криниці", "taras": "Тарас знає, де ховається ватажок, що вбив його брата"}
+	var story: Dictionary = G.CQ_STORY
+	Snd.speak(G.CQ_SAY.get(c, ""))
 	G.add_quest_spawn(tl, {"key": "%d:cq:%s" % [tl, c], "st": st, "resp": 0, "name": "Ворог супутника"})
 	G.cquests[c] = "active:%d" % tl
 	_hint("%s. Ціль — на землі «%s» (позначено ★)." % [story.get(c, "Супутник просить про допомогу"), TR.name])
@@ -2669,7 +2674,7 @@ func _prestige_offer() -> void:
 	var k := G.prestige_ready()
 	if k == "": return
 	var d: Dictionary = G.PRESTIGE[k]
-	_show_panel("[b][color=#ffd86a]Двадцятий рівень![/color][/b]\nВи можете стати [b]%s[/b]: %s" % [d.n, d.ds], [["Прийняти звання (A)", func(): G.prestige = k; G.save(); _hide_panel(); refresh(); _hint("Відтепер ви — %s!" % d.n); Snd.jingle("victory")], ["Пізніше (B)", _hide_panel]], "imperial-crown")
+	_show_panel("[b][color=#ffd86a]Двадцятий рівень![/color][/b]\nВи можете стати [b]%s[/b]: %s" % [d.n, d.ds], [["Прийняти звання (A)", func(): G.prestige = k; G.save(); _hide_panel(); refresh(); _hint("Відтепер ви — %s!" % d.n); Snd.speak("Відтепер ви — %s!" % d.n); Snd.jingle("victory")], ["Пізніше (B)", _hide_panel]], "imperial-crown")
 
 # ---------- маркери ----------
 func toggle_mark(v: Vector2i) -> void:

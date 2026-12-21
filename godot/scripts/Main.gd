@@ -163,8 +163,8 @@ func _start_trial(t: Array) -> void:
 
 # ---------- вступний ролик: 3D-сцена меню, оповідь рядками ----------
 func _intro(camp2 := false) -> void:
-	var lines := ["Королівство Звитяги жило в мирі сто літ…", "Аж поки в Мертвих землях не прокинувся Повелитель безодні.", "Орди сунуть з півночі, села горять, лицарі полягли.", "Король Ратибор кличе останню надію —", "%s. Ваша звитяга почнеться тут." % G.HEROES.get(G.hero_id, G.HEROES.ratybor).n]
-	if camp2: lines = ["Минуло пів року після перемоги над безоднею.", "Та з півночі прийшла вічна зима.", "Крижаний король веде свої клани на південь.", "Королівство знову кличе свого героя."]
+	var lines: Array = G.INTRO1 + [G.intro_hero_line(G.hero_id)]
+	if camp2: lines = G.INTRO2.duplicate()
 	setup_box.get_parent().get_parent().visible = false
 	_menu3d(true)
 	var ov := ColorRect.new(); ov.color = Color(0, 0, 0, 0.55); ov.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(ov)
@@ -179,8 +179,11 @@ func _intro(camp2 := false) -> void:
 		if done[0]: break
 		lb.text = ln; lb.modulate.a = 0.0
 		var tw := lb.create_tween(); tw.tween_property(lb, "modulate:a", 1.0, 0.8)
+		var vl := Snd.speak(ln)
 		var t0 := Time.get_ticks_msec()
-		while Time.get_ticks_msec() - t0 < 3200 and not done[0]: await get_tree().process_frame
+		var wait_ms := maxi(3200, int(vl * 1000.0) + 700)
+		while Time.get_ticks_msec() - t0 < wait_ms and not done[0]: await get_tree().process_frame
+	Snd.hush()
 	ov.queue_free()
 	_make_map()
 
@@ -242,21 +245,18 @@ func _victory_screen() -> void:
 	if G.ending == "":
 		var c := _dialog()
 		c._title("Повелитель безодні повалений")
-		c._text("Поранений Повелитель безодні лежить біля ваших ніг і благає про пощаду. Він обіцяє назавжди піти зі світу людей.", 18)
+		c._text(G.ENDINGS.ask, 18); Snd.speak(G.ENDINGS.ask)
 		c._btn("Помилувати", func(): G.ending = "mercy"; G.save(); c.queue_free(); _victory_screen())
 		c._btn("Знищити назавжди", func(): G.ending = "destroy"; G.save(); c.queue_free(); _victory_screen())
 		return
 	var d := _dialog()
 	d._title("Королівство врятоване!")
 	var good := G.karma >= 4; var bad := G.karma < 0
-	var en: String
-	if G.ending == "mercy":
-		en = "[b]Кінцівка «Світле милосердя».[/b] Ви відпустили переможеного, і сама безодня закрилася — народ складає пісні про героя, що переміг без жорстокості." if good else ("[b]Кінцівка «Темний союз».[/b] Повелитель безодні став вашим таємним радником. Королівство вклоняється вам, але шепочуть, що влада ця — з темряви." if bad else "[b]Кінцівка «Хиткий мир».[/b] Повелитель пішов, але ніхто не знає, чи надовго. Королівство живе мирно — поки що.")
-	else:
-		en = "[b]Кінцівка «Праведний меч».[/b] Зло знищено назавжди, а ваше ім'я вписане в літописи поруч із найславетнішими лицарями." if good else ("[b]Кінцівка «Залізний тиран».[/b] Ви знищили ворога — і забрали його трон. Королівство вільне від безодні, але не від вас." if bad else "[b]Кінцівка «Ціна перемоги».[/b] Повелителя знищено, та війна залишила глибокі рани. Король дякує вам — і тихо відправляє на заслуження.")
+	var en: String = G.ENDINGS["%s_%s" % [G.ending, "good" if good else ("bad" if bad else "mid")]]
+	Snd.speak(en)
 	d._text(en + "\n[color=#9c917c](Добрих вчинків: %d. Кінцівка залежить від того, як ви поводилися з людьми у квестах, і від вашого рішення.)[/color]" % G.karma, 16)
 	d._text("Повелителя безодні переможено. Орди відступили, і король Ратибор вітає вас як рятівника королівства.\n\n[b]Ваш шлях:[/b] рівень героя %d, клас — %s, складність — %s.\nЧас гри: %s. Перемог у боях: %d, знищено ворогів: %d.\n\nВи можете продовжувати мандрувати землями — вороги й скарби відроджуються." % [G.lvl, G.CLASSES[G.hclass].n, G.DIFF_N[G.diff], G.clock_str(G.play_t), int(G.stats.get("wins", 0)), int(G.stats.get("kills", 0))], 18)
-	d._text("[color=#9c917c]Музика й звуки: OpenGameArt і Kenney (CC0). Моделі: KayKit, Quaternius (CC0). Іконки: game-icons.net (CC BY 3.0).[/color]", 14)
+	d._text("[color=#9c917c]Музика й звуки: OpenGameArt і Kenney (CC0). Моделі: KayKit, Quaternius (CC0). Іконки: game-icons.net (CC BY 3.0). Голоси: Piper ukrainian_tts (MIT, датасет CC0).[/color]", 14)
 	d._btn("Продовжити мандри", func(): d.queue_free())
 	if G.camp < 2:
 		d._btn("Кампанія II: Північ (Крижаний король; герой, речі й золото лишаються)", func():
@@ -453,6 +453,14 @@ func _build_setup() -> void:
 		_balance.call_deferred()
 	if "--siegetest" in OS.get_cmdline_user_args():
 		_siegetest.call_deferred()
+	if "--vocheck" in OS.get_cmdline_user_args():
+		G.hero_id = "zoryana"
+		print("VOCHECK intro ", Snd.speak(G.INTRO1[0]), " tip ", ResourceLoader.exists(Snd.vpath("x")), " hero ", ResourceLoader.exists("res://assets/audio/voice/tts/hero_f/chest_1.ogg"))
+		get_tree().quit(); return
+	if "--dumpvoice" in OS.get_cmdline_user_args():
+		var f := FileAccess.open(OS.get_environment("ZV_DUMP"), FileAccess.WRITE)
+		f.store_string(JSON.stringify(G.voice_lines(), " ")); f.close()
+		print("VOICE LINES ", G.voice_lines().size()); get_tree().quit(); return
 	if "--newshot7" in OS.get_cmdline_user_args():
 		_newshot7.call_deferred()
 	if "--newshot6" in OS.get_cmdline_user_args():

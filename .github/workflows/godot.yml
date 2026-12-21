@@ -21,6 +21,26 @@ jobs:
           wget -q https://github.com/godotengine/godot/releases/download/${GODOT}/Godot_v${GODOT}_export_templates.tpz
           mkdir -p ~/.local/share/godot/export_templates/4.3.stable
           unzip -q -j Godot_v${GODOT}_export_templates.tpz templates/linux_release.x86_64 templates/linux_debug.x86_64 templates/windows_release_x86_64.exe templates/windows_debug_x86_64.exe templates/macos.zip templates/version.txt -d ~/.local/share/godot/export_templates/4.3.stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Кеш голосової моделі
+        uses: actions/cache@v4
+        with:
+          path: voices
+          key: piper-uk-ukrainian_tts-medium-v1
+      - name: Озвучка діалогів (Piper, uk_UA ukrainian_tts — MIT, датасет CC0)
+        continue-on-error: true
+        run: |
+          pip install -q piper-tts==1.2.0
+          mkdir -p voices
+          B=https://huggingface.co/rhasspy/piper-voices/resolve/main/uk/uk_UA/ukrainian_tts/medium
+          [ -f voices/uk.onnx ] || wget -q -O voices/uk.onnx "$B/uk_UA-ukrainian_tts-medium.onnx"
+          [ -f voices/uk.onnx.json ] || wget -q -O voices/uk.onnx.json "$B/uk_UA-ukrainian_tts-medium.onnx.json"
+          ./godot-bin --headless --path godot --import || true
+          ZV_DUMP=$PWD/voice_lines.json ./godot-bin --headless --path godot -- --dumpvoice
+          python3 godot/tools/gen_voice.py voices/uk.onnx voice_lines.json godot
+          du -sh godot/assets/audio/voice/tts
       - name: Перевірити бій автотестом
         run: |
           ./godot-bin --headless --path godot --import || true
