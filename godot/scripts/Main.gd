@@ -759,6 +759,8 @@ func _build_setup() -> void:
 		_castleshot.call_deferred()
 	if "--padshot" in OS.get_cmdline_user_args():
 		_padshot.call_deferred()
+	if "--prodshot" in OS.get_cmdline_user_args():
+		_prodshot.call_deferred()
 	if "--runeshot" in OS.get_cmdline_user_args():
 		_runeshot.call_deferred()
 	if "--heroshot" in OS.get_cmdline_user_args():
@@ -1113,6 +1115,25 @@ func _decktest() -> void:
 			for b in n.get_children(): if b is BaseButton and (b as BaseButton).button_pressed: cur = b.text
 	print("DECK tab after R1: ", cur)
 	await _snap("deck_tab")
+	get_tree().quit()
+
+func _prodshot() -> void:
+	await get_tree().create_timer(0.3).timeout
+	Snd.cfg.fog = false; G.slot = 1; G.new_game(); G.land = 0; G.gold = 9000
+	_make_map(); await get_tree().create_timer(2.0).timeout; map._hide_panel()
+	var sites := []
+	for v in map.objs: if map.objs[v].kind == "site": sites.append(v)
+	print("PROD sites ", sites.size())
+	map.site_interact(sites[0]); await _snap("prod_build"); map.panel_btns.get_child(0).emit_signal("pressed"); await get_tree().create_timer(0.3).timeout
+	for i in range(1, sites.size()):
+		var k: String = map.objs[sites[i]].key; G.prod[k] = {"r": map.objs[sites[i]].r, "land": 0, "lvl": 3}; map._respawn_obj(sites[i])
+	print("PROD built ", G.prod.keys(), " gold ", G.gold)
+	var r0: Dictionary = G.res.duplicate()
+	G.play_t += 610.0; map._prod_tick()
+	print("PROD res ", r0, " -> ", G.res); G.play_t -= 610.0; map._world_tick() if map.has_method("_world_tick") else null
+	map.hero.position = map.hex_pos(sites[0]) + Vector3(0.8, 0, 0.8); map.dist = 10.0; await get_tree().create_timer(1.2).timeout
+	await _snap("prod_map")
+	map.site_interact(sites[0]); await _snap("prod_built")
 	get_tree().quit()
 
 func _runeshot() -> void:
@@ -1778,7 +1799,7 @@ func _pathtest() -> void:
 				var o: Dictionary = mp.objs[v]
 				var ok := false
 				if o.get("sea", false): ok = true
-				elif o.kind in ["bld", "castle", "portal", "foe", "fort", "harbor", "dungeon", "secret", "sphinx", "mage", "gnome", "caravan", "wisp"]:
+				elif o.kind in ["bld", "castle", "portal", "foe", "fort", "harbor", "dungeon", "secret", "sphinx", "mage", "gnome", "caravan", "wisp", "site"]:
 					for i in 6:
 						if reach.has(mp.nbr(v, i)): ok = true
 					if reach.has(v): ok = true

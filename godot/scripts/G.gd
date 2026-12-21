@@ -141,7 +141,7 @@ func new_game() -> void:
 		army.append([t, int(Db.START_ARMY[t])])
 	hero = Vector2i(-1, -1); done = {}; play_t = 0.0; quest_spawns = {}; started = true; pos = {}; visited = {0: true}; from_land = -1; ux = {}; gar = {}; bag = []; eq = {}; alv = {}; found = {}; sk = {}; sp = SPL; hsp = 1; quests = {}; qn = 0; bld_t = {}; shops = {}; blessing = 0; well_mana = 0
 	tut = {}; captured = {}; book = {}; story = 0; won = false; stats = {"wins": 0, "kills": 0}
-	comps = []; pet = {}; wife = ""; kids = 0; relics = {}; fatigue = 0.0; towns = {}; wagon = []; presets = {}; camp = 1; cmd = {}; horse = 0; lore = {}; prestige = ""; marks = {}; tourney_t = 0.0; raid_t = 0.0; diary = []; engines = {}; tbuild = {}; tb_t = 0.0; cards = {}; ftemplates = []; path = ""; formation = {}; res = {}; titles = []; cquests = {}; kid_t = 0.0; spirit = 0; spirit_xp = 0; ship = false; ngp = 0; medals = {}; title_on = ""; ench = {}; vet = {}; vet_n = {}; seen = {}; event = {}; forts = {}; build = {}; build_t = 0.0; karma = 0; ending = ""; fogs = {}
+	comps = []; pet = {}; wife = ""; kids = 0; relics = {}; fatigue = 0.0; towns = {}; wagon = []; presets = {}; camp = 1; cmd = {}; horse = 0; lore = {}; prestige = ""; marks = {}; tourney_t = 0.0; raid_t = 0.0; diary = []; engines = {}; tbuild = {}; tb_t = 0.0; cards = {}; ftemplates = []; path = ""; formation = {}; res = {}; titles = []; cquests = {}; kid_t = 0.0; spirit = 0; spirit_xp = 0; ship = false; ngp = 0; medals = {}; title_on = ""; ench = {}; prod = {}; prod_t = 0.0; vet = {}; vet_n = {}; seen = {}; event = {}; forts = {}; build = {}; build_t = 0.0; karma = 0; ending = ""; fogs = {}
 	apply_class()
 	save()
 
@@ -190,7 +190,7 @@ func save() -> void:
 	if f == null:
 		return
 	f.store_string(JSON.stringify({"land": land, "gold": gold, "lvl": lvl, "exp": exp, "lead": lead, "army": army,
-		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "sk": sk, "sp": sp, "hsp": hsp, "qlist": quests, "qn": qn, "bld_t": bld_t, "shops": shops, "blessing": blessing, "well_mana": well_mana, "diff": diff, "hclass": hclass, "hero_id": hero_id, "arena": arena, "trials": trials, "cargo": cargo, "wboss_t": wboss_t, "pet": pet, "gift_day": gift_day, "relics": relics, "fatigue": fatigue, "towns": towns, "wagon": wagon, "presets": presets, "camp": camp, "cmd": cmd, "horse": horse, "lore": lore, "prestige": prestige, "marks": marks, "tourney_t": tourney_t, "raid_t": raid_t, "diary": diary, "engines": engines, "tbuild": tbuild, "tb_t": tb_t, "cards": cards, "ftemplates": ftemplates, "path": path, "formation": formation, "res": res, "titles": titles, "cquests": cquests, "tut": tut, "captured": captured, "book": book, "story": story, "won": won, "stats": stats, "comps": comps, "wife": wife, "kids": kids, "kid_t": kid_t, "spirit": spirit, "spirit_xp": spirit_xp, "ship": ship, "ngp": ngp, "medals": medals, "seen": seen, "event": event, "forts": forts, "build": build, "build_t": build_t, "karma": karma, "ending": ending, "fogs": fogs, "title_on": title_on, "ench": ench, "vet": vet, "vet_n": vet_n, "banner": banner, "v": 2}))
+		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "sk": sk, "sp": sp, "hsp": hsp, "qlist": quests, "qn": qn, "bld_t": bld_t, "shops": shops, "blessing": blessing, "well_mana": well_mana, "diff": diff, "hclass": hclass, "hero_id": hero_id, "arena": arena, "trials": trials, "cargo": cargo, "wboss_t": wboss_t, "pet": pet, "gift_day": gift_day, "relics": relics, "fatigue": fatigue, "towns": towns, "wagon": wagon, "presets": presets, "camp": camp, "cmd": cmd, "horse": horse, "lore": lore, "prestige": prestige, "marks": marks, "tourney_t": tourney_t, "raid_t": raid_t, "diary": diary, "engines": engines, "tbuild": tbuild, "tb_t": tb_t, "cards": cards, "ftemplates": ftemplates, "path": path, "formation": formation, "res": res, "titles": titles, "cquests": cquests, "tut": tut, "captured": captured, "book": book, "story": story, "won": won, "stats": stats, "comps": comps, "wife": wife, "kids": kids, "kid_t": kid_t, "spirit": spirit, "spirit_xp": spirit_xp, "ship": ship, "ngp": ngp, "medals": medals, "seen": seen, "event": event, "forts": forts, "build": build, "build_t": build_t, "karma": karma, "ending": ending, "fogs": fogs, "title_on": title_on, "ench": ench, "prod": prod, "prod_t": prod_t, "vet": vet, "vet_n": vet_n, "banner": banner, "v": 2}))
 
 func load_game(si := -1) -> bool:
 	if si < 0: si = latest_slot()
@@ -286,6 +286,8 @@ func load_game(si := -1) -> bool:
 	comps = j.get("comps", []); wife = str(j.get("wife", "")); kids = int(j.get("kids", 0)); kid_t = float(j.get("kid_t", 0))
 	spirit = int(j.get("spirit", 0)); spirit_xp = int(j.get("spirit_xp", 0)); ship = bool(j.get("ship", false)); ngp = int(j.get("ngp", 0))
 	medals = j.get("medals", {}); _medals_migrate(); title_on = str(j.get("title_on", "")); vet = j.get("vet", {}); vet_n = j.get("vet_n", {}); banner = j.get("banner", {"c": 0, "e": "knight-banner"}); seen = j.get("seen", {}); event = j.get("event", {}); forts = j.get("forts", {})
+	prod = j.get("prod", {}); prod_t = float(j.get("prod_t", 0.0))
+	for pk in prod: prod[pk].lvl = int(prod[pk].lvl); prod[pk].land = int(prod[pk].land)
 	ench = {}
 	var ejd: Dictionary = j.get("ench", {})
 	for ek in ejd:
@@ -339,6 +341,29 @@ const RUNES := {
 	"wind": {"n": "Вітру", "c": "#7affd0", "ic": "sprint", "fx": {"hspd": 1, "shots": 1}, "need": {"ore": 1, "hide": 2}},
 	"vamp": {"n": "Вампіра", "c": "#d02040", "ic": "heart-drop", "fx": {"drain": 1}, "need": {"ore": 3, "herb": 3, "hide": 3}}}
 var ench := {}   # річ -> руна
+# ---------- промисли: будівлі на карті, що самі дають ресурси для рун кожні 5 хвилин гри ----------
+const PROD := {"ore": {"n": "Копальня", "ds": "добуває руду", "base": 600, "ic": "anvil-impact"},
+	"herb": {"n": "Травниця", "ds": "збирає цілющі трави", "base": 500, "ic": "sprout"},
+	"hide": {"n": "Мисливський стан", "ds": "постачає шкури", "base": 550, "ic": "wolf-head"}}
+const PROD_T := 300.0
+var prod := {}    # ключ ділянки -> {"r": ресурс, "land": земля, "lvl": рівень}
+var prod_t := 0.0
+func prod_cost(r: String, land: int, lvl: int) -> int:
+	return int(PROD[r].base) * (1 + int(Db.REGS[land].get("t", 0)) / 2) * (lvl + 1)
+func prod_amount(lvl: int) -> int:
+	return [0, 2, 4, 7][clampi(lvl, 0, 3)]
+## нарахувати те, що промисли напрацювали (раз на 5 хвилин гри, де б не був герой)
+func prod_tick() -> Dictionary:
+	var got := {}
+	if prod.is_empty(): prod_t = play_t; return got
+	if prod_t <= 0.0: prod_t = play_t
+	while play_t - prod_t >= PROD_T:
+		prod_t += PROD_T
+		for k in prod:
+			var p: Dictionary = prod[k]
+			var a := prod_amount(int(p.lvl))
+			res[p.r] = int(res.get(p.r, 0)) + a; got[p.r] = int(got.get(p.r, 0)) + a
+	return got
 
 ## ціна руни для речі: ресурси × рідкість і золото
 func rune_cost(id: String, ru: String) -> Dictionary:

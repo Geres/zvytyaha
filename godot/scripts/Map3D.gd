@@ -754,7 +754,7 @@ func _generate() -> void:
 				objs[wv] = {"kind": "chest", "sea": true, "key": "%d:sea:%d,%d" % [G.land, wv.x, wv.y], "gold": 400 * (int(R.get("t", 0)) + 2)}
 				nput += 1
 	# фортеця чи пристань не мають перекривати прохід до інших об'єктів
-	for kind_ in ["fort", "harbor", "dungeon", "secret", "caravan", "gnome", "wisp", "mage", "sphinx"]:
+	for kind_ in ["fort", "harbor", "dungeon", "secret", "caravan", "gnome", "wisp", "mage", "sphinx", "site"]:
 		if not _all_reachable(gate):
 			for v in objs.keys(): if objs[v].kind == kind_: objs.erase(v)
 	# ресурси для ремесла: рудні жили й зарості трав (окремий генератор — не зсуває решту карти)
@@ -775,6 +775,14 @@ func _generate() -> void:
 			var tt := int(R.get("t", 0))
 			objs[sv] = {"kind": "sphinx", "key": skey, "q": srng.randi() % SPHINX_Q.size(), "st": [["mummy", 10 + 6 * tt], ["scorp", 6 + 4 * tt]], "gold": 600 * (tt + 1), "exp": 500 * (tt + 1)}
 			if not _all_reachable(gate): objs.erase(sv)
+	# ділянки під промисли: копальня, травниця, мисливський стан (окремий генератор)
+	var prng := RandomNumberGenerator.new(); prng.seed = hash("prod%d" % G.land)
+	var pcand := rfree.filter(func(c): return not objs.has(c) and cube_dist(c, castle) > 2)
+	for r in ["ore", "herb", "hide"]:
+		if pcand.is_empty(): break
+		var pv: Vector2i = pcand.pop_at(prng.randi() % pcand.size())
+		objs[pv] = {"kind": "site", "r": r, "key": "%d:site:%s" % [G.land, r]}
+		if not _all_reachable(gate): objs.erase(pv)
 	for v in objs:
 		objs[v].home = v
 	objs[castle] = {"kind": "castle"}
@@ -1101,6 +1109,19 @@ func _spawn_obj(v: Vector2i) -> void:
 			if msp.kind == "model":
 				var mm3: Node3D = bview._make_model(msp); mm3.position = Vector3(-0.25, 0, -0.1); mm3.rotation.y = -PI / 2; root.add_child(mm3); bview.play(mm3, msp.idle, true)
 			_beacon(root, Color("#9a7aff"), 5.0, "Мандрівний маг")
+		"site":
+			var built: bool = G.prod.has(o.key)
+			if built:
+				var fn: String = {"ore": "bld/building_mine_blue.gltf", "herb": "bld/building_windmill_green.gltf", "hide": "bld/building_lumbermill_red.gltf"}[o.r]
+				var bn := _scene(fn).instantiate() as Node3D; bview._crisp(bn); bn.scale = Vector3.ONE * 0.8; root.add_child(bn)
+				var lv := int(G.prod[o.key].lvl)
+				for li in lv:
+					var fl2 := _scene("props/flag_yellow.gltf").instantiate() as Node3D; bview._crisp(fl2); fl2.scale = Vector3.ONE * 1.1; fl2.position = Vector3(-0.55 + 0.3 * li, 0, 0.55); root.add_child(fl2)
+			else:
+				var cr := _scene("props/crate_A_big.gltf").instantiate() as Node3D; bview._crisp(cr); cr.scale = Vector3.ONE * 1.2; cr.position = Vector3(0.2, 0, 0.1); root.add_child(cr)
+				var sk := _scene("props/sack.gltf").instantiate() as Node3D; bview._crisp(sk); sk.scale = Vector3.ONE * 1.2; sk.position = Vector3(-0.3, 0, 0.3); root.add_child(sk)
+				var pf := _scene("props/flag_green.gltf").instantiate() as Node3D; bview._crisp(pf); pf.scale = Vector3.ONE * 1.6; pf.position = Vector3(-0.35, 0, -0.35); root.add_child(pf)
+				_beacon(root, Color("#8fe08a"), 4.0, "Ділянка: %s" % G.PROD[o.r].n)
 		"sphinx":
 			# кам'яний сфінкс: постамент, тіло лева й голова, у бронзових тонах
 			var stone := StandardMaterial3D.new(); stone.albedo_color = Color("#c9a86a"); stone.roughness = 0.9
@@ -1264,6 +1285,10 @@ func _tip_text(v: Vector2i) -> String:
 		"gnome": return "[b]Гном-торговець[/b]\nРідкісні речі, скоро піде"
 		"mage": return "[b]Мандрівний маг[/b]\nСувої заклинань і еліксири, скоро піде"
 		"sphinx": return "[b]Сфінкс[/b]\nЗагадка: відповідь — артефакт, помилка — бій"
+		"site":
+			var pr: Dictionary = G.prod.get(o.key, {})
+			if pr.is_empty(): return "[b]Ділянка: %s[/b]\nМожна збудувати — %s кожні 5 хвилин" % [G.PROD[o.r].n, G.PROD[o.r].ds]
+			return "[b]%s, рівень %d[/b]\n+%d %s кожні 5 хвилин гри" % [G.PROD[o.r].n, int(pr.lvl), G.prod_amount(int(pr.lvl)), G.RES_N[o.r]]
 		"wisp": return "[b]Блукаючий вогник[/b]\nСкарб… або пастка"
 		"dungeon": return "[b]Підземелля[/b]\nПоверхи з чудовиськами й скарбами"
 		"harbor": return "[b]Пристань[/b]\nКорабель і морські походи"
@@ -1340,7 +1365,7 @@ func _move_cursor(k: String) -> void:
 func find_path(a: Vector2i, b: Vector2i) -> Array:
 	if a == b:
 		return []
-	var goal_obj: bool = objs.has(b) and not G.done.has(objs[b].get("key", "~")) and objs[b].kind in ["foe", "castle", "portal", "bld", "fort", "harbor", "dungeon", "secret", "caravan", "gnome", "wisp", "mage", "sphinx"]
+	var goal_obj: bool = objs.has(b) and not G.done.has(objs[b].get("key", "~")) and objs[b].kind in ["foe", "castle", "portal", "bld", "fort", "harbor", "dungeon", "secret", "caravan", "gnome", "wisp", "mage", "sphinx", "site"]
 	var open := {a: 0}; var came := {}; var gs := {a: 0}
 	var found := false
 	while open.size() > 0:
@@ -1375,7 +1400,7 @@ func _all_reachable(st: Vector2i) -> bool:
 		var o: Dictionary = objs[v]
 		if o.get("sea", false): continue
 		var ok := reach.has(v)
-		if o.kind in ["bld", "castle", "portal", "foe", "fort", "harbor", "dungeon", "secret", "caravan", "gnome", "wisp", "mage", "sphinx"]:
+		if o.kind in ["bld", "castle", "portal", "foe", "fort", "harbor", "dungeon", "secret", "caravan", "gnome", "wisp", "mage", "sphinx", "site"]:
 			for i in 6: if reach.has(nbr(v, i)): ok = true
 		if not ok: return false
 	return true
@@ -1387,7 +1412,7 @@ func reach_from(st: Vector2i) -> Dictionary:
 		for i in 6:
 			var n := nbr(c, i)
 			if seen.has(n) or not passable(n): continue
-			if objs.has(n) and objs[n].kind in ["bld", "castle", "portal", "fort", "harbor", "dungeon", "secret", "caravan", "gnome", "wisp", "mage", "sphinx"]: continue
+			if objs.has(n) and objs[n].kind in ["bld", "castle", "portal", "fort", "harbor", "dungeon", "secret", "caravan", "gnome", "wisp", "mage", "sphinx", "site"]: continue
 			seen[n] = true; q.append(n)
 	return seen
 
@@ -1418,7 +1443,7 @@ func go_to(v: Vector2i) -> void:
 	bview.play(m, "Running_A", true)
 	for step in pth:
 		var o = objs.get(step)
-		var blocking: bool = o != null and not G.done.has(o.get("key", "~")) and o.kind in ["foe", "castle", "portal", "bld", "fort", "harbor", "dungeon", "secret", "caravan", "gnome", "wisp", "mage", "sphinx"]
+		var blocking: bool = o != null and not G.done.has(o.get("key", "~")) and o.kind in ["foe", "castle", "portal", "bld", "fort", "harbor", "dungeon", "secret", "caravan", "gnome", "wisp", "mage", "sphinx", "site"]
 		var dir := hex_pos(step) - hero.position
 		m.rotation.y = atan2(dir.x, dir.z)
 		if blocking:
@@ -1521,6 +1546,7 @@ func _interact(v: Vector2i) -> void:
 	if objs.has(v) and objs[v].kind == "gnome": gnome_interact(v); return
 	if objs.has(v) and objs[v].kind == "mage": mage_interact(v); return
 	if objs.has(v) and objs[v].kind == "sphinx": sphinx_interact(v); return
+	if objs.has(v) and objs[v].kind == "site": site_interact(v); return
 	if objs.has(v) and objs[v].kind == "wisp": wisp_interact(v); return
 	var o: Dictionary = objs[v]
 	match o.kind:
@@ -3208,8 +3234,50 @@ func sphinx_interact(v: Vector2i) -> void:
 				start_battle.emit(o.key, o.st, "Вартові сфінкса")])
 	_show_panel(txt, btns, "philosopher-bust")
 
+# ---------- промисли ----------
+func site_interact(v: Vector2i) -> void:
+	var o: Dictionary = objs[v]
+	var r: String = o.r; var pd: Dictionary = G.PROD[r]
+	var pr: Dictionary = G.prod.get(o.key, {})
+	var lvl := int(pr.get("lvl", 0))
+	var txt := "[b][color=#8fe08a]%s[/color][/b]" % pd.n
+	var btns := []
+	if lvl == 0:
+		var c := G.prod_cost(r, G.land, 0)
+		txt += "\nТут можна збудувати промисел, що %s: [b]+%d %s кожні 5 хвилин гри[/b]. Приходити по ресурси не треба — вони надходять самі, навіть коли ви на іншій землі.\nЦіна: [b]%d[/b] золота (у вас %d)." % [pd.ds, G.prod_amount(1), G.RES_N[r], c, G.gold]
+		btns.append(["Збудувати · %d (A)" % c, func():
+			if G.gold < c: _hint("Не вистачає золота."); return
+			G.gold -= c; G.prod[o.key] = {"r": r, "land": G.land, "lvl": 1}
+			if G.prod_t <= 0.0 or G.prod.size() == 1: G.prod_t = G.play_t
+			G.save(); _hide_panel(); _respawn_obj(v); refresh(); Snd.sfx("metal"); Snd.rumble(0.3, 0.4, 0.2)
+			_hint("%s збудовано! Кожні 5 хвилин гри: +%d %s." % [pd.n, G.prod_amount(1), G.RES_N[r]])])
+	else:
+		var left := G.PROD_T - fmod(G.play_t - G.prod_t, G.PROD_T)
+		txt += ", рівень %d\nДає [b]+%d %s[/b] кожні 5 хвилин гри. Наступна поставка — через %s.\nУсього промислів: %d." % [lvl, G.prod_amount(lvl), G.RES_N[r], G.clock_str(left), G.prod.size()]
+		if lvl < 3:
+			var c2 := G.prod_cost(r, G.land, lvl)
+			txt += "\nПокращення до рівня %d: +%d %s за поставку, ціна [b]%d[/b] золота." % [lvl + 1, G.prod_amount(lvl + 1), G.RES_N[r], c2]
+			btns.append(["Покращити · %d (A)" % c2, func():
+				if G.gold < c2: _hint("Не вистачає золота."); return
+				G.gold -= c2; G.prod[o.key].lvl = lvl + 1; G.save(); _hide_panel(); _respawn_obj(v); refresh(); Snd.sfx("metal")
+				_hint("%s тепер рівня %d!" % [pd.n, lvl + 1])])
+	btns.append(["Пізніше (B)", _hide_panel])
+	_show_panel(txt, btns, str(pd.ic))
+
+func _respawn_obj(v: Vector2i) -> void:
+	if obj_nodes.has(v): obj_nodes[v].queue_free(); obj_nodes.erase(v)
+	_spawn_obj(v)
+
+func _prod_tick() -> void:
+	var got := G.prod_tick()
+	if got.is_empty(): return
+	var parts := []
+	for k in got: parts.append("%s +%d" % [G.RES_N[k], int(got[k])])
+	_hint("Промисли привезли ресурси: %s." % ", ".join(parts)); Snd.sfx("coin")
+
 func _gnome_tick() -> void:
 	_mage_tick()
+	_prod_tick()
 	for v in objs.keys():
 		if objs[v].kind in ["gnome", "mage"] and G.play_t > float(objs[v].until):
 			if obj_nodes.has(v): obj_nodes[v].queue_free(); obj_nodes.erase(v)
