@@ -743,6 +743,8 @@ func _build_setup() -> void:
 		var f := FileAccess.open(OS.get_environment("ZV_DUMP"), FileAccess.WRITE)
 		f.store_string(JSON.stringify(G.voice_lines(), " ")); f.close()
 		print("VOICE LINES ", G.voice_lines().size()); get_tree().quit(); return
+	if "--bridgeshot" in OS.get_cmdline_user_args():
+		_bridgeshot.call_deferred()
 	if "--castleshot" in OS.get_cmdline_user_args():
 		_castleshot.call_deferred()
 	if "--padshot" in OS.get_cmdline_user_args():
@@ -1004,6 +1006,19 @@ func _webtest() -> void:
 	_make_map(); await get_tree().create_timer(3.0).timeout
 	map._hide_panel()
 	print("WEBTEST map ready, world children ", map.world.get_child_count())
+
+func _bridgeshot() -> void:
+	await get_tree().create_timer(0.3).timeout
+	G.slot = 1; G.new_game()
+	var li := int(OS.get_environment("ZV_LAND")) if OS.get_environment("ZV_LAND") != "" else 6
+	G.land = li; _make_map(); await get_tree().create_timer(2.0).timeout; map._hide_panel(); map.reveal_all()
+	print("BRIDGES ", map.cross)
+	var k := 0
+	for v in map.cross.keys().slice(0, 3):
+		map.hero_pos = v + Vector2i(-1, 0); map.hero.position = map.hex_pos(map.hero_pos); map.dist = 9.0
+		await get_tree().create_timer(1.5).timeout
+		await _snap("b_bridge%d" % k); k += 1
+	get_tree().quit()
 
 func _castleshot() -> void:
 	await get_tree().create_timer(0.3).timeout

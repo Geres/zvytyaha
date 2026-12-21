@@ -464,6 +464,17 @@ func nbr(v: Vector2i, i: int) -> Vector2i:
 func inside(v: Vector2i) -> bool:
 	return v.x >= 0 and v.y >= 0 and v.x < MW and v.y < MH
 
+## Міст повертаємо вздовж дороги: шукаємо пару протилежних сусідів-суходолів (спершу дорогу).
+func _bridge_rot(v: Vector2i) -> float:
+	var best := -1; var bs := -1
+	for i in 3:
+		var a := nbr(v, i); var b := nbr(v, i + 3)
+		var sa := (2 if road.has(a) else (1 if ter.get(a, "m") in ["g", "h", "b"] else 0)); var sb := (2 if road.has(b) else (1 if ter.get(b, "m") in ["g", "h", "b"] else 0))
+		if sa > 0 and sb > 0 and sa + sb > bs: bs = sa + sb; best = i
+	if best < 0: return deg_to_rad(-60 * cross[v]) - PI / 2
+	var d := hex_pos(nbr(v, best)) - hex_pos(v)
+	return atan2(d.x, d.z)
+
 ## Узимку (свята, снігові землі, завірюха) ріки замерзають — по кризі можна ходити.
 func frozen() -> bool:
 	return G.season() == "winter" or biome == "snow" or G.event_on("blizzard")
@@ -484,8 +495,9 @@ func passable(v: Vector2i) -> bool:
 		return false
 	var t: String = ter.get(v, "m")
 	if t == "r":
-		if frozen() and not G.event_on("flood"): return true
-		return (cross.has(v) and not G.event_on("flood")) or (G.ship and sea_ok)
+		# річку можна перейти вбрід будь-де (повільніше), мостом — швидко; у повінь — лише мостом або кораблем
+		if not G.event_on("flood"): return true
+		return cross.has(v) or (G.ship and sea_ok)
 	if t == "w": return G.ship and sea_ok
 	return t in ["g", "h"]
 
@@ -912,9 +924,8 @@ func _build_world() -> void:
 		var fl := _scene("props/flag_%s.gltf" % _fac().flag).instantiate() as Node3D; bview._crisp(fl)
 		fl.position = hex_pos(castle) + Vector3(d.x, 0, d.y); fl.scale = Vector3.ONE * 1.3; world.add_child(fl)
 	for v in cross.keys():
-		_inst("bld/building_bridge_A.gltf", hex_pos(v), deg_to_rad(-60 * cross[v]) - PI / 2)
+		_inst("bld/building_bridge_A.gltf", hex_pos(v), _bridge_rot(v))
 	_flush_batches()
-	_ice_overlay()
 	for v in objs.keys():
 		_spawn_obj(v)
 	hl_mesh = ImmediateMesh.new()
@@ -1338,6 +1349,9 @@ func go_to(v: Vector2i) -> void:
 		var wsp := 0.5 if bool(Snd.cfg.get("fastwalk", false)) else 1.0
 		if G.event_on("blizzard"): wsp *= 1.6
 		wsp *= 1.0 - 0.12 * G.horse
+		if ter.get(step, "") == "r" and not cross.has(step):
+			if not frozen(): wsp *= 2.2
+			_tip("ford", "Річку можна перейти вбрід будь-де — повільніше, ніж мостом. Узимку по кризі — швидко. У повінь броди закриті.")
 		# пірати на воді
 		if ter.get(step, "") in ["w", "r"] and not cross.has(step) and randf() < 0.015 and not busy_pirates:
 			busy_pirates = true; _pirates.call_deferred()
