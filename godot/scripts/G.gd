@@ -430,7 +430,7 @@ const RECIPES := [
 func card_add(types: Array) -> Array:
 	var got := []
 	for t in types:
-		if Db.U.has(t) and not cards.has(t) and str(Db.U[t].race) != "hero" and not Db.has_ab(t, "struct"):
+		if Db.U.has(t) and not cards.has(t) and str(Db.U[t].race) != "hero" and not Db.has_ab(t, "struct") and not bool(Db.U[t].get("pet", false)):
 			cards[t] = true; got.append(str(Db.U[t].n))
 	return got
 
@@ -438,7 +438,7 @@ func card_sets() -> Array:
 	var by := {}
 	for t in Db.U:
 		var r := str(Db.U[t].race)
-		if r in ["hero"] or Db.has_ab(t, "struct"): continue
+		if r in ["hero"] or Db.has_ab(t, "struct") or bool(Db.U[t].get("pet", false)): continue
 		if not by.has(r): by[r] = [0, 0]
 		by[r][1] += 1
 		if cards.has(t): by[r][0] += 1

@@ -485,6 +485,9 @@ func shoot(a: BUnit, b: BUnit) -> void:
 # ---------- хід бою ----------
 func start(my_army: Array, foe_st: Array, title: String) -> void:
 	units.clear(); flipped = false
+	# звірі-компаньйони (дикобраз) — лише на боці героя, ніколи у ворожих військах
+	foe_st = foe_st.filter(func(st): return not (Db.U.has(st[0]) and bool(Db.U[st[0]].get("pet", false))))
+	if foe_st.is_empty(): foe_st = [["wolf", 10]]
 	view.clear_units()
 	var types := []
 	for st in my_army:
