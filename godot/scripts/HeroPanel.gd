@@ -167,6 +167,10 @@ func refresh() -> void:
 		var ii: int = i
 		bt.pressed.connect(func(): sel = "bag:%d" % ii; refresh())
 		grid.add_child(bt)
+		var ru1 := str(G.ench.get(id, ""))
+		if G.RUNES.has(ru1):
+			var rmk := Label.new(); rmk.text = "✦"; rmk.add_theme_font_size_override("font_size", 18); rmk.add_theme_color_override("font_color", Color(G.RUNES[ru1].c))
+			rmk.add_theme_color_override("font_outline_color", Color.BLACK); rmk.add_theme_constant_override("outline_size", 4); rmk.position = Vector2(4, 50); rmk.mouse_filter = Control.MOUSE_FILTER_IGNORE; bt.add_child(rmk)
 		# стрілка: краща (зелена ▲) чи гірша (червона ▼) за вдягнуту річ
 		var scr := G.cmp_score(id)
 		if absf(scr) > 0.05:

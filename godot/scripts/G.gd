@@ -141,7 +141,7 @@ func new_game() -> void:
 		army.append([t, int(Db.START_ARMY[t])])
 	hero = Vector2i(-1, -1); done = {}; play_t = 0.0; quest_spawns = {}; started = true; pos = {}; visited = {0: true}; from_land = -1; ux = {}; gar = {}; bag = []; eq = {}; alv = {}; found = {}; sk = {}; sp = SPL; hsp = 1; quests = {}; qn = 0; bld_t = {}; shops = {}; blessing = 0; well_mana = 0
 	tut = {}; captured = {}; book = {}; story = 0; won = false; stats = {"wins": 0, "kills": 0}
-	comps = []; pet = {}; wife = ""; kids = 0; relics = {}; fatigue = 0.0; towns = {}; wagon = []; presets = {}; camp = 1; cmd = {}; horse = 0; lore = {}; prestige = ""; marks = {}; tourney_t = 0.0; raid_t = 0.0; diary = []; engines = {}; tbuild = {}; tb_t = 0.0; cards = {}; ftemplates = []; path = ""; formation = {}; res = {}; titles = []; cquests = {}; kid_t = 0.0; spirit = 0; spirit_xp = 0; ship = false; ngp = 0; medals = {}; title_on = ""; vet = {}; vet_n = {}; seen = {}; event = {}; forts = {}; build = {}; build_t = 0.0; karma = 0; ending = ""; fogs = {}
+	comps = []; pet = {}; wife = ""; kids = 0; relics = {}; fatigue = 0.0; towns = {}; wagon = []; presets = {}; camp = 1; cmd = {}; horse = 0; lore = {}; prestige = ""; marks = {}; tourney_t = 0.0; raid_t = 0.0; diary = []; engines = {}; tbuild = {}; tb_t = 0.0; cards = {}; ftemplates = []; path = ""; formation = {}; res = {}; titles = []; cquests = {}; kid_t = 0.0; spirit = 0; spirit_xp = 0; ship = false; ngp = 0; medals = {}; title_on = ""; ench = {}; vet = {}; vet_n = {}; seen = {}; event = {}; forts = {}; build = {}; build_t = 0.0; karma = 0; ending = ""; fogs = {}
 	apply_class()
 	save()
 
@@ -190,7 +190,7 @@ func save() -> void:
 	if f == null:
 		return
 	f.store_string(JSON.stringify({"land": land, "gold": gold, "lvl": lvl, "exp": exp, "lead": lead, "army": army,
-		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "sk": sk, "sp": sp, "hsp": hsp, "qlist": quests, "qn": qn, "bld_t": bld_t, "shops": shops, "blessing": blessing, "well_mana": well_mana, "diff": diff, "hclass": hclass, "hero_id": hero_id, "arena": arena, "trials": trials, "cargo": cargo, "wboss_t": wboss_t, "pet": pet, "gift_day": gift_day, "relics": relics, "fatigue": fatigue, "towns": towns, "wagon": wagon, "presets": presets, "camp": camp, "cmd": cmd, "horse": horse, "lore": lore, "prestige": prestige, "marks": marks, "tourney_t": tourney_t, "raid_t": raid_t, "diary": diary, "engines": engines, "tbuild": tbuild, "tb_t": tb_t, "cards": cards, "ftemplates": ftemplates, "path": path, "formation": formation, "res": res, "titles": titles, "cquests": cquests, "tut": tut, "captured": captured, "book": book, "story": story, "won": won, "stats": stats, "comps": comps, "wife": wife, "kids": kids, "kid_t": kid_t, "spirit": spirit, "spirit_xp": spirit_xp, "ship": ship, "ngp": ngp, "medals": medals, "seen": seen, "event": event, "forts": forts, "build": build, "build_t": build_t, "karma": karma, "ending": ending, "fogs": fogs, "title_on": title_on, "vet": vet, "vet_n": vet_n, "banner": banner, "v": 2}))
+		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "sk": sk, "sp": sp, "hsp": hsp, "qlist": quests, "qn": qn, "bld_t": bld_t, "shops": shops, "blessing": blessing, "well_mana": well_mana, "diff": diff, "hclass": hclass, "hero_id": hero_id, "arena": arena, "trials": trials, "cargo": cargo, "wboss_t": wboss_t, "pet": pet, "gift_day": gift_day, "relics": relics, "fatigue": fatigue, "towns": towns, "wagon": wagon, "presets": presets, "camp": camp, "cmd": cmd, "horse": horse, "lore": lore, "prestige": prestige, "marks": marks, "tourney_t": tourney_t, "raid_t": raid_t, "diary": diary, "engines": engines, "tbuild": tbuild, "tb_t": tb_t, "cards": cards, "ftemplates": ftemplates, "path": path, "formation": formation, "res": res, "titles": titles, "cquests": cquests, "tut": tut, "captured": captured, "book": book, "story": story, "won": won, "stats": stats, "comps": comps, "wife": wife, "kids": kids, "kid_t": kid_t, "spirit": spirit, "spirit_xp": spirit_xp, "ship": ship, "ngp": ngp, "medals": medals, "seen": seen, "event": event, "forts": forts, "build": build, "build_t": build_t, "karma": karma, "ending": ending, "fogs": fogs, "title_on": title_on, "ench": ench, "vet": vet, "vet_n": vet_n, "banner": banner, "v": 2}))
 
 func load_game(si := -1) -> bool:
 	if si < 0: si = latest_slot()
@@ -286,6 +286,11 @@ func load_game(si := -1) -> bool:
 	comps = j.get("comps", []); wife = str(j.get("wife", "")); kids = int(j.get("kids", 0)); kid_t = float(j.get("kid_t", 0))
 	spirit = int(j.get("spirit", 0)); spirit_xp = int(j.get("spirit_xp", 0)); ship = bool(j.get("ship", false)); ngp = int(j.get("ngp", 0))
 	medals = j.get("medals", {}); _medals_migrate(); title_on = str(j.get("title_on", "")); vet = j.get("vet", {}); vet_n = j.get("vet_n", {}); banner = j.get("banner", {"c": 0, "e": "knight-banner"}); seen = j.get("seen", {}); event = j.get("event", {}); forts = j.get("forts", {})
+	ench = {}
+	var ejd: Dictionary = j.get("ench", {})
+	for ek in ejd:
+		var emi := migrate_id(str(ek))
+		if emi != "": ench[emi] = str(ejd[ek])
 	build = j.get("build", {}); build_t = float(j.get("build_t", 0)); karma = int(j.get("karma", 0)); ending = str(j.get("ending", "")); fogs = j.get("fogs", {})
 	started = true
 	return true
@@ -315,7 +320,48 @@ func fx_of(id: String) -> Dictionary:
 		if k == "drain" or v < 0: out[k] = v
 		elif absf(v) >= 1.0: out[k] = roundf(v * m)
 		else: out[k] = roundf(v * m * 100.0) / 100.0
+	# руна, вкарбована в кузні
+	var ru := str(ench.get(id, ""))
+	if RUNES.has(ru):
+		for k in RUNES[ru].fx:
+			var rv: float = float(RUNES[ru].fx[k])
+			out[k] = (rv if k == "drain" else float(out.get(k, 0.0)) + rv)
 	return out
+
+# ---------- руни: зачарування речей у кузні ----------
+const RUNES := {
+	"fire": {"n": "Вогню", "c": "#ff6a3a", "ic": "fire", "fx": {"atk": 2, "hdmg": 0.1}, "need": {"ore": 2, "herb": 1}},
+	"ice": {"n": "Криги", "c": "#9ad8ff", "ic": "frozen-block", "fx": {"def": 2, "hdef": 8}, "need": {"ore": 2, "herb": 1}},
+	"storm": {"n": "Бурі", "c": "#a08aff", "ic": "heavy-lightning", "fx": {"spell": 0.12, "mana": 8}, "need": {"ore": 1, "herb": 2}},
+	"luck": {"n": "Удачі", "c": "#ffe07a", "ic": "stars-stack", "fx": {"crit": 0.06}, "need": {"ore": 1, "herb": 2}},
+	"gold": {"n": "Багатства", "c": "#e8c050", "ic": "coins", "fx": {"gold": 0.1}, "need": {"ore": 2, "herb": 2}},
+	"life": {"n": "Життя", "c": "#8fe08a", "ic": "health-increase", "fx": {"hhp": 200}, "need": {"herb": 2, "hide": 2}},
+	"wind": {"n": "Вітру", "c": "#7affd0", "ic": "sprint", "fx": {"hspd": 1, "shots": 1}, "need": {"ore": 1, "hide": 2}},
+	"vamp": {"n": "Вампіра", "c": "#d02040", "ic": "heart-drop", "fx": {"drain": 1}, "need": {"ore": 3, "herb": 3, "hide": 3}}}
+var ench := {}   # річ -> руна
+
+## ціна руни для речі: ресурси × рідкість і золото
+func rune_cost(id: String, ru: String) -> Dictionary:
+	var t := int(item(id).tier)
+	var c := {}
+	for k in RUNES[ru].need: c[k] = int(RUNES[ru].need[k]) * t
+	c["gold"] = 250 * t * (2 if ru == "vamp" else 1)
+	return c
+
+func can_rune(id: String, ru: String) -> bool:
+	var c := rune_cost(id, ru)
+	for k in c:
+		if k == "gold":
+			if gold < int(c[k]): return false
+		elif int(res.get(k, 0)) < int(c[k]): return false
+	return true
+
+func apply_rune(id: String, ru: String) -> void:
+	var c := rune_cost(id, ru)
+	for k in c:
+		if k == "gold": gold -= int(c[k])
+		else: res[k] = int(res.get(k, 0)) - int(c[k])
+	ench[id] = ru
 
 const FXN := {"int": "інтелект +%s", "atk": "атака %s", "def": "захист %s", "lead": "лідерство +%s", "mana": "мана +%s", "spell": "сила заклинань +%s%%",
 	"gold": "золото +%s%%", "shots": "стрільцям +%s пострілів", "rng": "шкода стрільців +%s%%", "spd": "швидкість військ +%s", "drain": "вампіризм лікує на всю шкоду",
@@ -353,6 +399,8 @@ func cmp_score(id: String) -> float:
 func ds_of(id: String) -> String:
 	var parts := []
 	var fx := fx_of(id)
+	var ru0 := str(ench.get(id, ""))
+	if RUNES.has(ru0): parts.append("[color=%s]руна %s[/color]" % [RUNES[ru0].c, RUNES[ru0].n])
 	for k in fx:
 		var v: float = fx[k]
 		var t: String = FXN.get(k, k + " %s")

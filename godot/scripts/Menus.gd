@@ -490,9 +490,54 @@ func build_comps(map) -> void:
 	_focus_first()
 
 # ---------- кузня: 3 речі одного слоту й рідкості -> 1 рідкісніша ----------
+var _rune_sel := ""
 func build_forge(map) -> void:
-	_title("Кузня: переплавка")
-	_text("Коваль переплавляє [b]три[/b] речі одного слоту й однакової рідкості в одну річ рідкіснішої якості для того самого слоту.")
+	_title("Кузня")
+	var fv := _scroll(mini(600, int(get_viewport().get_visible_rect().size.y) - 200))
+	# ---- руни ----
+	var rl := Label.new(); rl.text = "Руни: зачарування вдягнутих речей"; rl.add_theme_color_override("font_color", GOLD); rl.add_theme_font_size_override("font_size", 22); fv.add_child(rl)
+	_rt(fv, "Коваль вкарбовує в річ одну руну. Нова руна замінює стару. Ресурси: руда [b]%d[/b] · трави [b]%d[/b] · шкури [b]%d[/b] · золото [b]%d[/b]." % [int(G.res.get("ore", 0)), int(G.res.get("herb", 0)), int(G.res.get("hide", 0)), G.gold], 15)
+	var ef := HFlowContainer.new(); ef.add_theme_constant_override("h_separation", 6); ef.add_theme_constant_override("v_separation", 6); fv.add_child(ef)
+	var eqs := []
+	for pair in Db.ITEMS.slots: if G.eq.get(pair[0], "") != "": eqs.append(G.eq[pair[0]])
+	if eqs.is_empty(): _rt(fv, "[color=#9c917c]Спершу вдягніть речі героєві — руну можна вкарбувати лише у вдягнуту річ.[/color]", 14)
+	if _rune_sel != "" and not _rune_sel in eqs: _rune_sel = ""
+	if _rune_sel == "" and eqs.size() > 0: _rune_sel = eqs[0]
+	for id in eqs:
+		var iid: String = id
+		var b := Button.new(); b.toggle_mode = true; b.button_pressed = iid == _rune_sel; b.custom_minimum_size = Vector2(64, 64)
+		b.icon = Db.item_icon(iid); b.expand_icon = true; b.tooltip_text = "%s\n%s" % [G.item(iid).n, G.ds_of(iid)]
+		var ru0 := str(G.ench.get(iid, ""))
+		if G.RUNES.has(ru0):
+			var mk := Label.new(); mk.text = "✦"; mk.add_theme_color_override("font_color", Color(G.RUNES[ru0].c)); mk.add_theme_font_size_override("font_size", 18)
+			mk.add_theme_color_override("font_outline_color", Color.BLACK); mk.add_theme_constant_override("outline_size", 4); mk.position = Vector2(44, -2); mk.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(mk)
+		b.pressed.connect(func(): _rune_sel = iid; _rebuild(func(): build_forge(map)))
+		ef.add_child(b)
+	if _rune_sel != "":
+		var cur := str(G.ench.get(_rune_sel, ""))
+		_rt(fv, "[b]%s[/b] — %s%s" % [G.item(_rune_sel).n, G.ds_of(_rune_sel), "" if cur == "" else "\n[color=#9c917c]Нова руна замінить руну %s.[/color]" % G.RUNES[cur].n], 15)
+		var rf := GridContainer.new(); rf.columns = 2; rf.add_theme_constant_override("h_separation", 6); rf.add_theme_constant_override("v_separation", 6); fv.add_child(rf)
+		for ru in G.RUNES:
+			var rid: String = ru
+			var rd: Dictionary = G.RUNES[rid]
+			var c: Dictionary = G.rune_cost(_rune_sel, rid)
+			var cs := []
+			for k in c: cs.append(("%d зол." % int(c[k])) if k == "gold" else "%s %d" % [G.RES_N[k], int(c[k])])
+			var fxl := []
+			for k in rd.fx:
+				var v := float(rd.fx[k])
+				fxl.append("вампіризм" if k == "drain" else (str(G.FXN.get(k, k + " %s")) % (str(roundi(v * 100)) if absf(v) < 1.0 else ("+" + str(int(v)) if k in ["atk", "def"] else str(int(v))))))
+			var rb := Button.new(); rb.text = "Руна %s: %s\n%s" % [rd.n, ", ".join(fxl), ", ".join(cs)]
+			rb.icon = Db.skill_icon(str(rd.ic), Color(rd.c).darkened(0.4), Color(rd.c).lightened(0.4)); rb.add_theme_constant_override("icon_max_width", 34)
+			rb.add_theme_font_size_override("font_size", 14); rb.custom_minimum_size = Vector2(300, 58); rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; rb.alignment = HORIZONTAL_ALIGNMENT_LEFT; rb.clip_text = true
+			rb.disabled = not G.can_rune(_rune_sel, rid) or cur == rid
+			rb.pressed.connect(func():
+				if not G.can_rune(_rune_sel, rid): map._hint("Не вистачає ресурсів чи золота."); return
+				G.apply_rune(_rune_sel, rid); G.save(); Snd.sfx("metal"); Snd.rumble(0.3, 0.5, 0.15)
+				map._hint("Руну %s вкарбовано в «%s»!" % [rd.n, G.item(_rune_sel).n]); map.refresh(); _rebuild(func(): build_forge(map)))
+			rf.add_child(rb)
+	var ml := Label.new(); ml.text = "Переплавка"; ml.add_theme_color_override("font_color", GOLD); ml.add_theme_font_size_override("font_size", 22); fv.add_child(ml)
+	_rt(fv, "Коваль переплавляє [b]три[/b] речі одного слоту й однакової рідкості в одну річ рідкіснішої якості для того самого слоту.")
 	var groups := {}
 	for id in G.bag:
 		var it: Dictionary = G.item(id)
@@ -515,9 +560,10 @@ func build_forge(map) -> void:
 			var nid: String = pool[randi() % pool.size()]
 			G.give_item(nid); G.save(); Snd.sfx("metal"); map.item_popup(nid, "Переплавка в кузні"); queue_free())
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.add_theme_font_size_override("font_size", 15)
-	if not any: _text("[color=#9c917c]Немає трьох речей одного слоту й однакової рідкості.[/color]")
-	var lh := Label.new(); lh.text = "Ремесло"; lh.add_theme_color_override("font_color", GOLD); lh.add_theme_font_size_override("font_size", 22); box.add_child(lh)
-	_text("Ваші ресурси: руда [b]%d[/b] · трави [b]%d[/b] · шкури [b]%d[/b]. Руду й трави збирають на карті, шкури дають переможені звірі." % [int(G.res.get("ore", 0)), int(G.res.get("herb", 0)), int(G.res.get("hide", 0))], 15)
+		b.get_parent().remove_child(b); fv.add_child(b)
+	if not any: _rt(fv, "[color=#9c917c]Немає трьох речей одного слоту й однакової рідкості.[/color]")
+	var lh := Label.new(); lh.text = "Ремесло"; lh.add_theme_color_override("font_color", GOLD); lh.add_theme_font_size_override("font_size", 22); fv.add_child(lh)
+	_rt(fv, "Ваші ресурси: руда [b]%d[/b] · трави [b]%d[/b] · шкури [b]%d[/b]. Руду й трави збирають на карті, шкури дають переможені звірі." % [int(G.res.get("ore", 0)), int(G.res.get("herb", 0)), int(G.res.get("hide", 0))], 15)
 	for r in G.RECIPES:
 		var need := []
 		for k in r.need: need.append("%s %d" % [G.RES_N[k], int(r.need[k])])
@@ -542,6 +588,7 @@ func build_forge(map) -> void:
 			Snd.sfx("metal"); G.save(); map.refresh(); _rebuild(func(): build_forge(map)))
 		cb.alignment = HORIZONTAL_ALIGNMENT_LEFT; cb.add_theme_font_size_override("font_size", 14); cb.disabled = not ok
 		cb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		cb.get_parent().remove_child(cb); fv.add_child(cb)
 	_btn("Закрити (B)", _close)
 	_focus_first()
 

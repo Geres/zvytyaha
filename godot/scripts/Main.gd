@@ -759,6 +759,8 @@ func _build_setup() -> void:
 		_castleshot.call_deferred()
 	if "--padshot" in OS.get_cmdline_user_args():
 		_padshot.call_deferred()
+	if "--runeshot" in OS.get_cmdline_user_args():
+		_runeshot.call_deferred()
 	if "--heroshot" in OS.get_cmdline_user_args():
 		_heroshot.call_deferred()
 	if "--itemtest" in OS.get_cmdline_user_args():
@@ -1111,6 +1113,23 @@ func _decktest() -> void:
 			for b in n.get_children(): if b is BaseButton and (b as BaseButton).button_pressed: cur = b.text
 	print("DECK tab after R1: ", cur)
 	await _snap("deck_tab")
+	get_tree().quit()
+
+func _runeshot() -> void:
+	await get_tree().create_timer(0.3).timeout
+	G.slot = 1; G.new_game(); G.land = 0; G.gold = 9000; G.res = {"ore": 20, "herb": 20, "hide": 20}
+	for id in ["weapon_sfire", "armor_3", "ring_e3", "excal"]: G.give_item(id)
+	G.eq["weapon"] = "excal"; G.eq["armor"] = "armor_3"; G.eq["ring"] = "ring_e3"
+	_make_map(); await get_tree().create_timer(2.0).timeout; map._hide_panel()
+	var a0: float = G.bonus().atk
+	G.apply_rune("excal", "fire"); G.apply_rune("armor_3", "life")
+	print("RUNE atk ", a0, " -> ", G.bonus().atk, " hhp ", G.bonus().hhp, " gold left ", G.gold, " res ", G.res)
+	G.save(); G.ench = {}; G.load_game(1)
+	print("RUNE saved ench ", G.ench)
+	map.open_forge(); await get_tree().create_timer(0.6).timeout; await _snap("rune_forge")
+	map.dlg.queue_free(); await get_tree().create_timer(0.2).timeout
+	G.give_item("weapon_sfire"); G.ench["weapon_sfire"] = "vamp"
+	map.open_hero(); await get_tree().create_timer(0.5).timeout; map.hero_pc.sel = "eq:weapon"; map.hero_pc.refresh(); await _snap("rune_hero")
 	get_tree().quit()
 
 func _heroshot() -> void:
