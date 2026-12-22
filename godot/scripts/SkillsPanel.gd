@@ -27,7 +27,7 @@ func _ready() -> void:
 	pts_lbl.add_theme_font_size_override("normal_font_size", 17); pts_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE; head.add_child(pts_lbl)
 	var close := Button.new(); close.text = "Закрити (B)"; close.custom_minimum_size = Vector2(150, 42); close.pressed.connect(func(): closed.emit()); head.add_child(close)
 	tabs_box = HBoxContainer.new(); tabs_box.add_theme_constant_override("separation", 8); vb.add_child(tabs_box)
-	desc_lbl = Label.new(); desc_lbl.modulate = Color(1, 1, 1, 0.7); vb.add_child(desc_lbl)
+	desc_lbl = Label.new(); desc_lbl.modulate = Color(1, 1, 1, 0.7); desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; desc_lbl.custom_minimum_size = Vector2(100, 0); vb.add_child(desc_lbl)
 	var body := HBoxContainer.new(); body.add_theme_constant_override("separation", 18); body.size_flags_vertical = Control.SIZE_EXPAND_FILL; vb.add_child(body)
 	tree = Control.new(); tree.custom_minimum_size = Vector2(700, 520); tree.draw.connect(_draw_lines); body.add_child(tree)
 	var side := PanelContainer.new(); side.size_flags_horizontal = Control.SIZE_EXPAND_FILL; body.add_child(side)
@@ -39,26 +39,36 @@ func _ready() -> void:
 	refresh()
 
 func _branch_pts(b: int) -> int:
-	return G.hsp if b == 3 else G.sp
+	match b:
+		3: return G.hsp
+		4: return G.bs_pts()
+		5: return G.star_pts()
+	return G.sp
+
+func _in_tab(x: Dictionary, b: int) -> bool:
+	return int(x.b) == b and (b != 4 or str(x.get("hero", "")) == G.hero_id)
 
 func refresh() -> void:
 	pts_lbl.text = "   Очки навичок: [b][color=#ffe08a]%d[/color][/b] [color=#9c917c](Сила, Дух, Магія; +3 за рівень)[/color]   Очки героя: [b][color=#ffc860]%d[/color][/b] [color=#9c917c](гілка «Герой»; +1 за рівень)[/color]" % [G.sp, G.hsp]
+	if tab == 4: pts_lbl.text = "   Очки бойової навички: [b][color=#d9a8ff]%d[/color][/b] [color=#9c917c](+1 за рівень)[/color]" % G.bs_pts()
+	elif tab == 5: pts_lbl.text = "   Вільні зорі: [b][color=#9fd0ff]%d[/color][/b] [color=#9c917c](усього %d; з 20 рівня +2 за рівень)[/color]" % [G.star_pts(), G.stars_total()]
 	for c in tabs_box.get_children(): c.queue_free()
 	for i in G.BR.size():
 		var n := 0
-		for x in G.SK: if int(x.b) == i: n += G.skr(x.id)
+		for x in G.SK: if _in_tab(x, i): n += G.skr(x.id)
 		var b := Button.new(); b.text = "%s  %d" % [G.BR[i][0], n]; b.toggle_mode = true; b.button_pressed = i == tab
-		b.custom_minimum_size = Vector2(170, 44); b.add_theme_font_size_override("font_size", 19)
+		b.custom_minimum_size = Vector2(170, 44); b.add_theme_font_size_override("font_size", 17)
 		b.add_theme_color_override("font_color", Color(G.BR[i][1]).lightened(0.35)); b.add_theme_color_override("font_pressed_color", Color(G.BR[i][1]).lightened(0.55))
 		var ii := i
 		b.pressed.connect(func(): tab = ii; sel = ""; refresh())
 		tabs_box.add_child(b)
 	desc_lbl.text = G.BR[tab][2]
+	if tab == 4: desc_lbl.text = G.hero_skill_text(G.hero_id)
 	# вузли
 	for c in tree.get_children(): c.queue_free()
 	nodes.clear()
 	var col := Color(G.BR[tab][1])
-	var list := G.SK.filter(func(x): return int(x.b) == tab)
+	var list := G.SK.filter(func(x): return _in_tab(x, tab))
 	if sel == "" and list.size() > 0: sel = list[0].id
 	for x in list:
 		var r := G.skr(x.id); var ok := G.sk_req_ok(x)
@@ -85,7 +95,7 @@ func _node_pos(x: Dictionary) -> Vector2:
 func _draw_lines() -> void:
 	var col := Color(G.BR[tab][1])
 	for x in G.SK:
-		if int(x.b) != tab: continue
+		if not _in_tab(x, tab): continue
 		for rq in x.get("req", []):
 			var a := _node_pos(G.sk_def(rq[0])); var b := _node_pos(x)
 			var ok := G.skr(rq[0]) >= int(rq[1])
@@ -105,10 +115,12 @@ func _info() -> void:
 		for rq in x.req: rl.append("%s %d%s" % [G.sk_def(rq[0]).n, int(rq[1]), " ✓" if G.skr(rq[0]) >= int(rq[1]) else ""])
 		t += "\n[color=#bfb39a]Потрібно: %s[/color]\n" % ", ".join(rl)
 	if int(x.b) == 3: t += "\n[color=#ffc860]Гілка героя: вивчається за окремі очки героя.[/color]"
+	if int(x.b) == 4: t += "\n[color=#d9a8ff]Покращує навичку «%s». Очки: 1 за кожен рівень героя.[/color]" % G.HERO_SKILL.get(G.hero_id, {}).get("n", "")
+	if int(x.b) == 5 and G.stars_total() == 0: t += "\n[color=#9fd0ff]Зорі з'являються з 20 рівня героя: по 2 за кожен рівень.[/color]"
 	info.text = t
 	var pts := _branch_pts(int(x.b))
 	learn_btn.disabled = r >= mx or not ok or pts < 1
-	learn_btn.text = "Вивчено повністю" if r >= mx else ("Спершу вивчіть попередні" if not ok else ("Немає вільних очок" if pts < 1 else ("Вивчити за 1 очко героя" if int(x.b) == 3 else "Вивчити за 1 очко")))
+	learn_btn.text = "Вивчено повністю" if r >= mx else ("Спершу вивчіть попередні" if not ok else ("Немає вільних очок" if pts < 1 else ("Вивчити за 1 очко героя" if int(x.b) == 3 else ("Запалити зорю" if int(x.b) == 5 else "Вивчити за 1 очко"))))
 
 func _learn() -> void:
 	if G.sk_learn(sel):
@@ -120,4 +132,4 @@ func _input(e: InputEvent) -> void:
 	if (e is InputEventKey and e.pressed and (e.keycode == KEY_ESCAPE or e.keycode == KEY_K)) or (e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_B):
 		closed.emit(); get_viewport().set_input_as_handled()
 	elif e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
-		tab = (tab + (1 if e.button_index == JOY_BUTTON_RIGHT_SHOULDER else 3)) % 4; sel = ""; refresh(); get_viewport().set_input_as_handled()
+		tab = (tab + (1 if e.button_index == JOY_BUTTON_RIGHT_SHOULDER else G.BR.size() - 1)) % G.BR.size(); sel = ""; refresh(); get_viewport().set_input_as_handled()

@@ -620,20 +620,48 @@ func _input(e: InputEvent) -> void:
 # ---------- хмарне збереження (GitHub Gist) ----------
 func build_cloud() -> void:
 	_title("Хмарне збереження")
-	_text("Збереження зберігається в приватному GitHub Gist вашого акаунта, тож гру можна продовжити на іншому пристрої (ПК ↔ Steam Deck).\nПотрібен токен GitHub лише з правом [b]gist[/b] (github.com → Settings → Developer settings → Personal access tokens). Токен зберігається тільки на цьому пристрої.", 15)
-	var le := LineEdit.new(); le.placeholder_text = "токен GitHub (gist)"; le.secret = true; le.text = str(Snd.cfg.get("gh_token", "")); le.custom_minimum_size = Vector2(600, 40); box.add_child(le)
-	var st := _text("[color=#9c917c]%s[/color]" % ("Gist: " + str(Snd.cfg.gist) if str(Snd.cfg.get("gist", "")) != "" else "Ще не вивантажувалось."), 14)
+	_text("Одне спільне сховище для всіх пристроїв: Steam Deck, ПК і браузер. Введіть той самий токен на кожному пристрої — гра сама знайде збереження.\nПотрібен токен GitHub лише з правом [b]gist[/b] (github.com → Settings → Developer settings → Personal access tokens). Токен зберігається тільки на цьому пристрої.", 15)
+	var th := HBoxContainer.new(); th.add_theme_constant_override("separation", 8); box.add_child(th)
+	var le := LineEdit.new(); le.placeholder_text = "токен GitHub (gist)"; le.secret = true; le.text = str(Snd.cfg.get("gh_token", "")); le.custom_minimum_size = Vector2(460, 40); le.size_flags_horizontal = Control.SIZE_EXPAND_FILL; th.add_child(le)
+	_btn("Вставити з буфера", func(): le.text = DisplayServer.clipboard_get().strip_edges(); Snd.cfg.gh_token = le.text; Snd.save_cfg(), th)
+	var keep := func(): Snd.cfg.gh_token = le.text.strip_edges(); Snd.save_cfg()
+	var st := _text("[color=#9c917c]Цей пристрій: %s[/color]" % Cloud.dev_name(), 14)
+	var lst := VBoxContainer.new(); lst.add_theme_constant_override("separation", 6); box.add_child(lst)
+	var refresh_list := func():
+		keep.call()
+		for c in lst.get_children(): c.queue_free()
+		if not Cloud.has_token(): st.text = "[color=#9c917c]Вкажіть токен, щоб побачити збереження в хмарі.[/color]"; return
+		st.text = "Перевіряю хмару…"
+		var r = await Cloud.list(self)
+		if typeof(r) == TYPE_STRING: st.text = "[color=#e0a070]%s[/color]" % r; return
+		st.text = "[color=#9c917c]У хмарі (цей пристрій: %s):[/color]" % Cloud.dev_name()
+		for m in r:
+			var si := int(m.slot)
+			var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 8); lst.add_child(row)
+			var l := Label.new(); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(l)
+			var lt := Cloud.local_t(clampi(si, 0, 2))
+			var newer := int(m.get("t", 0)) > lt + 30
+			l.text = "Слот %s · рівень %d · %s · %s%s" % ["?" if si < 0 else str(si + 1), int(m.get("lvl", 1)), str(m.get("dev", "")), Cloud.when(int(m.get("t", 0))), "  ★ новіше, ніж тут" if newer and lt > 0 else ""]
+			var b := Button.new(); b.text = "Продовжити цю гру"; b.custom_minimum_size = Vector2(0, 42); row.add_child(b)
+			b.pressed.connect(func():
+				st.text = "Завантажую…"
+				var e: String = await Cloud.download(self, si)
+				if e != "": st.text = "[color=#e0a070]%s[/color]" % e; return
+				var mn = get_parent()
+				if mn and mn.has_method("cloud_continue"): mn.cloud_continue(clampi(si, 0, 2))
+				else: st.text = "Завантажено в слот %d. Відкрийте його через «Завантажити»." % (clampi(si, 0, 2) + 1))
 	var hb := HBoxContainer.new(); hb.add_theme_constant_override("separation", 8); box.add_child(hb)
 	_btn("Вивантажити поточну гру", func():
-		Snd.cfg.gh_token = le.text.strip_edges(); Snd.save_cfg(); G.save()
-		st.text = "Вивантаження…"; st.text = await Cloud.upload(self), hb)
-	_btn("Завантажити з хмари", func():
-		Snd.cfg.gh_token = le.text.strip_edges(); Snd.save_cfg()
-		st.text = "Завантаження…"; st.text = await Cloud.download(self), hb)
-	var ca := CheckBox.new(); ca.text = "Автоматично вивантажувати гру в хмару кожні 5 хвилин"; ca.button_pressed = bool(Snd.cfg.get("cloud_auto", false)); box.add_child(ca)
+		keep.call()
+		if G.started and get_parent() and get_parent().get("map") != null: G.save()
+		st.text = "Вивантаження…"; st.text = await Cloud.upload(self); refresh_list.call(), hb)
+	_btn("Оновити список", func(): refresh_list.call(), hb)
+	var ca := CheckBox.new(); ca.text = "Автоматично вивантажувати: кожні 3 хвилини гри і коли гра згортається"; ca.button_pressed = bool(Snd.cfg.get("cloud_auto", false)); box.add_child(ca)
 	ca.toggled.connect(func(v): Snd.cfg.cloud_auto = v; Snd.save_cfg())
-	_text("[color=#9c917c]Працює і в браузерній версії: грайте на ПК, а продовжуйте на планшеті через «Завантажити з хмари».[/color]", 13)
-	_btn("Закрити", func(): Snd.cfg.gh_token = le.text.strip_edges(); Snd.save_cfg(); _close())
+	var cs := CheckBox.new(); cs.text = "Під час запуску пропонувати новішу гру з хмари"; cs.button_pressed = bool(Snd.cfg.get("cloud_check", true)); box.add_child(cs)
+	cs.toggled.connect(func(v): Snd.cfg.cloud_check = v; Snd.save_cfg())
+	_btn("Закрити", func(): keep.call(); _close())
+	refresh_list.call()
 
 # ---------- будівництво власного замку ----------
 func build_build(map) -> void:

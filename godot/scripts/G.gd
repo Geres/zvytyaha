@@ -216,7 +216,7 @@ func save() -> void:
 	if f == null:
 		return
 	f.store_string(JSON.stringify({"land": land, "gold": gold, "lvl": lvl, "exp": exp, "lead": lead, "army": army,
-		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "sk": sk, "sp": sp, "hsp": hsp, "qlist": quests, "qn": qn, "bld_t": bld_t, "shops": shops, "blessing": blessing, "well_mana": well_mana, "diff": diff, "hclass": hclass, "hero_id": hero_id, "arena": arena, "trials": trials, "cargo": cargo, "wboss_t": wboss_t, "pet": pet, "gift_day": gift_day, "relics": relics, "fatigue": fatigue, "towns": towns, "wagon": wagon, "presets": presets, "camp": camp, "cmd": cmd, "horse": horse, "lore": lore, "prestige": prestige, "marks": marks, "tourney_t": tourney_t, "raid_t": raid_t, "diary": diary, "engines": engines, "tbuild": tbuild, "tb_t": tb_t, "cards": cards, "ftemplates": ftemplates, "path": path, "formation": formation, "res": res, "titles": titles, "cquests": cquests, "tut": tut, "captured": captured, "book": book, "story": story, "won": won, "stats": stats, "comps": comps, "wife": wife, "kids": kids, "kid_t": kid_t, "spirit": spirit, "spirit_xp": spirit_xp, "ship": ship, "ngp": ngp, "medals": medals, "seen": seen, "event": event, "forts": forts, "build": build, "build_t": build_t, "karma": karma, "ending": ending, "fogs": fogs, "title_on": title_on, "ench": ench, "prod": prod, "prod_t": prod_t, "vet": vet, "vet_n": vet_n, "banner": banner, "v": 2}))
+		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "sk": sk, "sp": sp, "hsp": hsp, "qlist": quests, "qn": qn, "bld_t": bld_t, "shops": shops, "blessing": blessing, "well_mana": well_mana, "diff": diff, "hclass": hclass, "hero_id": hero_id, "saved_at": int(Time.get_unix_time_from_system()), "arena": arena, "trials": trials, "cargo": cargo, "wboss_t": wboss_t, "pet": pet, "gift_day": gift_day, "relics": relics, "fatigue": fatigue, "towns": towns, "wagon": wagon, "presets": presets, "camp": camp, "cmd": cmd, "horse": horse, "lore": lore, "prestige": prestige, "marks": marks, "tourney_t": tourney_t, "raid_t": raid_t, "diary": diary, "engines": engines, "tbuild": tbuild, "tb_t": tb_t, "cards": cards, "ftemplates": ftemplates, "path": path, "formation": formation, "res": res, "titles": titles, "cquests": cquests, "tut": tut, "captured": captured, "book": book, "story": story, "won": won, "stats": stats, "comps": comps, "wife": wife, "kids": kids, "kid_t": kid_t, "spirit": spirit, "spirit_xp": spirit_xp, "ship": ship, "ngp": ngp, "medals": medals, "seen": seen, "event": event, "forts": forts, "build": build, "build_t": build_t, "karma": karma, "ending": ending, "fogs": fogs, "title_on": title_on, "ench": ench, "prod": prod, "prod_t": prod_t, "vet": vet, "vet_n": vet_n, "banner": banner, "v": 2}))
 
 func load_game(si := -1) -> bool:
 	if si < 0: si = latest_slot()
@@ -495,6 +495,9 @@ func bonus() -> Dictionary:
 			for k in COMPS[c].fx: b[k] = float(b.get(k, 0.0)) + float(COMPS[c].fx[k])   # присяга: бонус подвоюється
 	for rid in relics:
 		if RELICS.has(rid): for k in RELICS[rid].fx: b[k] = float(b.get(k, 0.0)) + float(RELICS[rid].fx[k])
+	for x in SK:
+		if int(x.b) == 5 and skr(x.id) > 0:
+			for kk in x.fx: b[kk] = float(b.get(kk, 0.0)) + float(x.fx[kk]) * skr(x.id)
 	var mc := medal_points()
 	b.gold += 0.005 * mc; b.lead += MEDAL_LEAD * mc
 	for a in ACH:
@@ -898,15 +901,19 @@ const HEROES := {
 
 # ---------- бойові навички героїв (без мани, на початку 1, 7 і 11 раундів; сила — від інтелекту) ----------
 const HERO_SKILL_ROUNDS := [1, 7, 11]
+func hero_skill_rounds() -> Array:
+	var r := [1, 7, 11]
+	if skr({"ratybor": "bs_r4", "zoryana": "bs_z4", "bohdana": "bs_b4", "vseslav": "bs_v4"}.get(hero_id, "")) > 0: r.append(4)
+	return r
 const HERO_SKILL := {
 	"ratybor": {"n": "Бойовий тупіт", "ic": "snail", "ds": "уповільнює всі ворожі загони на 3 раунди (−1 швидкості, ще −1 за кожні 10 інтелекту, до −3)"},
-	"zoryana": {"n": "Залп стріл", "ic": "arrow-flights", "ds": "стріли летять у всі ворожі загони: кожному 50 шкоди + 20 за кожне очко інтелекту"},
+	"zoryana": {"n": "Залп стріл", "ic": "arrow-cluster", "ds": "стріли летять у всі ворожі загони: кожному 50 шкоди + 20 за кожне очко інтелекту"},
 	"bohdana": {"n": "Клич ватажка", "ic": "heavy-lightning", "ds": "ініціатива своїх військ +1 (ще +1 за кожні 8 інтелекту) на 3 раунди і блискавка в найсильніший ворожий загін: 40 + 8 за очко інтелекту"},
 	"vseslav": {"n": "Рунний оберіг", "ic": "stone-block", "ds": "захист своїх військ +2 (ще +1 за кожні 6 інтелекту) на 3 раунди"}}
 
 func hero_skill_text(hid: String) -> String:
 	var s: Dictionary = HERO_SKILL.get(hid, {})
-	return "" if s.is_empty() else "%s: %s. Діє на початку 1, 7 і 11 раундів, мани не потребує." % [s.n, s.ds]
+	return "" if s.is_empty() else "%s: %s. Діє на початку 1, 7 і 11 раундів, мани не потребує; покращується у вкладці «Бойова навичка»." % [s.n, s.ds]
 
 # ---------- класи героя ----------
 const CLASSES := {
@@ -1091,9 +1098,38 @@ var sp := 3         # очки навичок (3 гілки армії), +3 за
 var hsp := 1        # окремі очки гілки «Герой», +1 за рівень
 const SPL := 3
 const BR := [["Сила", "#c2283a", "Військова справа: атака, захист і бій"], ["Дух", "#2f8f4a", "Командування: лідерство, золото й бойовий дух"],
-	["Магія", "#2f5fd0", "Чарівництво: мана, сила й нові заклинання"], ["Герой", "#d8a030", "Особисто герой: здоров’я, сила й бойові прийоми. Має власні очки."]]
+	["Магія", "#2f5fd0", "Чарівництво: мана, сила й нові заклинання"], ["Герой", "#d8a030", "Особисто герой: здоров’я, сила й бойові прийоми. Має власні очки."],
+	["Бойова навичка", "#b070ff", "Покращення навички героя, що спрацьовує на 1, 7 і 11 раунді. Очки: 1 за кожен рівень героя"], ["Зорі", "#6fb4ff", "Мапа зірок: пасивні бонуси. З 20 рівня — 2 зорі за кожен новий рівень"]]
 # b — гілка, p — [рядок, стовпець], ic — іконка game-icons, req — що треба вивчити раніше
 const SK := [
+	# --- бойова навичка (b 4): лише для свого героя ---
+	{"id": "bs_r1", "b": 4, "hero": "ratybor", "p": [0, 0], "ic": "snail", "n": "Важкий крок", "max": 3},
+	{"id": "bs_r2", "b": 4, "hero": "ratybor", "p": [0, 1], "ic": "hourglass", "n": "Довгий гул", "max": 3},
+	{"id": "bs_r3", "b": 4, "hero": "ratybor", "p": [0, 2], "ic": "boot-stomp", "n": "Струс землі", "max": 3},
+	{"id": "bs_z1", "b": 4, "hero": "zoryana", "p": [0, 0], "ic": "bullseye", "n": "Гострі наконечники", "max": 3},
+	{"id": "bs_z2", "b": 4, "hero": "zoryana", "p": [0, 1], "ic": "arrow-cluster", "n": "Другий залп", "max": 3},
+	{"id": "bs_z3", "b": 4, "hero": "zoryana", "p": [0, 2], "ic": "fire", "n": "Вогняні стріли", "max": 3},
+	{"id": "bs_b1", "b": 4, "hero": "bohdana", "p": [0, 0], "ic": "sprint", "n": "Бойовий запал", "max": 3},
+	{"id": "bs_b2", "b": 4, "hero": "bohdana", "p": [0, 1], "ic": "heavy-lightning", "n": "Гнів неба", "max": 3},
+	{"id": "bs_b3", "b": 4, "hero": "bohdana", "p": [0, 2], "ic": "broadsword", "n": "Натхнення", "max": 3},
+	{"id": "bs_v1", "b": 4, "hero": "vseslav", "p": [0, 0], "ic": "stone-block", "n": "Міцніші руни", "max": 3},
+	{"id": "bs_v2", "b": 4, "hero": "vseslav", "p": [0, 1], "ic": "hourglass", "n": "Довгий оберіг", "max": 3},
+	{"id": "bs_v3", "b": 4, "hero": "vseslav", "p": [0, 2], "ic": "health-increase", "n": "Цілюща руна", "max": 3},
+	{"id": "bs_r4", "b": 4, "hero": "ratybor", "p": [2, 1], "ic": "rally-the-troops", "n": "Четвертий заклик", "max": 1, "req": [["bs_r1", 2], ["bs_r2", 2], ["bs_r3", 2]]},
+	{"id": "bs_z4", "b": 4, "hero": "zoryana", "p": [2, 1], "ic": "rally-the-troops", "n": "Четвертий заклик", "max": 1, "req": [["bs_z1", 2], ["bs_z2", 2], ["bs_z3", 2]]},
+	{"id": "bs_b4", "b": 4, "hero": "bohdana", "p": [2, 1], "ic": "rally-the-troops", "n": "Четвертий заклик", "max": 1, "req": [["bs_b1", 2], ["bs_b2", 2], ["bs_b3", 2]]},
+	{"id": "bs_v4", "b": 4, "hero": "vseslav", "p": [2, 1], "ic": "rally-the-troops", "n": "Четвертий заклик", "max": 1, "req": [["bs_v1", 2], ["bs_v2", 2], ["bs_v3", 2]]},
+	# --- мапа зірок (b 5): пасивні бонуси ---
+	{"id": "st_perun", "b": 5, "p": [0, 0], "ic": "broadsword", "n": "Зоря Перуна", "max": 3, "fx": {"atk": 1}},
+	{"id": "st_veles", "b": 5, "p": [0, 1], "ic": "edged-shield", "n": "Зоря Велеса", "max": 3, "fx": {"def": 1}},
+	{"id": "st_mokosh", "b": 5, "p": [0, 2], "ic": "crown", "n": "Зоря Мокоші", "max": 3, "fx": {"lead": 80}},
+	{"id": "st_stryboh", "b": 5, "p": [1, 0], "ic": "sprint", "n": "Зоря Стрибога", "max": 3, "fx": {"hspd": 1}, "req": [["st_perun", 1]]},
+	{"id": "st_khors", "b": 5, "p": [1, 1], "ic": "sunbeams", "n": "Зоря Хорса", "max": 3, "fx": {"int": 2}, "req": [["st_veles", 1]]},
+	{"id": "st_dazhboh", "b": 5, "p": [1, 2], "ic": "two-coins", "n": "Зоря Дажбога", "max": 3, "fx": {"gold": 0.1}, "req": [["st_mokosh", 1]]},
+	{"id": "st_svaroh", "b": 5, "p": [2, 0], "ic": "health-increase", "n": "Зоря Сварога", "max": 3, "fx": {"hhp": 250}, "req": [["st_stryboh", 1]]},
+	{"id": "st_lado", "b": 5, "p": [2, 1], "ic": "magic-swirl", "n": "Зоря Ладо", "max": 3, "fx": {"spell": 0.06, "mana": 10}, "req": [["st_khors", 1]]},
+	{"id": "st_yarylo", "b": 5, "p": [2, 2], "ic": "upgrade", "n": "Зоря Ярила", "max": 3, "fx": {"xp": 0.1}, "req": [["st_dazhboh", 1]]},
+	{"id": "st_way", "b": 5, "p": [3, 1], "ic": "stars-stack", "n": "Чумацький шлях", "max": 1, "fx": {"atk": 2, "def": 2, "spd": 1}, "req": [["st_svaroh", 2], ["st_lado", 2], ["st_yarylo", 2]]},
 	{"id": "atk", "b": 0, "p": [0, 0], "ic": "broadsword", "n": "Напад", "max": 3},
 	{"id": "tact", "b": 0, "p": [0, 1], "ic": "hourglass", "n": "Тактика", "max": 2},
 	{"id": "def", "b": 0, "p": [0, 2], "ic": "edged-shield", "n": "Стійкість", "max": 3},
@@ -1145,7 +1181,28 @@ func sk_def(id: String) -> Dictionary:
 	return {}
 
 func sk_ds(id: String, r: int) -> String:
+	var xd := sk_def(id)
+	if int(xd.get("b", -1)) == 5:
+		var parts := []
+		var fx: Dictionary = xd.fx
+		var nm := {"atk": "атака військ +%s", "def": "захист військ +%s", "lead": "лідерство +%s", "hspd": "швидкість героя +%s", "int": "інтелект +%s", "gold": "золото +%s%%", "hhp": "здоров'я героя +%s", "spell": "сила заклинань +%s%%", "mana": "мана +%s", "xp": "досвід +%s%%", "spd": "швидкість військ +%s"}
+		for kk in fx:
+			var v: float = float(fx[kk]) * r
+			parts.append(nm.get(kk, kk + " +%s") % (str(roundi(v * 100)) if kk in ["gold", "spell", "xp"] else str(roundi(v))))
+		return ", ".join(parts)
 	match id:
+		"bs_r1": return "уповільнення сильніше на %d (межа −%d)" % [r, 3 + r]
+		"bs_r2", "bs_v2": return "діє на %d раунд%s довше" % [r, "и" if r > 1 else ""]
+		"bs_r3": return "тупіт ще й ранить кожен ворожий загін: %d + %d за очко інтелекту" % [30 * r, 5 * r]
+		"bs_z1": return "шкода залпу +%d%%" % (15 * r)
+		"bs_z2": return "другий залп у найсильніший ворожий загін: %d%% шкоди" % [[0, 30, 60, 100][r]]
+		"bs_z3": return "уражені загони втрачають %d захисту на 3 раунди" % r
+		"bs_b1": return "ініціатива військ ще +%d" % r
+		"bs_b2": return "блискавка сильніша на %d%%" % (25 * r)
+		"bs_b3": return "атака ваших військ +%d на 3 раунди" % r
+		"bs_v1": return "захист ще +%d" % r
+		"bs_v3": return "лікує кожен ваш загін: %d + %d за очко інтелекту (повертає полеглих)" % [20 * r, 4 * r]
+		"bs_r4", "bs_z4", "bs_b4", "bs_v4": return "навичка спрацьовує ще й на 4 раунді"
 		"atk": return "+%d до атаки всіх військ" % r
 		"tact": return "+%d до ініціативи всіх військ" % r
 		"def": return "+%d до захисту всіх військ" % r
@@ -1188,6 +1245,15 @@ func sk_ds(id: String, r: int) -> String:
 		"hduel": return "вороги не відповідають на удари героя"
 	return ""
 
+# очки бойової навички: 1 за кожен рівень героя після першого; зорі: 2 за кожен рівень з 20-го
+func _spent(br: int) -> int:
+	var n := 0
+	for x in SK: if int(x.b) == br: n += skr(x.id)
+	return n
+func bs_pts() -> int: return maxi(0, lvl - 1 - _spent(4))
+func stars_total() -> int: return maxi(0, lvl - 19) * 2
+func star_pts() -> int: return maxi(0, stars_total() - _spent(5))
+
 func sk_req_ok(x: Dictionary) -> bool:
 	for rq in x.get("req", []):
 		if skr(rq[0]) < int(rq[1]): return false
@@ -1196,6 +1262,12 @@ func sk_req_ok(x: Dictionary) -> bool:
 func sk_learn(id: String) -> bool:
 	var x := sk_def(id)
 	if x.is_empty() or skr(id) >= int(x.max) or not sk_req_ok(x): return false
+	if int(x.b) == 4:
+		if bs_pts() < 1 or str(x.get("hero", "")) != hero_id: return false
+		sk[id] = skr(id) + 1; return true
+	if int(x.b) == 5:
+		if star_pts() < 1: return false
+		sk[id] = skr(id) + 1; return true
 	var hero_b := int(x.b) == 3
 	if hero_b:
 		if hsp < 1: return false

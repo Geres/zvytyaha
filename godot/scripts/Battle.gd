@@ -849,7 +849,7 @@ func _timed_tick() -> void:
 func _round_start() -> void:
 	if hotseat or replaying or over != "": return
 	if round_n == 1 and int(hb.get("palis", 0)) > 0: _auto_palisade()
-	if round_n in G.HERO_SKILL_ROUNDS: _hero_skill()
+	if round_n in G.hero_skill_rounds(): _hero_skill()
 
 func _auto_palisade() -> void:
 	var rows := []
@@ -888,28 +888,44 @@ func _hero_skill() -> void:
 	add_log("[b]%s[/b] (раунд %d)" % [nm, round_n], "me")
 	match hid:
 		"ratybor":
-			var s := mini(3, 1 + k / 10)
+			var s: int = mini(3 + G.skr("bs_r1"), 1 + k / 10 + G.skr("bs_r1"))
+			var dur: int = 3 + G.skr("bs_r2")
 			for x in foes:
-				x.b_sp -= s; timed.append([x, "b_sp", -s, round_n + 3])
+				x.b_sp -= s; timed.append([x, "b_sp", -s, round_n + dur])
 				view.spell_fx("slow", x, "me"); float_txt(x, "−%d шв." % s, Color("#a0a0ff"))
-			add_log("Ворожі загони уповільнені на %d на 3 раунди" % s, "me"); Snd.sfx("buff")
+			add_log("Ворожі загони уповільнені на %d на %d раунди" % [s, dur], "me"); Snd.sfx("buff")
+			if G.skr("bs_r3") > 0:
+				for x in foes: _skill_hit(x, (30 + 5 * k) * G.skr("bs_r3"), "stone", Color("#d6b88a"), "Струс землі")
 		"zoryana":
+			var dmg: int = roundi((50 + 20 * k) * (1.0 + 0.15 * G.skr("bs_z1")))
 			for x in foes:
-				_skill_hit(x, 50 + 20 * k, "s_strike", Color("#ffe2a0"), "Залп стріл")
+				_skill_hit(x, dmg, "s_strike", Color("#ffe2a0"), "Залп стріл")
+				if G.skr("bs_z3") > 0 and x.count > 0:
+					x.b_d -= G.skr("bs_z3"); timed.append([x, "b_d", -G.skr("bs_z3"), round_n + 3])
+			if G.skr("bs_z2") > 0:
+				var alive: Array = foes.filter(func(x): return x.count > 0)
+				if alive.size(): _skill_hit(_strongest(alive), roundi(dmg * [0.0, 0.3, 0.6, 1.0][G.skr("bs_z2")]), "s_strike", Color("#ffd080"), "Другий залп")
 			Snd.sfx("spell")
 		"bohdana":
-			var s := 1 + k / 8
+			var s: int = 1 + k / 8 + G.skr("bs_b1")
+			var at: int = G.skr("bs_b3")
 			for x in mine:
 				x.b_i += s; timed.append([x, "b_i", s, round_n + 3])
+				if at > 0: x.b_a += at; timed.append([x, "b_a", at, round_n + 3])
 				view.spell_fx("haste", x, "me"); float_txt(x, "+%d ініц." % s, Color("#ffd36b"))
-			add_log("Ініціатива ваших військ +%d на 3 раунди" % s, "me")
-			_skill_hit(_strongest(foes), 40 + 8 * k, "bolt", Color("#ffe27a"), "Блискавка ватажка"); Snd.sfx("spell")
+			add_log("Ініціатива ваших військ +%d%s на 3 раунди" % [s, (", атака +%d" % at) if at > 0 else ""], "me")
+			_skill_hit(_strongest(foes), roundi((40 + 8 * k) * (1.0 + 0.25 * G.skr("bs_b2"))), "bolt", Color("#ffe27a"), "Блискавка ватажка"); Snd.sfx("spell")
 		"vseslav":
-			var s := 2 + k / 6
+			var s: int = 2 + k / 6 + G.skr("bs_v1")
+			var dur: int = 3 + G.skr("bs_v2")
+			var hl: int = (20 + 4 * k) * G.skr("bs_v3")
 			for x in mine:
-				x.b_d += s; timed.append([x, "b_d", s, round_n + 3])
+				x.b_d += s; timed.append([x, "b_d", s, round_n + dur])
 				view.spell_fx("stone", x, "me"); float_txt(x, "+%d зах." % s, Color("#e6e6e6"))
-			add_log("Захист ваших військ +%d на 3 раунди" % s, "me"); Snd.sfx("buff")
+				if hl > 0:
+					var mx: int = x.n0 * x.hp_max()
+					if x.total() < mx: x.set_total(mini(mx, x.total() + hl)); float_txt(x, "+%d HP" % hl, Color("#8affa0"))
+			add_log("Захист ваших військ +%d на %d раунди%s" % [s, dur, (", лікування +%d" % hl) if hl > 0 else ""], "me"); Snd.sfx("buff")
 	check_end()
 
 func new_round() -> void:

@@ -102,6 +102,43 @@ func _show_menu() -> void:
 	cont_btn.disabled = not G.has_save(); load_btn.disabled = not G.has_save()
 	(cont_btn if G.has_save() else menu_pc.get_child(0).get_child(3)).grab_focus()
 	Snd.music("menu"); Engine.time_scale = 1.0
+	_cloud_check.call_deferred()
+
+# ---------- хмара: продовжити новішу гру з іншого пристрою ----------
+var cloud_btn: Button
+var _cloud_checked := false
+func _cloud_check() -> void:
+	if _cloud_checked or not Cloud.has_token() or not bool(Snd.cfg.get("cloud_check", true)) or not OS.get_cmdline_user_args().is_empty(): return
+	_cloud_checked = true
+	var r = await Cloud.list(self)
+	if typeof(r) != TYPE_ARRAY or not menu_pc.visible: return
+	var best: Dictionary = {}
+	for m in r:
+		var si := int(m.slot)
+		if si < 0: continue
+		if int(m.get("t", 0)) > Cloud.local_t(si) + 30 and int(m.get("t", 0)) > int(best.get("t", 0)): best = m
+	if best.is_empty(): return
+	if cloud_btn and is_instance_valid(cloud_btn): cloud_btn.queue_free()
+	var vb: VBoxContainer = menu_pc.get_child(0)
+	cloud_btn = _mbtn(vb, "Продовжити з хмари: рівень %d\n%s, %s" % [int(best.get("lvl", 1)), str(best.get("dev", "")), Cloud.when(int(best.get("t", 0)))], func():
+		var si := int(best.slot)
+		cloud_btn.text = "Завантажую з хмари…"
+		var e: String = await Cloud.download(self, si)
+		if e != "": cloud_btn.text = e; return
+		cloud_continue(si))
+	vb.move_child(cloud_btn, 2); cloud_btn.add_theme_font_size_override("font_size", 18); cloud_btn.custom_minimum_size = Vector2(0, 62)
+	cloud_btn.add_theme_color_override("font_color", Color("#9fd0ff")); cloud_btn.grab_focus()
+
+func cloud_continue(si: int) -> void:
+	if dlg and is_instance_valid(dlg): dlg.queue_free()
+	if cloud_btn and is_instance_valid(cloud_btn): cloud_btn.queue_free()
+	G.slot = si
+	_play(false, si)
+
+func _cloud_auto(now := false) -> void:
+	if not bool(Snd.cfg.get("cloud_auto", false)) or not Cloud.has_token() or not OS.get_cmdline_user_args().is_empty(): return
+	if not now and Time.get_ticks_msec() - _cloud_t < 180000: return
+	_cloud_t = Time.get_ticks_msec(); Cloud.upload(self)
 
 func _show_setup() -> void:
 	menu_pc.visible = false; setup_pc.visible = true
@@ -448,6 +485,7 @@ func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_WM_CLOSE_REQUEST]:
 		if map and is_instance_valid(map) and map.visible and not map.busy and G.slot >= 0 and OS.get_cmdline_user_args().is_empty():
 			G.save(); _asave_t = 0.0
+			if Time.get_ticks_msec() - _cloud_t > 20000: _cloud_auto(true)
 
 func _process(delta: float) -> void:
 	_menu_tick(delta)
@@ -459,8 +497,8 @@ func _process(delta: float) -> void:
 		_asave_t += delta
 		if _asave_t > 180.0 and map.visible and not map.busy:
 			_asave_t = 0.0; G.save()
-		if bool(Snd.cfg.get("cloud_auto", false)) and str(Snd.cfg.get("gh_token", "")) != "" and map.visible and Time.get_ticks_msec() - _cloud_t > 300000:
-			_cloud_t = Time.get_ticks_msec(); G.save(); Cloud.upload(self)
+		if map.visible and not map.busy and bool(Snd.cfg.get("cloud_auto", false)) and Time.get_ticks_msec() - _cloud_t > 180000:
+			G.save(); _cloud_auto()
 
 func _make_map() -> void:
 	_menu3d(false)
@@ -766,6 +804,7 @@ func _build_setup() -> void:
 		if a.begins_with("--bohtest="): _bohtest.call_deferred(int(a.split("=")[1]))
 	if "--speedtest" in OS.get_cmdline_user_args(): _speedtest.call_deferred()
 	if "--dpadtest" in OS.get_cmdline_user_args(): _dpadtest.call_deferred()
+	if "--treetest" in OS.get_cmdline_user_args(): _treetest.call_deferred()
 	if "--menushot" in OS.get_cmdline_user_args():
 		(func(): await get_tree().create_timer(3.0).timeout; await _snap("menu_logo"); get_tree().quit()).call_deferred()
 	if "--evoshot" in OS.get_cmdline_user_args():
@@ -1213,6 +1252,37 @@ func _dpadtest() -> void:
 		print("DPAD ", k, ": ", p0, " -> ", map.hero_pos); p0 = map.hero_pos
 	print("DPAD msaa ", get_viewport().msaa_3d)
 	await _snap("ultra_map")
+	get_tree().quit()
+
+# дерево бойової навички, зорі, хмара (без прогону боїв)
+func _treetest() -> void:
+	await get_tree().create_timer(0.3).timeout
+	G.slot = 1; G.new_game(); G.land = 0; G.hero_id = "zoryana"; G.lvl = 22
+	print("TREE bs_pts ", G.bs_pts(), " stars ", G.stars_total(), " atk0 ", G.bonus().atk, " lead0 ", G.bonus().lead)
+	for id in ["bs_z1", "bs_z1", "bs_z2", "bs_z2", "bs_z3", "bs_z3", "bs_z4", "bs_r1", "st_perun", "st_perun", "st_mokosh", "st_khors"]:
+		print("TREE learn ", id, " -> ", G.sk_learn(id))
+	print("TREE bs_pts ", G.bs_pts(), " star_pts ", G.star_pts(), " atk ", G.bonus().atk, " lead ", G.bonus().lead, " rounds ", G.hero_skill_rounds())
+	print("TREE ds ", G.sk_ds("st_lado", 2), " | ", G.sk_ds("bs_z2", 2))
+	G.save()
+	var jj = JSON.parse_string(FileAccess.get_file_as_string(G.SLOTS[1]))
+	print("TREE saved_at ", jj.get("saved_at", 0), " · Cloud.local_t ", Cloud.local_t(1), " · dev ", Cloud.dev_name(), " · when ", Cloud.when(Cloud.local_t(1)))
+	print("TREE cloud list without token: ", await Cloud.list(self))
+	_make_map(); await get_tree().create_timer(2.0).timeout; map._hide_panel()
+	map.open_skills(); map.skills_pc.tab = 4; map.skills_pc.sel = ""; map.skills_pc.refresh()
+	await get_tree().create_timer(0.5).timeout; await _snap("tree_skill")
+	map.skills_pc.tab = 5; map.skills_pc.sel = ""; map.skills_pc.refresh()
+	await get_tree().create_timer(0.5).timeout; await _snap("tree_stars")
+	map.skills_pc.visible = false
+	# навичка героя в бою: лише один виклик, без автобою
+	map.start_battle.emit("x:test", [["wolf", 20], ["xbow", 12], ["orc", 8]], "test"); await get_tree().create_timer(1.5).timeout
+	battle.hero_int = 6; battle._hero_skill()
+	await get_tree().create_timer(0.4).timeout
+	for l in battle.log_box.get_parsed_text().split("\n"):
+		if "залп" in l.to_lower() or "Залп" in l: print("TREE log ", l)
+	var dd := []
+	for u in battle.units: if u.side == "foe": dd.append("%s n=%d b_d=%d" % [u.t, u.count, u.b_d])
+	print("TREE foes ", dd)
+	var d := _dialog(); d.build_cloud(); await get_tree().create_timer(0.8).timeout; await _snap("cloud")
 	get_tree().quit()
 
 func _evoshot() -> void:
