@@ -162,7 +162,7 @@ func _start_tutor(i: int) -> void:
 	setup_box.get_parent().get_parent().visible = false; menu_bg.visible = false
 	_hero_stats(int(t[2])); battle.hb = {}; battle.ranks = {}; battle.weather = ""; battle.foe_hero = 0
 	battle.siege = t[6] == "siege"; battle.siege_def = false; battle.pet_t = ""; battle.map_mode = false; battle.view.set_banner(Color("#2a4fb0"), ""); battle.ally_t = ""; battle.fatigue = 0.0; battle.boss_mode = ""
-	battle.deploy_on = t[6] == "siege"; battle.mana_max = 30
+	battle.deploy_on = false; battle.mana_max = 30
 	battle.visible = true; battle.set_world(true)
 	Db.apply_biome(battle.view, t[5])
 	Snd.music("battle1")
@@ -603,7 +603,7 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 	else:
 		Snd.say("battle_start")
 	battle.boss_mode = (["abyss", "abyss", "ice", "sand"][clampi(G.camp, 0, 3)]) if key.ends_with(":boss") else ("wild" if key.contains(":wboss") and not key.contains(":night") else "")
-	battle.deploy_on = OS.get_cmdline_user_args().is_empty() and bool(Snd.cfg.get("deploy", true)) and not key.contains(":dunr")
+	battle.deploy_on = false   # розстановку військ перед боєм вимкнено
 	battle.start(G.army, st, title)
 	if "--botplay" in OS.get_cmdline_user_args(): battle._set_auto(true); Engine.time_scale = 8.0
 	Db.apply_biome(battle.view, map.biome)
@@ -764,6 +764,7 @@ func _build_setup() -> void:
 		_deploytest.call_deferred()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--bohtest="): _bohtest.call_deferred(int(a.split("=")[1]))
+	if "--speedtest" in OS.get_cmdline_user_args(): _speedtest.call_deferred()
 	if "--menushot" in OS.get_cmdline_user_args():
 		(func(): await get_tree().create_timer(3.0).timeout; await _snap("menu_logo"); get_tree().quit()).call_deferred()
 	if "--evoshot" in OS.get_cmdline_user_args():
@@ -1172,6 +1173,29 @@ func _bohtest(n: int) -> void:
 		if "Клич" in l or "Блискавка ватажка" in l or "Ініціатива" in l or "— Раунд" in l: lines.append(l)
 	print("BOH%d результат: %s · раундів %d" % [n + 1, battle.over, battle.round_n])
 	for l in lines: if not ("— Раунд" in l) or ("7" in l or "11" in l or "12" in l): print("BOH%d   %s" % [n + 1, l])
+	get_tree().quit()
+
+# кнопка швидкості: чи доходить дотик/клік до неї (великий інтерфейс Steam Deck)
+func _speedtest() -> void:
+	await get_tree().create_timer(0.3).timeout
+	G.slot = 1; G.new_game(); G.land = 0; Snd.cfg.bigui = true; Snd.cfg.speed = 1.0; Snd.changed.emit()
+	G.army = [["sword", 20], ["archer", 20]]
+	_make_map(); await get_tree().create_timer(2.0).timeout; map._hide_panel()
+	map.start_battle.emit("x:test", [["wolf", 10]], "test"); await get_tree().create_timer(2.5).timeout
+	var b: Button = battle.b_speed
+	var p: Vector2 = b.get_global_rect().get_center()
+	Input.warp_mouse(p); await get_tree().process_frame; await get_tree().process_frame
+	var hv := get_viewport().gui_get_hovered_control()
+	print("SPEED rect ", b.get_global_rect(), " visible ", b.is_visible_in_tree(), " hovered: ", hv, " ", hv.get_path() if hv else "")
+	for pr in [true, false]:
+		var ev := InputEventMouseButton.new(); ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = pr; ev.position = p; ev.global_position = p
+		Input.parse_input_event(ev); await get_tree().process_frame
+	await get_tree().create_timer(0.3).timeout
+	print("SPEED after click: ", Snd.cfg.speed, " time_scale ", Engine.time_scale, " text ", b.text)
+	var jb := InputEventJoypadButton.new(); jb.button_index = JOY_BUTTON_BACK; jb.pressed = true
+	Input.parse_input_event(jb); await get_tree().process_frame
+	print("SPEED after View button: ", Snd.cfg.speed, " · deploying: ", battle.deploying, " · deploy_on: ", battle.deploy_on)
+	await _snap("speed")
 	get_tree().quit()
 
 func _evoshot() -> void:

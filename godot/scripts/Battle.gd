@@ -152,7 +152,7 @@ func _build_ui() -> void:
 	b_pal.tooltip_text = "Навичка героя «Фортифікатор»: у першому раунді поставити частокіл перед стрільцями."
 	b_pal.pressed.connect(func(): place_palisade()); mv.add_child(b_pal)
 	b_speed = Button.new(); b_speed.custom_minimum_size = Vector2(90, 30); b_speed.add_theme_font_size_override("font_size", 14)
-	b_speed.tooltip_text = "Швидкість анімацій бою"; b_speed.pressed.connect(_cycle_speed); mv.add_child(b_speed); _speed_lbl()
+	b_speed.focus_mode = Control.FOCUS_NONE; b_speed.tooltip_text = "Швидкість бою (на Steam Deck — кнопка ⧉ View або натиск правого стіка)"; b_speed.pressed.connect(_cycle_speed); mv.add_child(b_speed); _speed_lbl()
 	b_tpl = Button.new(); b_tpl.custom_minimum_size = Vector2(150, 30); b_tpl.add_theme_font_size_override("font_size", 13); b_tpl.visible = false
 	b_tpl.tooltip_text = "Шаблони розстановки: клацніть, щоб застосувати наступний збережений шаблон"; b_tpl.pressed.connect(_tpl_next); mv.add_child(b_tpl)
 	b_tpl_save = Button.new(); b_tpl_save.custom_minimum_size = Vector2(150, 30); b_tpl_save.add_theme_font_size_override("font_size", 13); b_tpl_save.visible = false
@@ -178,10 +178,11 @@ func _build_ui() -> void:
 		spell_box.add_child(b)
 
 	log_box = RichTextLabel.new()
-	log_box.position = Vector2(818, 628); log_box.size = Vector2(436, 154)
+	log_box.position = Vector2(818, 628); log_box.size = Vector2(238, 154)   # не заходить під кнопку швидкості
 	log_box.bbcode_enabled = true; log_box.scroll_following = true
 	log_box.add_theme_font_size_override("normal_font_size", 14)
 	add_child(log_box)
+	move_child(mv, -1)   # панель мани й швидкості — поверх журналу
 
 	var side := VBoxContainer.new()
 	side.position = Vector2(1014, 18); side.size = Vector2(244, 580)
@@ -1315,7 +1316,7 @@ func _juice(big: bool) -> void:
 		var base := Engine.time_scale
 		Engine.time_scale = base * 0.35
 		await get_tree().create_timer(0.35, true, false, true).timeout
-		Engine.time_scale = base; _slowmo = false
+		Engine.time_scale = float(Snd.cfg.get("speed", base)) if not ("--autotest" in OS.get_cmdline_user_args()) else base; _slowmo = false
 
 func _win_rumble() -> void:
 	for i in 3:
@@ -1701,6 +1702,10 @@ func _input(e: InputEvent) -> void:
 				else: _on_wait()
 			JOY_BUTTON_LEFT_SHOULDER: _cycle_spell(-1)
 			JOY_BUTTON_RIGHT_SHOULDER: _cycle_spell(1)
+			JOY_BUTTON_BACK, JOY_BUTTON_RIGHT_STICK:
+				_cycle_speed(); Snd.rumble(0.2, 0.2, 0.06)
+				add_log("Швидкість бою ×%d" % int(Snd.cfg.speed), "")
+				get_viewport().set_input_as_handled()
 		refresh()
 	elif e is InputEventJoypadMotion and (e.axis == JOY_AXIS_TRIGGER_LEFT or e.axis == JOY_AXIS_TRIGGER_RIGHT):
 		if e.axis_value > 0.6 and not _trig:

@@ -178,7 +178,6 @@ func build_settings() -> void:
 	_text("[color=#9c917c]Окрема гучність запам'ятовується для кожного пристрою виводу: динаміків, навушників, Bluetooth. Перепризначити кнопки можна в Steam: кнопка ⊙ → Налаштування контролера. Щоб працювали гіроскоп і задні кнопки L4/R4/L5/R5, у Steam для гри має бути вимкнений «Steam Input», або налаштуйте їх там на потрібні дії.[/color]", 13)
 	_btn("Перевірка керування й звуку (Steam Deck)", func(): var d2 = get_script().new(); get_parent().add_child(d2); d2.build_padtest())
 	if not Snd.VOICE_OFF: _check("Субтитри до озвучки", "subs")
-	_check("Розстановка загонів перед боєм", "deploy")
 	var kc := CheckBox.new(); kc.text = "Дитячий режим: великий шрифт, без розстановки"; kc.button_pressed = bool(Snd.cfg.get("kid", false)); box.add_child(kc)
 	kc.toggled.connect(func(v): Snd.cfg.kid = v; Snd.cfg.bigfont = v or bool(Snd.cfg.get("bigfont", false)); Snd.cfg.deploy = not v; Snd.save_cfg(); Snd.changed.emit())
 	_check("Погода й ефекти на карті", "weather")
