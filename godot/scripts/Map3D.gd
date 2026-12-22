@@ -1335,31 +1335,49 @@ func _process(delta: float) -> void:
 	var dirs := {"l": [JOY_BUTTON_DPAD_LEFT, JOY_AXIS_LEFT_X, -1], "r": [JOY_BUTTON_DPAD_RIGHT, JOY_AXIS_LEFT_X, 1], "u": [JOY_BUTTON_DPAD_UP, JOY_AXIS_LEFT_Y, -1], "d": [JOY_BUTTON_DPAD_DOWN, JOY_AXIS_LEFT_Y, 1]}
 	for k in dirs:
 		var dd: Array = dirs[k]
-		var on: bool = Snd.joy_btn(dd[0]) or Snd.joy_axis(dd[1]) * dd[2] > 0.5
+		var pad: bool = Snd.joy_btn(dd[0])
+		var on: bool = pad or Snd.joy_axis(dd[1]) * dd[2] > 0.5
 		if not on:
 			_rep.erase(k); continue
 		var t := Time.get_ticks_msec()
-		if not _rep.has(k) or t >= _rep[k]:
+		if pad:
+			# хрестовина: герой одразу йде на сусідню клітинку в цьому напрямку (без кнопки дії)
+			if not busy and (not _rep.has(k) or t >= _rep[k]):
+				_rep[k] = t + (60 if _dpad_step(k) else 450)
+		elif not _rep.has(k) or t >= _rep[k]:
 			_rep[k] = t + (260 if not _rep.has(k) else 120)
 			_move_cursor(k)
 var _rep := {}
 
-func _move_cursor(k: String) -> void:
-	cursor_on = true
+func _dir_nbr(from: Vector2i, k: String) -> Vector2i:
 	# напрямок — відносно камери: «вгору» на хрестовині = вглиб екрана, хоч як повернута камера
 	var y := deg_to_rad(yaw)
 	var fwd := Vector3(-sin(y), 0, -cos(y)); var rgt := Vector3(cos(y), 0, -sin(y))
 	var want: Vector3 = {"u": fwd, "d": -fwd, "l": -rgt, "r": rgt}[k]
-	var best := cursor; var bd := -2.0
+	var best := from; var bd := -2.0
 	for i in 6:
-		var n := nbr(cursor, i)
+		var n := nbr(from, i)
 		if n.x < 0 or n.y < 0 or n.x >= MW or n.y >= MH: continue
-		var off := hex_pos(n) - hex_pos(cursor); off.y = 0
+		var off := hex_pos(n) - hex_pos(from); off.y = 0
 		var dt := off.normalized().dot(want)
 		if dt > bd: bd = dt; best = n
-	cursor = best
+	return best
+
+func _move_cursor(k: String) -> void:
+	cursor_on = true
+	cursor = _dir_nbr(cursor, k)
 	_preview(cursor)
 	refresh()
+
+func _dpad_step(k: String) -> bool:
+	if busy or panel.visible or castle_open() or hero_open() or overview_open() or panels_open() or popup_open() or shop_open() or photo: return false
+	var n := _dir_nbr(hero_pos, k)
+	if n == hero_pos: return false
+	cursor_on = true; cursor = n
+	if find_path(hero_pos, n).size() != 1:
+		_preview(cursor); refresh(); _hint("Туди не пройти."); return false
+	go_to(n)
+	return true
 
 # ---------- пошук шляху героя ----------
 func find_path(a: Vector2i, b: Vector2i) -> Array:

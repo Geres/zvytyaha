@@ -150,15 +150,15 @@ func build_settings() -> void:
 	_slider("Швидкість анімацій бою", "speed", 0.5, 3.0, 0.25)
 	var qh := HBoxContainer.new(); qh.add_theme_constant_override("separation", 6); box.add_child(qh)
 	var ql := Label.new(); ql.text = "Якість графіки:"; ql.custom_minimum_size = Vector2(220, 0); qh.add_child(ql)
-	for qi in 3:
+	for qi in 4:
 		var qb: Button = _btn(Snd.QUALITY_N[qi], func():
 			Snd.cfg.quality = qi
 			if qi == 0: Snd.cfg.shadows = false
 			Snd.save_cfg(); Snd.apply(); Snd.changed.emit(); _rebuild(func(): build_settings()), qh)
 		qb.toggle_mode = true; qb.button_pressed = int(Snd.cfg.get("quality", 2)) == qi; qb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_text("[color=#9c917c]Низька — найплавніше на слабкому планшеті й у браузері; висока — найчіткіша картинка.[/color]", 13)
+	_text("[color=#9c917c]Низька — найплавніше на слабкому планшеті й у браузері; ультра — найчіткіша картинка (згладжування 4×, чіткі тіні; на Steam Deck увімкнено за замовчуванням).[/color]", 13)
 	_check("Повний екран", "fullscreen")
-	_check("Тіні (вимкніть на Steam Deck для плавності)", "shadows")
+	_check("Тіні", "shadows")
 	_check("Економія батареї: завжди 30 кадрів/с", "eco")
 	_check("Мінікарта", "minimap")
 	_check("Великий шрифт (зручно дітям і на маленькому екрані)", "bigfont")

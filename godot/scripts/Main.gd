@@ -765,6 +765,7 @@ func _build_setup() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--bohtest="): _bohtest.call_deferred(int(a.split("=")[1]))
 	if "--speedtest" in OS.get_cmdline_user_args(): _speedtest.call_deferred()
+	if "--dpadtest" in OS.get_cmdline_user_args(): _dpadtest.call_deferred()
 	if "--menushot" in OS.get_cmdline_user_args():
 		(func(): await get_tree().create_timer(3.0).timeout; await _snap("menu_logo"); get_tree().quit()).call_deferred()
 	if "--evoshot" in OS.get_cmdline_user_args():
@@ -1196,6 +1197,22 @@ func _speedtest() -> void:
 	Input.parse_input_event(jb); await get_tree().process_frame
 	print("SPEED after View button: ", Snd.cfg.speed, " · deploying: ", battle.deploying, " · deploy_on: ", battle.deploy_on)
 	await _snap("speed")
+	get_tree().quit()
+
+# хрестовина на карті: герой іде одразу; заодно знімок якості «Ультра»
+func _dpadtest() -> void:
+	await get_tree().create_timer(0.3).timeout
+	G.slot = 1; G.new_game(); G.land = 0; Snd.cfg.quality = 3; Snd.cfg.shadows = true; Snd.apply(); Snd.changed.emit()
+	_make_map(); await get_tree().create_timer(2.5).timeout; map._hide_panel()
+	var p0: Vector2i = map.hero_pos
+	for k in [JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_UP]:
+		var jb := InputEventJoypadButton.new(); jb.button_index = k; jb.pressed = true; Input.parse_input_event(jb)
+		await get_tree().create_timer(1.6).timeout
+		jb = InputEventJoypadButton.new(); jb.button_index = k; jb.pressed = false; Input.parse_input_event(jb)
+		await get_tree().create_timer(1.2).timeout
+		print("DPAD ", k, ": ", p0, " -> ", map.hero_pos); p0 = map.hero_pos
+	print("DPAD msaa ", get_viewport().msaa_3d)
+	await _snap("ultra_map")
 	get_tree().quit()
 
 func _evoshot() -> void:

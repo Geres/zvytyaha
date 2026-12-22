@@ -7,7 +7,7 @@ const SFX := "res://assets/audio/sfx/"
 
 signal changed
 signal subtitle(text: String)   # поточна репліка озвучки ("" — сховати)
-var cfg := {"music": 0.6, "sfx": 0.8, "speed": 1.0, "fullscreen": true, "shadows": true, "minimap": true, "weather": true, "tips": true, "eco": false, "fastwalk": false, "fog": true, "voice": 0.9, "subs": true, "bigfont": false, "fps": false, "keys": {}, "gh_token": "", "gist": "", "quality": 2, "cloud_auto": false, "deploy": true, "kid": false, "rumble": true, "gyro": false, "gyro_sens": 1.0, "bigui": false, "power_auto": true, "duck": true, "dev_vol": {}}
+var cfg := {"music": 0.6, "sfx": 0.8, "speed": 1.0, "fullscreen": true, "shadows": true, "minimap": true, "weather": true, "tips": true, "eco": false, "fastwalk": false, "fog": true, "voice": 0.9, "subs": true, "bigfont": false, "fps": false, "keys": {}, "gh_token": "", "gist": "", "quality": 2, "cloud_auto": false, "deploy": true, "kid": false, "rumble": true, "gyro": false, "gyro_sens": 1.0, "bigui": false, "power_auto": true, "duck": true, "dev_vol": {}, "deck_q3": false}
 var _a: AudioStreamPlayer
 var _b: AudioStreamPlayer
 var _cur := ""
@@ -33,6 +33,9 @@ func _ready() -> void:
 	if OS.has_feature("web") or OS.has_feature("mobile"):
 		cfg.quality = 1; cfg.shadows = false
 	load_cfg()
+	# Steam Deck: один раз переводимо на «Ультра» з тінями — кращу картинку (кадри тримає авто-режим живлення)
+	if (OS.get_environment("SteamDeck") == "1" or OS.get_environment("SteamOS") != "") and not bool(cfg.get("deck_q3", false)):
+		cfg.quality = 3; cfg.shadows = true; cfg.deck_q3 = true; save_cfg()
 	_a = AudioStreamPlayer.new(); add_child(_a)
 	_b = AudioStreamPlayer.new(); add_child(_b)
 	_stinger = AudioStreamPlayer.new(); add_child(_stinger)
@@ -74,14 +77,16 @@ func load_cfg() -> void:
 		if cfg.has(k): cfg[k] = j[k]
 
 ## Якість графіки: 0 — низька (швидко на слабкому планшеті), 1 — середня, 2 — висока.
-const QUALITY_N := ["Низька", "Середня", "Висока"]
+const QUALITY_N := ["Низька", "Середня", "Висока", "Ультра"]
 func _apply_quality() -> void:
 	if _headless() or not is_inside_tree(): return
 	var q := int(cfg.get("quality", 2))
 	var vp := get_viewport()
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-	vp.scaling_3d_scale = [0.6, 0.8, 1.0][clampi(q, 0, 2)]
-	vp.msaa_3d = Viewport.MSAA_2X if q >= 2 else Viewport.MSAA_DISABLED
+	vp.scaling_3d_scale = [0.6, 0.8, 1.0, 1.0][clampi(q, 0, 3)]
+	# ультра: згладжування країв 4× і чіткіші тіні
+	vp.msaa_3d = Viewport.MSAA_4X if q >= 3 else (Viewport.MSAA_2X if q >= 2 else Viewport.MSAA_DISABLED)
+	RenderingServer.directional_shadow_atlas_set_size(4096 if q >= 3 else 2048, true)
 	if q == 0: cfg.shadows = false
 
 func save_cfg() -> void:
