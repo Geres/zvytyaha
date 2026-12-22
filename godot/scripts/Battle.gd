@@ -895,7 +895,7 @@ func _hero_skill() -> void:
 			add_log("Ворожі загони уповільнені на %d на 3 раунди" % s, "me"); Snd.sfx("buff")
 		"zoryana":
 			for x in foes:
-				_skill_hit(x, 20 + 5 * k, "s_strike", Color("#ffe2a0"), "Залп стріл")
+				_skill_hit(x, 50 + 20 * k, "s_strike", Color("#ffe2a0"), "Залп стріл")
 			Snd.sfx("spell")
 		"bohdana":
 			var s := 1 + k / 8
