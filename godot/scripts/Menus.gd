@@ -90,7 +90,7 @@ func _upd_ng() -> void:
 	for k in _hero_btns: _hero_btns[k].button_pressed = k == _hero
 	for i in 4: _diff_btns[[3, 0, 1, 2].find(i)].button_pressed = i == _diff
 	var dd: String = ["Вороги слабші на 30%. Для знайомства з грою.", "Збалансована гра.", "Вороги сильніші на 35%. Для досвідчених полководців.", "Для дітей: вороги вдвічі слабші, у налаштуваннях можна ввімкнути великий шрифт."][_diff]
-	_ds.text = "[b][color=#e8c77a]%s.[/color][/b] %s [i]%s[/i]\n" % [G.HEROES[_hero].n, G.HEROES[_hero].bio, G.HEROES[_hero].ab] + "[b][color=#e8c77a]%s.[/color][/b] %s\n[b][color=#e8c77a]%s.[/color][/b] %s\n[color=#9c917c]Сила ворогів також зростає, коли рівень героя випереджає землю.[/color]" % [G.CLASSES[_cls].n, G.CLASSES[_cls].ds, G.DIFF_N[_diff], dd]
+	_ds.text = "[b][color=#e8c77a]%s.[/color][/b] %s [i]%s[/i]\n" % [G.HEROES[_hero].n, G.HEROES[_hero].bio, G.HEROES[_hero].ab + ("\n[color=#9fd0ff]" + G.hero_skill_text(_hero) + "[/color]" if G.hero_skill_text(_hero) != "" else "")] + "[b][color=#e8c77a]%s.[/color][/b] %s\n[b][color=#e8c77a]%s.[/color][/b] %s\n[color=#9c917c]Сила ворогів також зростає, коли рівень героя випереджає землю.[/color]" % [G.CLASSES[_cls].n, G.CLASSES[_cls].ds, G.DIFF_N[_diff], dd]
 
 # ---------- слоти ----------
 func build_slots(saving: bool) -> void:

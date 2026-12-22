@@ -16,6 +16,7 @@ var shots := 0
 var b_sp := 0
 var b_d := 0
 var b_a := 0
+var b_i := 0       # тимчасова ініціатива (навичка героя)
 var pet := false
 var ret := false
 var def := false

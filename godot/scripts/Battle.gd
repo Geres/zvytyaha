@@ -39,6 +39,7 @@ var cmd_t := []            # загони з командирами-супутн
 var ally_t := ""           # союзний загін дружньої раси
 var ally_n := 0
 var palisade_n := 0
+var timed := []     # тимчасові ефекти навичок героя: [загін, поле, величина, раунд закінчення]
 var b_pal: Button
 var flipped := false
 var pet_t := ""            # тварина-компаньйон героя
@@ -282,7 +283,7 @@ func spd(u: BUnit) -> int:
 	return maxi(1, int(U(u).sp) + u.b_sp + (int(hb.get("spd", 0)) if u.side == "me" else 0))
 
 func ini(u: BUnit) -> int:
-	return int(U(u).init) + (int(hb.get("init", 0)) if u.side == "me" else 0)
+	return int(U(u).init) + u.b_i + (int(hb.get("init", 0)) if u.side == "me" else 0)
 
 func me_b(u: BUnit, k: String, d = 0):
 	return hb.get(k, d) if u.side == "me" else d
@@ -537,7 +538,7 @@ func start(my_army: Array, foe_st: Array, title: String) -> void:
 		units.append(BUnit.new(st[0], "foe", Db.FSLOT[i][0], Db.FSLOT[i][1], int(st[1])))
 		i += 1
 	_gen_terrain()
-	act_used = {}; act_on = {}; palisade_n = 0
+	act_used = {}; act_on = {}; palisade_n = 0; timed = []
 	if fatigue >= 60:
 		for u in units: if u.side == "me" and u.t != "captain": u.mor = maxi(-2, u.mor - 1)
 	if view.has_method("set_weather"): view.set_weather(weather)
@@ -835,9 +836,85 @@ func place_palisade() -> void:
 			view.set_walls([v]); Snd.sfx("metal")
 			add_log("Герой ставить частокіл", "me"); refresh(); return
 
+# ---------- автоматичний частокіл і навички героя на початку раунду ----------
+func _timed_tick() -> void:
+	var keep := []
+	for e in timed:
+		if round_n >= int(e[3]):
+			var u: BUnit = e[0]; u.set(e[1], int(u.get(e[1])) - int(e[2]))
+		else: keep.append(e)
+	timed = keep
+
+func _round_start() -> void:
+	if hotseat or replaying or over != "": return
+	if round_n == 1 and int(hb.get("palis", 0)) > 0: _auto_palisade()
+	if round_n in G.HERO_SKILL_ROUNDS: _hero_skill()
+
+func _auto_palisade() -> void:
+	var rows := []
+	for u in units:
+		if u.side == "me" and u.count > 0 and int(U(u).shots) > 0 and not rows.has(u.r): rows.append(u.r)
+	if rows.is_empty(): rows = [3]
+	var put := []
+	for r0 in rows.slice(0, 3):
+		var v := Vector2i(2, r0)
+		if r0 >= 0 and r0 < RW and at(v.x, v.y) == null and not is_rock(v.x, v.y) and not xrocks.has(v):
+			xrocks[v] = true; put.append(v)
+	if put.size():
+		view.set_walls(put); Snd.sfx("metal")
+		add_log("Перед стрільцями з'явився частокіл (%d)" % put.size(), "me")
+
+func _strongest(pool: Array) -> BUnit:
+	var best: BUnit = null; var bv := -1.0
+	for x in pool:
+		var v: float = float(x.total()) * (1.0 + float(U(x).a) / 10.0)
+		if v > bv: bv = v; best = x
+	return best
+
+func _skill_hit(t: BUnit, dmg: int, fx: String, col: Color, what: String) -> void:
+	view.spell_fx(fx, t, "me"); fx_boom(t, col); var b: int = t.count
+	float_txt(t, "−%d" % dmg, col); t.set_total(t.total() - dmg)
+	add_log("%s вражає %s: загинуло %d%s" % [what, t.name().to_lower(), b - t.count, "" if t.count else ". Загін знищено!"], "me")
+
+func _hero_skill() -> void:
+	var hid: String = str(G.hero_id)
+	if not G.HERO_SKILL.has(hid): return
+	var k: int = hero_int
+	var nm: String = G.HERO_SKILL[hid].n
+	var foes: Array = units.filter(func(x): return x.side == "foe" and x.count > 0 and not x.has("struct"))
+	var mine: Array = units.filter(func(x): return x.side == "me" and x.count > 0 and not x.has("struct"))
+	if foes.is_empty(): return
+	add_log("[b]%s[/b] (раунд %d)" % [nm, round_n], "me")
+	match hid:
+		"ratybor":
+			var s := mini(3, 1 + k / 10)
+			for x in foes:
+				x.b_sp -= s; timed.append([x, "b_sp", -s, round_n + 3])
+				view.spell_fx("slow", x, "me"); float_txt(x, "−%d шв." % s, Color("#a0a0ff"))
+			add_log("Ворожі загони уповільнені на %d на 3 раунди" % s, "me"); Snd.sfx("buff")
+		"zoryana":
+			var rng: Array = foes.filter(func(x): return int(U(x).shots) > 0)
+			_skill_hit(_strongest(rng if rng.size() else foes), 50 + 10 * k, "s_strike", Color("#ffe2a0"), "Влучний постріл"); Snd.sfx("spell")
+		"bohdana":
+			var s := 1 + k / 8
+			for x in mine:
+				x.b_i += s; timed.append([x, "b_i", s, round_n + 3])
+				view.spell_fx("haste", x, "me"); float_txt(x, "+%d ініц." % s, Color("#ffd36b"))
+			add_log("Ініціатива ваших військ +%d на 3 раунди" % s, "me")
+			_skill_hit(_strongest(foes), 40 + 8 * k, "bolt", Color("#ffe27a"), "Блискавка ватажка"); Snd.sfx("spell")
+		"vseslav":
+			var s := 2 + k / 6
+			for x in mine:
+				x.b_d += s; timed.append([x, "b_d", s, round_n + 3])
+				view.spell_fx("stone", x, "me"); float_txt(x, "+%d зах." % s, Color("#e6e6e6"))
+			add_log("Захист ваших військ +%d на 3 раунди" % s, "me"); Snd.sfx("buff")
+	check_end()
+
 func new_round() -> void:
 	_foe_hero_cast()
 	_weather_shift()
+	_timed_tick()
+	_round_start()
 	order.clear()
 	for u in units:
 		if u.count > 0:
@@ -1726,7 +1803,7 @@ func refresh() -> void:
 	mana_bar.max_value = maxi(1, mana_max); mana_bar.value = mana
 	rage_lbl.visible = G.spirit > 0; rage_bar.visible = G.spirit > 0
 	rage_lbl.text = "Ярість %d / 100 · шкатулка %d" % [rage, G.spirit]; rage_bar.value = rage
-	b_pal.visible = round_n == 1 and palisade_n < int(hb.get("palis", 0)) and not hotseat
+	b_pal.visible = false   # частокіл тепер ставиться сам
 	b_pal.text = "Частокіл (%d)" % (int(hb.get("palis", 0)) - palisade_n)
 	for b in spell_box.get_children():
 		var sp := _spell(b.get_meta("id"))
