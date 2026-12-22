@@ -759,6 +759,8 @@ func _build_setup() -> void:
 		_castleshot.call_deferred()
 	if "--padshot" in OS.get_cmdline_user_args():
 		_padshot.call_deferred()
+	if "--evoshot" in OS.get_cmdline_user_args():
+		_evoshot.call_deferred()
 	if "--prodshot" in OS.get_cmdline_user_args():
 		_prodshot.call_deferred()
 	if "--runeshot" in OS.get_cmdline_user_args():
@@ -1115,6 +1117,27 @@ func _decktest() -> void:
 			for b in n.get_children(): if b is BaseButton and (b as BaseButton).button_pressed: cur = b.text
 	print("DECK tab after R1: ", cur)
 	await _snap("deck_tab")
+	get_tree().quit()
+
+func _evoshot() -> void:
+	await get_tree().create_timer(0.3).timeout
+	G.slot = 1; G.new_game(); G.land = 0; G.gold = 20000; G.lead = 2000
+	G.army = [["archer", 20], ["knight", 6], ["sword", 20]]
+	G.ux = {"archer": 4400, "knight": 4400, "sword": 900}
+	_make_map(); await get_tree().create_timer(2.0).timeout; map._hide_panel()
+	map.open_army(); await get_tree().create_timer(0.4).timeout; await _snap("evo_army0")
+	print("EVO ", G.evolve(0), " gold ", G.gold)
+	G.ux["archer_e1"] = 4400
+	print("EVO ", G.evolve(0), " | ", G.evolve(1), " gold ", G.gold, " army ", G.army)
+	map.army_pc.refresh(); await get_tree().create_timer(0.3).timeout; await _snap("evo_army1")
+	map.army_pc.visible = false
+	map.start_battle.emit("x:test", [["wolf", 20], ["archer_e2", 30]], "test"); await get_tree().create_timer(3.5).timeout
+	var foes := []; var mine := []
+	for u in battle.units:
+		if u.side == "foe": foes.append(u.t)
+		else: mine.append(u.name())
+	print("EVO battle mine ", mine, " foes ", foes)
+	await _snap("evo_battle")
 	get_tree().quit()
 
 func _prodshot() -> void:

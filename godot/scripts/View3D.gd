@@ -269,6 +269,12 @@ func _model(t: String) -> Dictionary:
 		if t in ["porcupine_king", "wolf_alpha", "eagle_storm", "bear_great"]:
 			sp0.len = float(sp0.get("len", 1.45)) * 1.3; sp0.evo = true   # еволюціонований звір — більший і з золотим сяйвом
 		if t == "porcupine_king": sp0.qgold = true
+		var stg := int(Db.U.get(t, {}).get("stage", 0))
+		if stg == 2:   # елітний загін: більший і з золотим сяйвом
+			sp0.evo = true
+			if sp0.has("len"): sp0.len = float(sp0.len) * 1.15
+			if sp0.has("scale"): sp0.scale = float(sp0.scale) * 1.12
+		elif stg == 1 and sp0.has("scale"): sp0.scale = float(sp0.scale) * 1.05
 		return sp0
 	var u: Dictionary = Db.U[t]
 	var arch: String = u.get("arch", "man")
@@ -637,6 +643,19 @@ func _find_all(n: Node, cls: String, out: Array) -> void:
 		_find_all(ch, cls, out)
 
 func _make_model(spec: Dictionary) -> Node3D:
+	var m := _make_model_raw(spec)
+	if spec.get("evo", false) and not spec.get("beast", false) and m:
+		m.add_child(_evo_ring())
+	return m
+
+func _evo_ring() -> MeshInstance3D:
+	var ring := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.42; tm.outer_radius = 0.5; ring.mesh = tm
+	var rm := StandardMaterial3D.new(); rm.albedo_color = Color("#ffd24a"); rm.emission_enabled = true; rm.emission = Color("#ffb020"); rm.emission_energy_multiplier = 1.6
+	rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; tm.material = rm
+	ring.position.y = 0.05
+	return ring
+
+func _make_model_raw(spec: Dictionary) -> Node3D:
 	if spec.get("beast", false):
 		return _beast(spec)
 	if spec.has("siege"):

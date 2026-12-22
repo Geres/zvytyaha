@@ -40,11 +40,27 @@ func _ready() -> void:
 		var tr := int(ITEMS.items[id].tier)
 		if tr < 4 and not ITEMS.items[id].get("boss", false): GEN[tr].append(id)
 	FIG = JSON.parse_string(FileAccess.get_file_as_string("res://data/figs.json"))
+	_evo_alias()
 
 ## нові елітні загони показуються моделлю й портретом схожого загону (з іншим відтінком)
-const ALIAS := {"porcupine": ["panther", "#7a5434"], "porcupine_king": ["panther", "#7a5434"], "wolf_alpha": ["wolf", "#f0f0ff"], "eagle_storm": ["eagle", "#8ab0ff"], "bear_great": ["bear", "#5a3a20"], "lionguard": ["royalguard", "#ffe08a"], "moonarcher": ["ranger", "#b8c8ff"], "anvilguard": ["dwarf", "#c8c8d0"], "orcjugger": ["troll", "#c09070"],
+var ALIAS := {"porcupine": ["panther", "#7a5434"], "porcupine_king": ["panther", "#7a5434"], "wolf_alpha": ["wolf", "#f0f0ff"], "eagle_storm": ["eagle", "#8ab0ff"], "bear_great": ["bear", "#5a3a20"], "lionguard": ["royalguard", "#ffe08a"], "moonarcher": ["ranger", "#b8c8ff"], "anvilguard": ["dwarf", "#c8c8d0"], "orcjugger": ["troll", "#c09070"],
 	"bonedragon": ["dragon", "#f0ead8"], "archdevil": ["pitlord", "#ff9090"], "frostwitch": ["shaman", "#d0f0ff"], "kingbasilisk": ["basilisk", "#c0e090"],
 	"ram": ["flamecannon", "#a07850"], "catapult": ["ballista", "#d0b080"]}
+## загони лише для героя: звірі-компаньйони та еволюції (Просунуті ★, Елітні ★★)
+func player_only(t: String) -> bool:
+	return U.has(t) and (bool(U[t].get("pet", false)) or bool(U[t].get("evo_only", false)))
+
+## вигляд еволюцій: модель базового загону, просунуті — сріблястий відтінок, елітні — золотий
+func _evo_alias() -> void:
+	for t in U:
+		var st := int(U[t].get("stage", 0))
+		if st == 0: continue
+		var root := str(U[t].get("root", ""))
+		var base := root; var tint := Color("#e4ecff") if st == 1 else Color("#ffd27a")
+		if ALIAS.has(root):
+			base = str(ALIAS[root][0]); tint = Color(str(ALIAS[root][1])).lerp(tint, 0.5)
+		ALIAS[t] = [base, "#" + tint.to_html(false)]
+
 func look_of(t: String) -> String:
 	return str(ALIAS[t][0]) if ALIAS.has(t) else t
 

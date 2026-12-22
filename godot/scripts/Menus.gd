@@ -279,7 +279,7 @@ func build_journal(map, tab := "q") -> void:
 			var races := {}
 			for t in Db.U:
 				var r := str(Db.U[t].race)
-				if r == "hero" or Db.has_ab(t, "struct") or bool(Db.U[t].get("pet", false)): continue
+				if r == "hero" or Db.has_ab(t, "struct") or Db.player_only(t): continue
 				if not races.has(r): races[r] = []
 				races[r].append(t)
 			for r in races:

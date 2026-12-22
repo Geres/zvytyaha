@@ -104,8 +104,9 @@ var visited := {0: true}
 var from_land := -1
 var ux := {}                  # тип -> досвід загону (ранг зберігається назавжди)
 var gar := {}                 # земля -> [[тип, кількість], ...] гарнізон замку, до 5 загонів
-const RANKS := [["Новобранці", 0], ["Бійці", 150], ["Ветерани", 400], ["Еліта", 900], ["Чемпіони", 1800], ["Герої", 3200],
-	["Майстри", 5200], ["Лорди війни", 8000], ["Безсмертні", 12000], ["Легенди", 18000]]
+## рівні загону 1–10 (досвід на тип загону); на 10-му — еволюція
+const RANKS := [["Новобранці", 0], ["Бійці", 80], ["Ветерани", 200], ["Еліта", 400], ["Чемпіони", 700], ["Герої", 1100],
+	["Майстри", 1600], ["Лорди війни", 2300], ["Безсмертні", 3200], ["Легенди", 4400]]
 const ROM := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
 
 func rank_of(t: String) -> int:
@@ -119,6 +120,33 @@ func rank_bonus(r: int) -> String:
 
 func train_cost(t: String, n: int) -> int:
 	return maxi(60, int(round(n * int(Db.U[t].price) * 0.25)))
+
+# ---------- еволюція загонів: Базовий → Просунутий ★ → Елітний ★★ ----------
+func can_evolve(t: String) -> bool:
+	return Db.U.has(t) and Db.U[t].has("evo") and rank_of(t) >= RANKS.size() - 1
+
+func evo_cost(t: String, n: int) -> int:
+	var root: String = str(Db.U[t].get("root", t))
+	var st := int(Db.U[t].get("stage", 0))
+	return maxi(100, int(Db.U[root].price) * n * (1 if st == 0 else 2))
+
+## перетворити загон армії на наступну стадію; повертає повідомлення або "" якщо не можна
+func evolve(i: int) -> String:
+	if i < 0 or i >= army.size(): return ""
+	var t: String = army[i][0]; var n: int = army[i][1]
+	if not can_evolve(t): return ""
+	var c := evo_cost(t, n)
+	if gold < c: return "Не вистачає золота: потрібно %d." % c
+	var nt: String = Db.U[t].evo
+	gold -= c
+	# якщо такий загін уже є — об'єднуємо
+	for j in army.size():
+		if j != i and army[j][0] == nt:
+			army[j][1] = int(army[j][1]) + n; army.remove_at(i)
+			return "Еволюція! %s стали «%s» і приєдналися до свого загону." % [Db.U[t].n, Db.U[nt].n]
+	army[i] = [nt, n]
+	var ul := str(Db.U[nt].get("ult", ""))
+	return "Еволюція! %s стали «%s»%s" % [Db.U[t].n, Db.U[nt].n, (". Ультимативна навичка: %s!" % Db.ABL[ul][0]) if ul != "" and Db.ABL.has(ul) else "!"]
 
 func ranks() -> Dictionary:
 	var d := {}
@@ -527,7 +555,7 @@ const RECIPES := [
 func card_add(types: Array) -> Array:
 	var got := []
 	for t in types:
-		if Db.U.has(t) and not cards.has(t) and str(Db.U[t].race) != "hero" and not Db.has_ab(t, "struct") and not bool(Db.U[t].get("pet", false)):
+		if Db.U.has(t) and not cards.has(t) and str(Db.U[t].race) != "hero" and not Db.has_ab(t, "struct") and not Db.player_only(t):
 			cards[t] = true; got.append(str(Db.U[t].n))
 	return got
 
@@ -535,7 +563,7 @@ func card_sets() -> Array:
 	var by := {}
 	for t in Db.U:
 		var r := str(Db.U[t].race)
-		if r in ["hero"] or Db.has_ab(t, "struct") or bool(Db.U[t].get("pet", false)): continue
+		if r in ["hero"] or Db.has_ab(t, "struct") or Db.player_only(t): continue
 		if not by.has(r): by[r] = [0, 0]
 		by[r][1] += 1
 		if cards.has(t): by[r][0] += 1

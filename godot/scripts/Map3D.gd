@@ -2523,7 +2523,7 @@ func battle_done(key: String, res: String, survivors: Array) -> void:
 		var newc := G.card_add(g.st.map(func(x): return x[0]))
 		if newc.size() > 0: msg += " Нові карти в колекції: %s (+3 лідерства кожна)." % ", ".join(newc)
 		var hides := 0
-		for a in g.st: if Db.U.has(a[0]) and str(Db.U[a[0]].race) in ["beast", "dragon"] and not bool(Db.U[a[0]].get("pet", false)): hides += 1 + int(a[1]) / 15
+		for a in g.st: if Db.U.has(a[0]) and str(Db.U[a[0]].race) in ["beast", "dragon"] and not Db.player_only(a[0]): hides += 1 + int(a[1]) / 15
 		if hides > 0: G.res_add("hide", mini(hides, 6)); msg += " Зібрано шкур: %d." % mini(hides, 6)
 		G.stats.wins = int(G.stats.get("wins", 0)) + 1; G.stats.kills = int(G.stats.get("kills", 0)) + last_killed
 		var lvl0 := G.lvl

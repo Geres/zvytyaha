@@ -69,14 +69,31 @@ func refresh() -> void:
 			int(u.hp), a, d, roundi(int(u.dmg[0]) * dm), roundi(int(u.dmg[1]) * dm), spd, ini, (" · постріли [b]%d[/b]" % shots) if shots > 0 else ""]
 		txt += "[color=#9c917c]%s · загін б’є приблизно на %d–%d[/color]   %s" % [Db.race_name(u.race), roundi(int(u.dmg[0]) * dm * n), roundi(int(u.dmg[1]) * dm * n), Db.abl_bb(t)]
 		var ii := i
-		_row(Db.fig_tex(t, "me"), txt, [["▲", func(): _move(ii, -1), i == 0], ["▼", func(): _move(ii, 1), i == G.army.size() - 1],
-			["Розпустити", func(): _dismiss(ii), G.army.size() <= 1, 130]])
+		var stg := int(u.get("stage", 0))
+		if u.has("evo"):
+			var nu: Dictionary = Db.U[u.evo]
+			if G.can_evolve(t):
+				txt += "\n[color=#ffd24a][b]Готові до еволюції![/b] → %s (%s): здоров’я %d, атака %d, захист %d%s · %d золота[/color]" % [nu.n, "Просунуті" if stg == 0 else "Елітні", int(nu.hp), int(nu.a), int(nu.d), (", навичка «%s»" % Db.ABL[nu.ult][0]) if nu.has("ult") else "", G.evo_cost(t, n)]
+			else:
+				txt += "\n[color=#9c917c]Еволюція на 10-му рівні → %s[/color]" % nu.n
+		var btns := [["▲", func(): _move(ii, -1), i == 0], ["▼", func(): _move(ii, 1), i == G.army.size() - 1]]
+		if G.can_evolve(t): btns.append(["Еволюція ★" if stg == 0 else "Еволюція ★★", func(): _evolve(ii), G.gold < G.evo_cost(t, n), 150])
+		btns.append(["Розпустити", func(): _dismiss(ii), G.army.size() <= 1, 130])
+		_row(Db.fig_tex(t, "me"), txt, btns)
 
 func _move(i: int, d: int) -> void:
 	var j := i + d
 	if j < 0 or j >= G.army.size(): return
 	var tmp = G.army[i]; G.army[i] = G.army[j]; G.army[j] = tmp
 	G.save(); refresh(); changed.emit()
+
+func _evolve(i: int) -> void:
+	var msg := G.evolve(i)
+	if msg == "": return
+	if msg.begins_with("Еволюція"): Snd.jingle("victory"); Snd.rumble(0.4, 0.7, 0.4); G.diary_add(msg)
+	G.save(); refresh(); changed.emit()
+	var mp := get_parent()
+	if mp and mp.has_method("_hint"): mp._hint(msg)
 
 func _dismiss(i: int) -> void:
 	if G.army.size() <= 1: return
