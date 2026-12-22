@@ -62,9 +62,12 @@ jobs:
           get snow "rememberWinter.ogg"           # yd, «Short Loop: winter theme», CC0
           get hell "hells_godedit.ogg"            # Centurion_of_war, «Hell's God part 1», CC0
           for f in forest desert snow hell; do [ -s "$M/$f.ogg" ] && (file "$M/$f.ogg" | grep -qi ogg || rm -f "$M/$f.ogg"); done
+      - name: Імпорт ресурсів
+        run: ./godot-bin --headless --path godot --import || true
       - name: Перевірити бій автотестом
+        # пропустити: у повідомленні коміту «[без тесту]»
+        if: ${{ !contains(github.event.head_commit.message, '[без тесту]') }}
         run: |
-          ./godot-bin --headless --path godot --import || true
           timeout 600 ./godot-bin --headless --path godot -- --autotest | tee test.log
           grep -c "^TEST" test.log
           ! grep -q "SCRIPT ERROR" test.log

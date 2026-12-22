@@ -2164,28 +2164,45 @@ func open_castle() -> void:
 		castle_head.add_theme_font_size_override("normal_font_size", 18); vb.add_child(castle_head)
 		var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.follow_focus = true; vb.add_child(sc)
 		castle_list = VBoxContainer.new(); castle_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL; castle_list.add_theme_constant_override("separation", 6); sc.add_child(castle_list)
-		# кнопки переносяться в другий рядок, щоб вікно не ставало ширшим за екран (Steam Deck)
-		var hbc := HFlowContainer.new(); hbc.add_theme_constant_override("h_separation", 8); hbc.add_theme_constant_override("v_separation", 6); vb.add_child(hbc)
-		var bld_b := Button.new(); bld_b.text = "Будівництво замку"; bld_b.custom_minimum_size = Vector2(0, 48); bld_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		bld_b.pressed.connect(func(): open_build()); hbc.add_child(bld_b)
-		var tw_b := Button.new(); tw_b.text = "Поселення"; tw_b.custom_minimum_size = Vector2(0, 48); tw_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tw_b.pressed.connect(func(): open_town()); hbc.add_child(tw_b)
-		var en_b := Button.new(); en_b.text = "Облогові машини"; en_b.custom_minimum_size = Vector2(0, 48); en_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		en_b.pressed.connect(func(): open_engines()); hbc.add_child(en_b)
-		var pr_b := Button.new(); pr_b.text = "Склади армії"; pr_b.custom_minimum_size = Vector2(0, 48); pr_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pr_b.pressed.connect(func(): _dlg_call("build_presets")); hbc.add_child(pr_b)
-		var bm_b := Button.new(); bm_b.text = "Докупити до максимуму"; bm_b.custom_minimum_size = Vector2(0, 48); bm_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		bm_b.pressed.connect(func(): buy_max()); hbc.add_child(bm_b)
-		var ar_b := Button.new(); ar_b.text = "Арена"; ar_b.custom_minimum_size = Vector2(0, 48); ar_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		ar_b.pressed.connect(func(): open_arena()); hbc.add_child(ar_b)
-		var close := Button.new(); close.text = "Вийти із замку (B)"; close.custom_minimum_size = Vector2(0, 48); close.size_flags_horizontal = Control.SIZE_EXPAND_FILL; close.pressed.connect(close_castle); hbc.add_child(close)
+		# групи меню замку: перша — найм, далі гарнізон, казарма, будівництво…
+		var close := Button.new(); close.text = "Вийти із замку (B)"; close.custom_minimum_size = Vector2(0, 48); close.size_flags_horizontal = Control.SIZE_EXPAND_FILL; close.pressed.connect(close_castle); vb.add_child(close)
+		castle_tabs = HFlowContainer.new(); castle_tabs.add_theme_constant_override("h_separation", 6); castle_tabs.add_theme_constant_override("v_separation", 6)
+		castle_tabs.add_to_group("zv_tabs")
+		vb.add_child(castle_tabs); vb.move_child(castle_tabs, 1)
+		for tb in CASTLE_TABS:
+			var key: String = tb[0]
+			var b := Button.new(); b.text = tb[1]; b.toggle_mode = true; b.custom_minimum_size = Vector2(0, 44)
+			b.icon = Db.skill_icon(str(tb[2]), Color("#4a3a28"), Color("#ffe9b0")); b.add_theme_constant_override("icon_max_width", 26)
+			b.pressed.connect(func(): _castle_tab(key))
+			castle_tabs.add_child(b)
 	castle_pc.visible = true
 	var vs := get_viewport_rect().size
 	castle_pc.size = Vector2(minf(900.0, vs.x - 300.0), minf(700.0, vs.y - 80.0))
 	castle_pc.position = Vector2(maxf(10.0, (vs.x - 300.0 - castle_pc.size.x) / 2.0 + 10.0), 62)
 	Snd.say("castle")
 	if G.fatigue > 5: G.fatigue = 0.0; _hint("Військо відпочило в замку — втому знято.")
+	castle_tab = "hire"
 	_fill_castle()
+
+## групи меню замку: [ключ, назва, значок]; «found» — розділи у вікні замку, решта відкривають свої вікна
+const CASTLE_TABS := [["hire", "Найм", "rally-the-troops"], ["garrison", "Гарнізон", "castle"], ["train", "Казарма", "crossed-swords"],
+	["build", "Будівництво", "anvil-impact"], ["town", "Поселення", "oak"], ["engines", "Облогові машини", "siege-tower"], ["presets", "Склади армії", "scroll-unfurled"], ["arena", "Арена", "laurels"]]
+var castle_tabs: HFlowContainer
+var castle_tab := "hire"
+func _castle_tab(key: String) -> void:
+	match key:
+		"build": open_build()
+		"town": open_town()
+		"engines": open_engines()
+		"presets": _dlg_call("build_presets")
+		"arena": open_arena()
+		_:
+			castle_tab = key; _fill_castle()
+	_castle_tabs_sync()
+func _castle_tabs_sync() -> void:
+	if castle_tabs == null: return
+	for i in castle_tabs.get_child_count():
+		(castle_tabs.get_child(i) as Button).button_pressed = CASTLE_TABS[i][0] == castle_tab
 
 func close_castle() -> void:
 	if castle_pc: castle_pc.visible = false
@@ -2291,9 +2308,18 @@ func _fill_elite() -> void:
 		row.add_child(b)
 
 func _fill_castle(focus_t := "") -> void:
-	castle_head.text = "[b][color=#e8c77a]%s · найм, гарнізон і казарма[/color][/b]\nЗолото: [b]%d[/b]   Лідерство: [b]%d[/b]   Загонів: [b]%d/%d[/b]\n[color=#bfb39a]Кількість кожного загону обмежена лідерством героя. Ціна вказана за одного воїна. Загони в гарнізоні тренуються й набирають досвід, поки ви мандруєте.[/color]" % [R.castle, G.gold, G.lead_total(), G.army.size(), G.max_stacks()]
+	_castle_tabs_sync()
+	castle_head.text = "[b][color=#e8c77a]%s · %s[/color][/b]\nЗолото: [b]%d[/b]   Лідерство: [b]%d[/b]   Загонів: [b]%d/%d[/b]\n[color=#bfb39a]Кількість кожного загону обмежена лідерством героя. Ціна вказана за одного воїна. Загони в гарнізоні тренуються й набирають досвід, поки ви мандруєте.[/color]" % [R.castle, {"hire": "найм військ", "garrison": "гарнізон", "train": "казарма"}.get(castle_tab, ""), G.gold, G.lead_total(), G.army.size(), G.max_stacks()]
 	for c in castle_list.get_children(): c.queue_free()
 	var focus_btn: Button = null
+	if castle_tab == "garrison":
+		_fill_garrison(); _castle_focus(null); return
+	if castle_tab == "train":
+		_fill_training(); _castle_focus(null); return
+	# найм: спершу «Докупити до максимуму»
+	var bmx := Button.new(); bmx.text = "Докупити всю армію до максимуму"; bmx.custom_minimum_size = Vector2(0, 46)
+	bmx.icon = Db.skill_icon("coins-pile", Color("#4a3a28"), Color("#ffe9b0")); bmx.add_theme_constant_override("icon_max_width", 26)
+	bmx.pressed.connect(func(): buy_max()); castle_list.add_child(bmx)
 	var shop: Array = R.get("shop", []).duplicate()
 	if G.bl("barracks") >= 2 and not "nomad" in shop: shop.append("nomad")
 	if G.bl("barracks") >= 3 and not "dwarfsmith" in shop: shop.append("dwarfsmith")
@@ -2327,14 +2353,16 @@ func _fill_castle(focus_t := "") -> void:
 		var d := Button.new(); d.text = "Розпустити"; d.custom_minimum_size = Vector2(120, 46); d.disabled = G.army.size() <= 1
 		var tt: String = a[0]; d.pressed.connect(func(): dismiss(tt)); row.add_child(d)
 	_fill_elite()
-	_fill_garrison()
-	_fill_training()
+	_castle_focus(focus_btn)
+
+func _castle_focus(focus_btn: Button) -> void:
 	await get_tree().process_frame
-	if focus_btn: focus_btn.grab_focus()
-	elif castle_list.get_child_count() > 0:
-		for b in castle_list.get_child(0).get_children():
+	if focus_btn and is_instance_valid(focus_btn): focus_btn.grab_focus(); return
+	for row in castle_list.get_children():
+		if row is Button and not row.disabled: row.grab_focus(); return
+		for b in row.get_children():
 			if b is Button and not b.disabled: b.grab_focus(); return
-		castle_pc.get_child(0).get_child(2).grab_focus()
+	if castle_tabs and castle_tabs.get_child_count() > 0: castle_tabs.get_child(0).grab_focus()
 
 const BIOME_N := {"meadow": "Луки", "forest": "Ліси", "hills": "Пагорби", "steppe": "Степ", "desert": "Пустеля", "snow": "Сніги", "swamp": "Болота", "dead": "Мертві землі", "volcano": "Вулкани"}
 
