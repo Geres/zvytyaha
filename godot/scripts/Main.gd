@@ -760,6 +760,8 @@ func _build_setup() -> void:
 		_castleshot.call_deferred()
 	if "--padshot" in OS.get_cmdline_user_args():
 		_padshot.call_deferred()
+	if "--deploytest" in OS.get_cmdline_user_args():
+		_deploytest.call_deferred()
 	if "--menushot" in OS.get_cmdline_user_args():
 		(func(): await get_tree().create_timer(3.0).timeout; await _snap("menu_logo"); get_tree().quit()).call_deferred()
 	if "--evoshot" in OS.get_cmdline_user_args():
@@ -1120,6 +1122,29 @@ func _decktest() -> void:
 			for b in n.get_children(): if b is BaseButton and (b as BaseButton).button_pressed: cur = b.text
 	print("DECK tab after R1: ", cur)
 	await _snap("deck_tab")
+	get_tree().quit()
+
+func _deploytest() -> void:
+	await get_tree().create_timer(0.3).timeout
+	G.slot = 1; G.new_game(); G.land = 0; Snd.cfg.deploy = true
+	G.army = [["sword", 20], ["archer", 20], ["knight", 5], ["xbow", 10], ["priest", 8]]
+	G.formation = {"archer": [2, 3], "sword": [0, 1]}   # стара запам'ятована розстановка — не має застосовуватися
+	G.ftemplates = [{"archer": [2, 0]}]
+	_make_map(); await get_tree().create_timer(2.0).timeout; map._hide_panel()
+	map.start_battle.emit("x:test", [["wolf", 10]], "test"); await get_tree().create_timer(3.0).timeout
+	var pos := []
+	for u in battle.units:
+		if u.side == "me": pos.append("%s(%d,%d)%s" % [u.t, u.c, u.r, " стрілець" if u.shots > 0 else ""])
+	var ok := true
+	for u in battle.units:
+		if u.side == "me" and u.t != "captain" and not u.pet:
+			if (u.shots > 0) != (u.c == 0): ok = false
+	print("DEPLOY ", pos)
+	print("DEPLOY ranged-back: ", "OK" if ok else "BAD", " · templates visible: ", battle.b_tpl.visible or battle.b_tpl_save.visible, " · deploying: ", battle.deploying)
+	if not battle.deploying: battle._start_deploy()
+	await get_tree().create_timer(0.3).timeout
+	print("DEPLOY in deploy phase — templates visible: ", battle.b_tpl.visible or battle.b_tpl_save.visible)
+	await _snap("deploy")
 	get_tree().quit()
 
 func _evoshot() -> void:

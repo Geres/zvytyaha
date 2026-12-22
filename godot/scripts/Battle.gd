@@ -495,11 +495,18 @@ func start(my_army: Array, foe_st: Array, title: String) -> void:
 	for st in my_army:
 		if not types.has(st[0]) and not Db.has_ab(st[0], "nomorale"):
 			types.append(st[0])
+	# автоматична розстановка: стрільці — у задньому ряду, решта — попереду
+	var back := [Vector2i(0, 1), Vector2i(0, 5), Vector2i(0, 3), Vector2i(0, 2), Vector2i(0, 4), Vector2i(0, 0), Vector2i(0, 6)]
+	var front := [Vector2i(1, 2), Vector2i(1, 4), Vector2i(1, 1), Vector2i(1, 5), Vector2i(1, 0), Vector2i(1, 6)]
 	var i := 0
 	for st in my_army:
 		if i >= Db.SLOT.size():
 			break
-		units.append(BUnit.new(st[0], "me", Db.SLOT[i][0], Db.SLOT[i][1], st[1], morale(st[0], types)))
+		var ranged: bool = int(Db.U[st[0]].get("shots", 0)) > 0
+		var pref: Array = back if ranged else front
+		var alt: Array = front if ranged else back
+		var cell: Vector2i = pref.pop_front() if pref.size() > 0 else alt.pop_front()
+		units.append(BUnit.new(st[0], "me", cell.x, cell.y, st[1], morale(st[0], types)))
 		i += 1
 	units.append(BUnit.new("captain", "me", 1, 3, 1, 0))
 	if pet_t != "" and Db.U.has(pet_t):
@@ -556,7 +563,7 @@ func start(my_army: Array, foe_st: Array, title: String) -> void:
 			if u.side == "me" and u.t != "captain": u.mor = mini(2, u.mor + 1)
 	result_panel.visible = false
 	add_log("[b]Бій: %s[/b]" % title, "")
-	_apply_formation()
+	if FORMATIONS_ON: _apply_formation()
 	if deploy_on and not hotseat and not auto_b:
 		_start_deploy(); return
 	new_round()
@@ -565,6 +572,9 @@ func start(my_army: Array, foe_st: Array, title: String) -> void:
 # ---------- розстановка перед боєм ----------
 func _deploy_ok(v: Vector2i) -> bool:
 	return v.x >= 0 and v.x <= 2 and v.y >= 0 and v.y < RW and not is_rock(v.x, v.y) and not xrocks.has(v) and not walls.has(v)
+
+## шаблони розстановки й запам'ятована розстановка — тимчасово вимкнені (замість них — автоматична)
+const FORMATIONS_ON := false
 
 func _apply_formation() -> void:
 	var fm: Dictionary = G.formation if "formation" in G else {}
@@ -613,8 +623,9 @@ func _tpl_save() -> void:
 
 func _start_deploy() -> void:
 	deploying = true; deploy_sel = null; b_deploy.visible = true
-	b_tpl.visible = true; b_tpl_save.visible = true; _tpl_label()
-	hint = "Розстановка: торкніться свого загону, потім клітинки в перших трьох стовпцях (або іншого загону — поміняються місцями). Розстановка запам'ятовується. Готові — «До бою!»"
+	b_tpl.visible = FORMATIONS_ON; b_tpl_save.visible = FORMATIONS_ON
+	if FORMATIONS_ON: _tpl_label()
+	hint = "Розстановка: стрільці вже позаду. Щоб переставити — торкніться свого загону, потім клітинки в перших трьох стовпцях (або іншого загону — поміняються місцями). Готові — «До бою!»"
 	add_log("Розставте загони перед боєм.", "")
 	refresh()
 
@@ -641,7 +652,7 @@ func _end_deploy() -> void:
 	b_tpl.visible = false; b_tpl_save.visible = false
 	var fm := {}
 	for u in units: if u.side == "me" and not u.pet and not u.has("struct"): fm[u.t] = [u.c, u.r]
-	if "formation" in G: G.formation = fm
+	if FORMATIONS_ON and "formation" in G: G.formation = fm
 	if not rec.is_empty(): rec[0] = ["init", _snap_units(true)]
 	new_round()
 	begin()
