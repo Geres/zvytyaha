@@ -84,10 +84,11 @@ func _menu3d(on: bool) -> void:
 		menu_view.queue_free(); menu_view = null; menu_bg.modulate.a = 1.0
 
 var _cine := false   # іде ролик: 3D-сцену меню не прибирати
+var _cam_hold := false
 func _menu_tick(delta: float) -> void:
 	if menu_view != null and is_instance_valid(menu_view):
 		if not _cine and not menu_pc.is_visible_in_tree() and not (dlg != null and is_instance_valid(dlg)): _menu3d(false); return
-		menu_view.orbit(delta * 4.0)
+		if not _cam_hold: menu_view.orbit(delta * 4.0)
 
 func _mbtn(vb: Control, txt: String, cb: Callable) -> Button:
 	var b := Button.new(); b.text = txt; b.custom_minimum_size = Vector2(0, 50); b.add_theme_font_size_override("font_size", 23)
@@ -580,6 +581,7 @@ func _hero_stats(lv: int) -> void:
 
 func _map_battle(key: String, st: Array, title: String) -> void:
 	map_key = key
+	if map and is_instance_valid(map) and not key.contains("boss"): st = map.diversify(st, key, true)
 	_hero_stats(G.lvl)
 	battle.hero_int = G.hero_int()
 	battle.mana_max = G.mana_max()
@@ -805,6 +807,8 @@ func _build_setup() -> void:
 	if "--speedtest" in OS.get_cmdline_user_args(): _speedtest.call_deferred()
 	if "--dpadtest" in OS.get_cmdline_user_args(): _dpadtest.call_deferred()
 	if "--treetest" in OS.get_cmdline_user_args(): _treetest.call_deferred()
+	if "--gobshot" in OS.get_cmdline_user_args(): _gobshot.call_deferred()
+	if "--mixtest" in OS.get_cmdline_user_args(): _mixtest.call_deferred()
 	if "--menushot" in OS.get_cmdline_user_args():
 		(func(): await get_tree().create_timer(3.0).timeout; await _snap("menu_logo"); get_tree().quit()).call_deferred()
 	if "--evoshot" in OS.get_cmdline_user_args():
@@ -1283,6 +1287,43 @@ func _treetest() -> void:
 	for u in battle.units: if u.side == "foe": dd.append("%s n=%d b_d=%d" % [u.t, u.count, u.b_d])
 	print("TREE foes ", dd)
 	var d := _dialog(); d.build_cloud(); await get_tree().create_timer(0.8).timeout; await _snap("cloud")
+	get_tree().quit()
+
+# гобліни-стрільці з луком: великий план
+func _gobshot() -> void:
+	await get_tree().create_timer(0.3).timeout
+	menu_pc.visible = false
+	var v: Node3D = menu_view
+	if v == null: print("GOB no menu view"); get_tree().quit(); return
+	_cine = true; _cam_hold = true
+	for e in [["goblinarch", 4, 6], ["goblin", 5, 6]]:
+		v.add_unit(BUnit.new(e[0], "foe", e[1], e[2], 10))
+	var p: Vector3 = v.hex_pos(4, 6)
+	v.cam.current = true
+	for ang in [[-70.0, "front"], [-130.0, "side"]]:
+		var a := deg_to_rad(ang[0])
+		v.cam.position = p + Vector3(sin(a) * 3.0, 1.3, cos(a) * 3.0); v.cam.look_at(p + Vector3(0, 0.5, 0))
+		await get_tree().create_timer(1.0).timeout
+		await _snap("gob_" + ang[1])
+	get_tree().quit()
+
+# склад ворожих загонів на карті (без боїв)
+func _mixtest() -> void:
+	await get_tree().create_timer(0.3).timeout
+	for land in [0, 5, 17]:
+		G.slot = 1; G.new_game(); G.land = land
+		_make_map(); await get_tree().create_timer(2.0).timeout
+		var n := 0
+		for v in map.objs:
+			var o: Dictionary = map.objs[v]
+			if o.kind != "foe": continue
+			var g: Dictionary = map.foe_group(o); var pw0 := 0; var pw1 := 0
+			var src: Array = o.st if o.has("st") else map.R.groups[o.g].st
+			for s2 in G.scale_st(src): pw0 += int(Db.U[s2[0]].hp) * int(s2[1])
+			for s2 in g.st: pw1 += int(Db.U[s2[0]].hp) * int(s2[1])
+			print("MIX land%d %s · %d видів · сила %d→%d · %s" % [land, g.n, g.st.size(), pw0, pw1, ", ".join(g.st.map(func(a): return "%s×%d" % [Db.U[a[0]].n, a[1]]))])
+			n += 1
+			if n >= 6: break
 	get_tree().quit()
 
 func _evoshot() -> void:

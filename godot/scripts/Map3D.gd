@@ -321,6 +321,8 @@ func _touch(e: InputEvent) -> void:
 		yaw -= e.relative.x * 0.15
 		get_viewport().set_input_as_handled()
 
+## ворожі загони стоять на місці: без блукання, переслідування й засідок
+const FOES_MOVE := false
 func _ai_tick() -> void:
 	if busy or panel.visible or castle_open() or hero_open() or overview_open() or panels_open() or popup_open() or shop_open(): return
 	var rng := RandomNumberGenerator.new(); rng.randomize()
@@ -997,13 +999,62 @@ func _build_world() -> void:
 	world.add_child(hl)
 
 # ---------- відродження в часі гри ----------
+## пул військ землі: усі види з її загонів (для різноманіття ворожих армій)
+func land_pool() -> Array:
+	var out := []
+	for gk in R.groups:
+		for s2 in R.groups[gk].st:
+			if Db.U.has(s2[0]) and not Db.player_only(s2[0]) and not out.has(s2[0]): out.append(s2[0])
+	return out
+
+## Ворожа армія з 3–6 різних видів військ. Сила армії (сумарне здоров'я) лишається тією самою.
+## minimal — лише добрати до 3 видів (для загонів, складених деінде).
+func diversify(st: Array, key: String, minimal := false) -> Array:
+	var merged := {}; var order := []
+	for s2 in st:
+		var t: String = s2[0]
+		if not Db.U.has(t): continue
+		if not merged.has(t): merged[t] = 0; order.append(t)
+		merged[t] += int(s2[1])
+	if order.is_empty(): return st
+	var rng := RandomNumberGenerator.new(); rng.seed = absi(hash(key + ":mix"))
+	var want := 3 if minimal else 3 + rng.randi() % 4
+	var pw := 0.0
+	for t in order: pw += float(Db.U[t].hp) * merged[t]
+	if order.size() >= want and order.size() <= 6:
+		return order.map(func(t): return [t, merged[t]])
+	if order.size() > 6:
+		order.sort_custom(func(a, b): return float(Db.U[a].hp) * merged[a] > float(Db.U[b].hp) * merged[b])
+		var keep6: Array = order.slice(0, 6); var kp := 0.0
+		for t in keep6: kp += float(Db.U[t].hp) * merged[t]
+		return keep6.map(func(t): return [t, maxi(1, roundi(merged[t] * pw / maxf(1.0, kp)))])
+	var add_n: int = want - order.size()
+	var share: float = pw * 0.4 / add_n   # нові види отримують 40% сили, старі — 60%
+	var pool: Array = land_pool().filter(func(t): return not order.has(t) and float(Db.U[t].hp) <= share)
+	if pool.size() < add_n:
+		for t in Db.U:
+			if pool.size() >= add_n * 3: break
+			var u: Dictionary = Db.U[t]
+			if not order.has(t) and not pool.has(t) and not Db.player_only(t) and not bool(u.get("boss", false)) and float(u.hp) <= share and float(u.hp) >= share / 60.0 and int(u.get("price", 0)) > 0:
+				pool.append(t)
+	var picks := []
+	while picks.size() < add_n and pool.size() > 0:
+		var i := rng.randi() % pool.size(); picks.append(pool[i]); pool.remove_at(i)
+	if picks.is_empty(): return order.map(func(t): return [t, merged[t]])
+	var out := []
+	var old_k := 1.0 - 0.4 * picks.size() / float(add_n)
+	for t in order: out.append([t, maxi(1, roundi(merged[t] * old_k))])
+	for t in picks: out.append([t, maxi(1, roundi(share / float(Db.U[t].hp)))])
+	return out
+
 func foe_group(o: Dictionary) -> Dictionary:
 	if o.has("st"):
 		var pw := 0
 		for s2 in o.st: pw += int(Db.U[s2[0]].hp) * int(s2[1])
-		return {"n": o.get("qname", "Квестовий загін"), "st": G.scale_st(o.st), "gold": int(o.get("gold", 100 + pw / 4)), "exp": int(o.get("exp", 50 + pw / 6))}
+		var st0: Array = o.st if o.get("boss", false) else diversify(o.st, str(o.get("key", "")))
+		return {"n": o.get("qname", "Квестовий загін"), "st": G.scale_st(st0), "gold": int(o.get("gold", 100 + pw / 4)), "exp": int(o.get("exp", 50 + pw / 6))}
 	var gg: Dictionary = R.groups[o.g].duplicate()
-	gg.st = G.scale_st(gg.st)
+	gg.st = G.scale_st(gg.st if o.get("boss", false) else diversify(gg.st, str(o.get("key", ""))))
 	# перша земля: сторожа порталу м'якша, щоб новачок не застряг (знайдено ботом-тестером)
 	if o.get("guard", false) and int(R.get("t", 0)) == 0:
 		gg.st = gg.st.map(func(a): return [a[0], maxi(1, int(int(a[1]) * 0.65))])
@@ -1322,7 +1373,7 @@ func _process(delta: float) -> void:
 	_ai_t += delta
 	if _ai_t >= 1.6:
 		_ai_t = 0.0
-		if not "--pathtest" in OS.get_cmdline_user_args(): _ai_tick()
+		if FOES_MOVE and not "--pathtest" in OS.get_cmdline_user_args(): _ai_tick()
 	var target := hero.position + Vector3(0, 0.5, 0)
 	var p := deg_to_rad(pitch); var y := deg_to_rad(yaw)
 	var want := target + Vector3(sin(y) * cos(p), sin(p), cos(y) * cos(p)) * dist
@@ -1474,7 +1525,7 @@ func go_to(v: Vector2i) -> void:
 			if not frozen(): wsp *= 2.2
 			_tip("ford", "Річку можна перейти вбрід будь-де — повільніше, ніж мостом. Узимку по кризі — швидко. У повінь броди закриті.")
 		# пірати на воді
-		if ter.get(step, "") in ["w", "r"] and not cross.has(step) and randf() < 0.015 and not busy_pirates:
+		if false and ter.get(step, "") in ["w", "r"] and not cross.has(step) and randf() < 0.015 and not busy_pirates:   # раптові напади піратів вимкнено (без засідок)
 			busy_pirates = true; _pirates.call_deferred()
 		G.fatigue_add(0.12); G.stats.steps = int(G.stats.get("steps", 0)) + 1
 		# звір набирається досвіду й у мандрах: кожні 150 кроків

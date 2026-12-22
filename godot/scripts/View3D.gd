@@ -288,7 +288,7 @@ func _model(t: String) -> Dictionary:
 		var mo: Array = MONSTERS[t]
 		var fl: bool = mo.size() > 4 and mo[4]
 		return {"kind": "model", "beast": true, "path": MON + mo[0] + ".gltf", "tint": Color(mo[1]) if mo[1] != "" else Color.WHITE, "mats": {},
-			"len": mo[2], "n": mo[3], "fly": fl, "idle": "Idle", "atk": "Attack", "scale": clampf(mo[2] * 0.4, 0.35, 1.0), "upright": true}
+			"len": mo[2], "n": mo[3], "fly": fl, "idle": "Idle", "atk": "Attack", "scale": clampf(mo[2] * 0.4, 0.35, 1.0), "upright": true, "bow": t in BOW_MONSTERS}
 	if EXTRA.has(t):
 		var e: Dictionary = EXTRA[t]
 		var c2: String = e.cls
@@ -393,6 +393,8 @@ const EXTRA := {
 }
 # орки, демони, ящери, велетні — Quaternius Ultimate Monsters (CC0); len — зріст фігури
 const MON := "res://assets/monsters/"
+## монстри-стрільці: замість палиці — лук у лівій руці й сагайдак за спиною
+const BOW_MONSTERS := ["goblinarch"]
 const MONSTERS := {
 	"goblin": ["Orc", "#c8ff9a", 0.8, 3], "goblinarch": ["Orc", "#d8ffb0", 0.8, 3], "grunt": ["Orc", "", 1.0, 3], "orcbow": ["Orc", "#e0f0c0", 1.0, 3],
 	"orc": ["Orc", "", 1.2, 2], "orcchamp": ["Orc_Skull", "", 1.3, 2], "warlord": ["Orc_Skull", "#ffd0a0", 1.45, 2], "orcshaman": ["Tribal", "", 1.1, 2],
@@ -530,6 +532,8 @@ func _beast(spec: Dictionary) -> Node3D:
 				mi.set_surface_override_material(si, m2)
 	if spec.get("quills", false):
 		_porcupine(holder, meshes, box, k, inst.position, bool(spec.get("qgold", false)))
+	if spec.get("bow", false):
+		_give_bow(inst, meshes)
 	if spec.get("evo", false):
 		# золоте сяйво під еволюціонованим звіром
 		var ring := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 0.42; tm.outer_radius = 0.5; ring.mesh = tm
@@ -537,6 +541,32 @@ func _beast(spec: Dictionary) -> Node3D:
 		rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; tm.material = rm
 		ring.position.y = 0.05; holder.add_child(ring)
 	return holder
+
+# ---------- лук і сагайдак для монстрів-стрільців (Quaternius, CC0) ----------
+var BOW_XF := {"bone": "LowerArm.L", "pos": Vector3(0, 0.6, 0.05), "rot": Vector3(0, 90, 0), "scale": 1.1}
+func _give_bow(inst: Node3D, meshes: Array) -> void:
+	for mi in meshes:
+		if String(mi.name).ends_with("_Weapon"): mi.visible = false
+	var sks := []; _find_all(inst, "Skeleton3D", sks)
+	if sks.is_empty(): return
+	var sk: Skeleton3D = sks[0]
+	if sk.find_bone(BOW_XF.bone) < 0: return
+	var ba := BoneAttachment3D.new(); ba.bone_name = BOW_XF.bone; sk.add_child(ba)
+	var bow := (load("res://assets/quaternius/weapons/Bow_Wooden.glb") as PackedScene).instantiate() as Node3D
+	bow.position = BOW_XF.pos; bow.rotation_degrees = BOW_XF.rot; bow.scale = Vector3.ONE * float(BOW_XF.scale)
+	ba.add_child(bow)
+	# сагайдак зі стрілами за спиною
+	if sk.find_bone("Torso") >= 0:
+		var bt := BoneAttachment3D.new(); bt.bone_name = "Torso"; sk.add_child(bt)
+		var q := Node3D.new(); q.position = Vector3(0.25, 0.35, -0.55); q.rotation_degrees = Vector3(-15, 0, -25); bt.add_child(q)
+		var qm := MeshInstance3D.new(); var cyl := CylinderMesh.new(); cyl.top_radius = 0.16; cyl.bottom_radius = 0.13; cyl.height = 0.9; qm.mesh = cyl
+		var lm := StandardMaterial3D.new(); lm.albedo_color = Color("#6b4423"); cyl.material = lm; q.add_child(qm)
+		var fm := StandardMaterial3D.new(); fm.albedo_color = Color("#e8e0c8")
+		for i in 4:
+			var ar := MeshInstance3D.new(); var sh := CylinderMesh.new(); sh.top_radius = 0.015; sh.bottom_radius = 0.015; sh.height = 0.5; sh.material = lm; ar.mesh = sh
+			ar.position = Vector3(cos(i * 1.6) * 0.07, 0.6, sin(i * 1.6) * 0.07); q.add_child(ar)
+			var fe := MeshInstance3D.new(); var bx := BoxMesh.new(); bx.size = Vector3(0.09, 0.14, 0.01); bx.material = fm; fe.mesh = bx
+			fe.position = ar.position + Vector3(0, 0.22, 0); fe.rotation_degrees.y = i * 45; q.add_child(fe)
 
 # ---------- Дикобраз: власна текстура хутра й голки на спині ----------
 var _qtex: ImageTexture
