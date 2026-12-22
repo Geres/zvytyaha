@@ -45,19 +45,20 @@ if [ ! -x "$GAME" ] || { [ "$rbuild" -gt 0 ] 2>/dev/null && [ "$rbuild" -gt "$lb
 fi
 
 # обкладинки в бібліотеці Steam (один раз; видно після перезапуску Steam)
-if [ -n "$remote" ] && [ ! -f "$DIR/art/.done" ] && command -v python3 >/dev/null; then
+if [ -n "$remote" ] && [ ! -f "$DIR/art/.done2" ] && command -v python3 >/dev/null; then
   mkdir -p "$DIR/art"
   ok=1; for f in cover wide hero logo; do curl -fsSL --connect-timeout 2 --max-time 15 "$REL/steam_$f.png" -o "$DIR/art/$f.png" 2>/dev/null || ok=0; done
   if [ "$ok" = "1" ]; then
-    python3 - "$DIR" <<'PY' && touch "$DIR/art/.done"
+    python3 - "$DIR" <<'PY' && touch "$DIR/art/.done2"
 import os, sys, glob, zlib, shutil
 d = sys.argv[1]
-appid = zlib.crc32(('"%s/zvytyaha-launcher.sh"' % d + "Звитяга").encode()) | 0x80000000
+ids = [zlib.crc32(('"%s/zvytyaha-launcher.sh"' % d + nm).encode()) | 0x80000000 for nm in ("Звитяга", "Звитяга: Шлях Героя")]
 for cfg in set(os.path.realpath(p) for p in glob.glob(os.path.expanduser("~/.local/share/Steam/userdata/*/config")) + glob.glob(os.path.expanduser("~/.steam/steam/userdata/*/config"))):
     if "/0/" in cfg: continue
     gd = os.path.join(cfg, "grid"); os.makedirs(gd, exist_ok=True)
-    for src, suf in (("cover", "p"), ("wide", ""), ("hero", "_hero"), ("logo", "_logo")):
-        shutil.copyfile(os.path.join(d, "art", src + ".png"), os.path.join(gd, "%d%s.png" % (appid, suf)))
+    for appid in ids:
+        for src, suf in (("cover", "p"), ("wide", ""), ("hero", "_hero"), ("logo", "_logo")):
+            shutil.copyfile(os.path.join(d, "art", src + ".png"), os.path.join(gd, "%d%s.png" % (appid, suf)))
 PY
   fi
 fi

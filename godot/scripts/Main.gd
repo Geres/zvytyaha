@@ -47,8 +47,9 @@ func _ready() -> void:
 func _build_menu(cc: Control) -> void:
 	menu_pc = PanelContainer.new(); cc.add_child(menu_pc)
 	var vb := VBoxContainer.new(); vb.custom_minimum_size = Vector2(460, 0); vb.add_theme_constant_override("separation", 14); menu_pc.add_child(vb)
-	var t := Label.new(); t.text = "Звитяга"; t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	t.add_theme_font_override("font", Db.font(true)); t.add_theme_font_size_override("font_size", 56); t.add_theme_color_override("font_color", GOLD); vb.add_child(t)
+	# логотип «Звитяга: Шлях Героя»
+	var lg := TextureRect.new(); lg.texture = load("res://assets/ui/logo.png"); lg.custom_minimum_size = Vector2(460, 172)
+	lg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; lg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; vb.add_child(lg)
 	var st := Label.new(); st.text = "Покрокова тактична гра"; st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; vb.add_child(st)
 	cont_btn = _mbtn(vb, "Продовжити", func(): _play(false))
 	_mbtn(vb, "Нова гра", func(): _new_game_dialog())
@@ -662,7 +663,7 @@ func _build_setup() -> void:
 	setup_box.custom_minimum_size = Vector2(760, 0)
 	setup_box.add_theme_constant_override("separation", 10)
 	pc.add_child(setup_box)
-	var t := Label.new(); t.text = "Звитяга"
+	var t := Label.new(); t.text = "Звитяга: Шлях Героя"
 	t.add_theme_font_override("font", Db.font(true))
 	t.add_theme_font_size_override("font_size", 46)
 	t.add_theme_color_override("font_color", GOLD)
@@ -759,6 +760,8 @@ func _build_setup() -> void:
 		_castleshot.call_deferred()
 	if "--padshot" in OS.get_cmdline_user_args():
 		_padshot.call_deferred()
+	if "--menushot" in OS.get_cmdline_user_args():
+		(func(): await get_tree().create_timer(3.0).timeout; await _snap("menu_logo"); get_tree().quit()).call_deferred()
 	if "--evoshot" in OS.get_cmdline_user_args():
 		_evoshot.call_deferred()
 	if "--prodshot" in OS.get_cmdline_user_args():

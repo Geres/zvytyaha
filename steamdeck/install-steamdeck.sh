@@ -21,7 +21,7 @@ ZV_INSTALL_ONLY=1 bash -c "sed 's/^exec .*/exit 0/' '$DIR/zvytyaha-launcher.sh' 
 mkdir -p "$HOME/.local/share/applications"
 cat > "$HOME/.local/share/applications/zvytyaha.desktop" <<DESK
 [Desktop Entry]
-Name=Звитяга
+Name=Звитяга: Шлях Героя
 Exec=$DIR/zvytyaha-launcher.sh
 Icon=$DIR/icon.png
 Type=Application
@@ -37,7 +37,7 @@ python3 - "$DIR" <<'PY'
 import os, sys, glob, struct, zlib, shutil
 d = sys.argv[1]
 exe = '"%s/zvytyaha-launcher.sh"' % d
-name = "Звитяга"
+name = "Звитяга: Шлях Героя"
 def rd(b, i):
     # мінімальний читач бінарного VDF -> (dict, i)
     out = {}
