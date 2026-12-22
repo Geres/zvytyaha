@@ -56,7 +56,7 @@ func _evo_alias() -> void:
 		var st := int(U[t].get("stage", 0))
 		if st == 0: continue
 		var root := str(U[t].get("root", ""))
-		var base := root; var tint := Color("#e4ecff") if st == 1 else Color("#ffd27a")
+		var base := root; var tint: Color = [Color.WHITE, Color("#e4ecff"), Color("#ffd27a"), Color("#ff9a6a")][clampi(st, 0, 3)]
 		if ALIAS.has(root):
 			base = str(ALIAS[root][0]); tint = Color(str(ALIAS[root][1])).lerp(tint, 0.5)
 		ALIAS[t] = [base, "#" + tint.to_html(false)]

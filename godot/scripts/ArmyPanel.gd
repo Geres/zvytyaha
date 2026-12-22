@@ -73,11 +73,12 @@ func refresh() -> void:
 		if u.has("evo"):
 			var nu: Dictionary = Db.U[u.evo]
 			if G.can_evolve(t):
-				txt += "\n[color=#ffd24a][b]Готові до еволюції![/b] → %s (%s): здоров’я %d, атака %d, захист %d%s · %d золота[/color]" % [nu.n, "Просунуті" if stg == 0 else "Елітні", int(nu.hp), int(nu.a), int(nu.d), (", навичка «%s»" % Db.ABL[nu.ult][0]) if nu.has("ult") else "", G.evo_cost(t, n)]
+				var nul := str(nu.get("ult2", "")) if int(nu.get("stage", 0)) == 3 else str(nu.get("ult", ""))
+				txt += "\n[color=#ffd24a][b]Готові до еволюції![/b] → %s (%s): здоров’я %d, атака %d, захист %d%s[/color]" % [nu.n, G.EVO_N[int(nu.get("stage", 1))], int(nu.hp), int(nu.a), int(nu.d), (", нова навичка «%s»" % Db.ABL[nul][0]) if nul != "" and Db.ABL.has(nul) else ""]
 			else:
 				txt += "\n[color=#9c917c]Еволюція на 10-му рівні → %s[/color]" % nu.n
 		var btns := [["▲", func(): _move(ii, -1), i == 0], ["▼", func(): _move(ii, 1), i == G.army.size() - 1]]
-		if G.can_evolve(t): btns.append(["Еволюція ★" if stg == 0 else "Еволюція ★★", func(): _evolve(ii), G.gold < G.evo_cost(t, n), 150])
+		if G.can_evolve(t): btns.append(["Еволюція " + "★".repeat(stg + 1), func(): _evolve(ii), false, 160])
 		btns.append(["Розпустити", func(): _dismiss(ii), G.army.size() <= 1, 130])
 		_row(Db.fig_tex(t, "me"), txt, btns)
 

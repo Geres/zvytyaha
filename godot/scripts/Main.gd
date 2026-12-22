@@ -1129,6 +1129,8 @@ func _evoshot() -> void:
 	print("EVO ", G.evolve(0), " gold ", G.gold)
 	G.ux["archer_e1"] = 4400
 	print("EVO ", G.evolve(0), " | ", G.evolve(1), " gold ", G.gold, " army ", G.army)
+	G.ux["archer_e2"] = 4400
+	print("EVO3 ", G.evolve(0), " gold ", G.gold, " army ", G.army)
 	map.army_pc.refresh(); await get_tree().create_timer(0.3).timeout; await _snap("evo_army1")
 	map.army_pc.visible = false
 	map.start_battle.emit("x:test", [["wolf", 20], ["archer_e2", 30]], "test"); await get_tree().create_timer(3.5).timeout
@@ -1138,6 +1140,11 @@ func _evoshot() -> void:
 		else: mine.append(u.name())
 	print("EVO battle mine ", mine, " foes ", foes)
 	await _snap("evo_battle")
+	for u in battle.units:
+		if u.t == "archer_e3":
+			var v = battle.view; v.target = v.hex_pos(u.c, u.r); v.dist = 5.5; v.pitch = 28.0; v.yaw = 30.0; v.update_camera()
+	await get_tree().create_timer(0.8).timeout
+	await _snap("evo_close")
 	get_tree().quit()
 
 func _prodshot() -> void:

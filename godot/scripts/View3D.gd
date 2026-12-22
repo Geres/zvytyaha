@@ -270,10 +270,10 @@ func _model(t: String) -> Dictionary:
 			sp0.len = float(sp0.get("len", 1.45)) * 1.3; sp0.evo = true   # еволюціонований звір — більший і з золотим сяйвом
 		if t == "porcupine_king": sp0.qgold = true
 		var stg := int(Db.U.get(t, {}).get("stage", 0))
-		if stg == 2:   # елітний загін: більший і з золотим сяйвом
-			sp0.evo = true
-			if sp0.has("len"): sp0.len = float(sp0.len) * 1.15
-			if sp0.has("scale"): sp0.scale = float(sp0.scale) * 1.12
+		if stg >= 2:   # елітний/легендарний загін: більший і з золотим сяйвом
+			sp0.evo = true; sp0.evo3 = stg == 3
+			if sp0.has("len"): sp0.len = float(sp0.len) * (1.15 if stg == 2 else 1.25)
+			if sp0.has("scale"): sp0.scale = float(sp0.scale) * (1.12 if stg == 2 else 1.2)
 		elif stg == 1 and sp0.has("scale"): sp0.scale = float(sp0.scale) * 1.05
 		return sp0
 	var u: Dictionary = Db.U[t]
@@ -646,6 +646,9 @@ func _make_model(spec: Dictionary) -> Node3D:
 	var m := _make_model_raw(spec)
 	if spec.get("evo", false) and not spec.get("beast", false) and m:
 		m.add_child(_evo_ring())
+	if spec.get("evo3", false) and m:   # легендарні: друге, вогняне кільце
+		var r2 := _evo_ring(); r2.scale = Vector3.ONE * 1.25; r2.position.y = 0.08
+		var m2: StandardMaterial3D = (r2.mesh as TorusMesh).material; m2.albedo_color = Color("#ff6a2a"); m2.emission = Color("#ff4010"); m.add_child(r2)
 	return m
 
 func _evo_ring() -> MeshInstance3D:

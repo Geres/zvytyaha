@@ -121,7 +121,8 @@ func rank_bonus(r: int) -> String:
 func train_cost(t: String, n: int) -> int:
 	return maxi(60, int(round(n * int(Db.U[t].price) * 0.25)))
 
-# ---------- еволюція загонів: Базовий → Просунутий ★ → Елітний ★★ ----------
+# ---------- еволюція загонів: Базовий → Просунутий ★ → Елітний ★★ → Легендарний ★★★ (безкоштовно) ----------
+const EVO_N := ["Базові", "Просунуті", "Елітні", "Легендарні"]
 func can_evolve(t: String) -> bool:
 	return Db.U.has(t) and Db.U[t].has("evo") and rank_of(t) >= RANKS.size() - 1
 
@@ -135,18 +136,15 @@ func evolve(i: int) -> String:
 	if i < 0 or i >= army.size(): return ""
 	var t: String = army[i][0]; var n: int = army[i][1]
 	if not can_evolve(t): return ""
-	var c := evo_cost(t, n)
-	if gold < c: return "Не вистачає золота: потрібно %d." % c
 	var nt: String = Db.U[t].evo
-	gold -= c
 	# якщо такий загін уже є — об'єднуємо
 	for j in army.size():
 		if j != i and army[j][0] == nt:
 			army[j][1] = int(army[j][1]) + n; army.remove_at(i)
 			return "Еволюція! %s стали «%s» і приєдналися до свого загону." % [Db.U[t].n, Db.U[nt].n]
 	army[i] = [nt, n]
-	var ul := str(Db.U[nt].get("ult", ""))
-	return "Еволюція! %s стали «%s»%s" % [Db.U[t].n, Db.U[nt].n, (". Ультимативна навичка: %s!" % Db.ABL[ul][0]) if ul != "" and Db.ABL.has(ul) else "!"]
+	var ul := str(Db.U[nt].get("ult2" if int(Db.U[nt].get("stage", 0)) == 3 else "ult", ""))
+	return "Еволюція! %s стали «%s»%s" % [Db.U[t].n, Db.U[nt].n, (". Нова ультимативна навичка: %s!" % Db.ABL[ul][0]) if ul != "" and Db.ABL.has(ul) else "!"]
 
 func ranks() -> Dictionary:
 	var d := {}
