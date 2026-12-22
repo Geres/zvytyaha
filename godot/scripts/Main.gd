@@ -762,6 +762,8 @@ func _build_setup() -> void:
 		_padshot.call_deferred()
 	if "--deploytest" in OS.get_cmdline_user_args():
 		_deploytest.call_deferred()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--bohtest="): _bohtest.call_deferred(int(a.split("=")[1]))
 	if "--menushot" in OS.get_cmdline_user_args():
 		(func(): await get_tree().create_timer(3.0).timeout; await _snap("menu_logo"); get_tree().quit()).call_deferred()
 	if "--evoshot" in OS.get_cmdline_user_args():
@@ -1145,6 +1147,31 @@ func _deploytest() -> void:
 	await get_tree().create_timer(0.3).timeout
 	print("DEPLOY in deploy phase — templates visible: ", battle.b_tpl.visible or battle.b_tpl_save.visible)
 	await _snap("deploy")
+	get_tree().quit()
+
+# тестовий бій за Богдану: перевірка «Клича ватажка» на 1, 7, 11 раундах
+func _bohtest(n: int) -> void:
+	await get_tree().create_timer(0.3).timeout
+	G.slot = 1; G.new_game(); G.land = 0; Snd.cfg.deploy = false; G.hero_id = "bohdana"; G.lvl = 3 + 3 * n
+	var armies := [[["sword", 25], ["archer", 25], ["knight", 6]], [["archer", 30], ["xbow", 12], ["sword", 20]], [["knight", 10], ["priest", 10], ["sword", 30]], [["sword", 60], ["priest", 25], ["knight", 15]]]
+	var foes := [[["wolf", 20], ["xbow", 12]], [["orc", 15], ["archer", 25], ["wolf", 10]], [["skeleton", 40], ["xbow", 15], ["orc", 10]], [["orc", 70], ["skeleton", 150], ["wolf", 60], ["orc", 50]]]
+	G.army = armies[n]
+	_make_map(); await get_tree().create_timer(2.0).timeout; map._hide_panel()
+	var fz: Array = foes[n].filter(func(f): return Db.U.has(f[0]))
+	map.start_battle.emit("x:test", fz, "Тест Богдани %d" % (n + 1)); await get_tree().create_timer(1.5).timeout
+	var ini0 := []
+	for u in battle.units: if u.side == "me": ini0.append("%s ініц.%d(+%d)" % [u.t, battle.ini(u), u.b_i])
+	print("BOH%d інт %d · %s" % [n + 1, battle.hero_int, ", ".join(ini0)])
+	await _snap("boh%d_start" % (n + 1))
+	Engine.time_scale = 4.0; battle._set_auto(true)
+	var t := 0.0
+	while battle.over == "" and t < 900.0:
+		await get_tree().create_timer(1.0).timeout; t += 4.0
+	var lines := []
+	for l in battle.log_box.get_parsed_text().split("\n"):
+		if "Клич" in l or "Блискавка ватажка" in l or "Ініціатива" in l or "— Раунд" in l: lines.append(l)
+	print("BOH%d результат: %s · раундів %d" % [n + 1, battle.over, battle.round_n])
+	for l in lines: if not ("— Раунд" in l) or ("7" in l or "11" in l or "12" in l): print("BOH%d   %s" % [n + 1, l])
 	get_tree().quit()
 
 func _evoshot() -> void:

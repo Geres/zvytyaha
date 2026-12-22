@@ -993,8 +993,8 @@ func next_turn() -> void:
 		oi += 1
 	if oi >= order.size():
 		round_n += 1
-		new_round()
 		add_log("— Раунд %d —" % round_n, "")
+		new_round()
 		var g := mini(1 + hero_int / 4 + int(hb.get("focus", 0)), maxi(0, mana_max - mana))
 		if g > 0:
 			mana += g
