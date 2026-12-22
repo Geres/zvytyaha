@@ -894,8 +894,9 @@ func _hero_skill() -> void:
 				view.spell_fx("slow", x, "me"); float_txt(x, "−%d шв." % s, Color("#a0a0ff"))
 			add_log("Ворожі загони уповільнені на %d на 3 раунди" % s, "me"); Snd.sfx("buff")
 		"zoryana":
-			var rng: Array = foes.filter(func(x): return int(U(x).shots) > 0)
-			_skill_hit(_strongest(rng if rng.size() else foes), 50 + 10 * k, "s_strike", Color("#ffe2a0"), "Влучний постріл"); Snd.sfx("spell")
+			for x in foes:
+				_skill_hit(x, 20 + 5 * k, "s_strike", Color("#ffe2a0"), "Залп стріл")
+			Snd.sfx("spell")
 		"bohdana":
 			var s := 1 + k / 8
 			for x in mine:
