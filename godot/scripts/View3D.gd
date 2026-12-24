@@ -1097,6 +1097,7 @@ func hit(u) -> void:
 			var tw: Tween = m.create_tween(); tw.tween_property(m, "modulate", Color(1.8, 0.6, 0.6), 0.08); tw.tween_property(m, "modulate", Color.WHITE, 0.2)
 
 func shoot(a, b, magic: bool) -> void:
+	if not squads.has(a) or not squads.has(b): return
 	var s: Dictionary = squads[a]
 	face_to(a, b)
 	if s.spec.kind == "model":

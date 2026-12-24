@@ -536,6 +536,7 @@ func start(my_army: Array, foe_st: Array, title: String) -> void:
 		if u.side == "me" and u.shots > 0: u.shots += int(hb.get("shots", 0))
 	i = 0
 	for st in foe_st:
+		if i >= Db.FSLOT.size(): break   # місць для ворожих загонів — 7
 		units.append(BUnit.new(st[0], "foe", Db.FSLOT[i][0], Db.FSLOT[i][1], int(st[1])))
 		i += 1
 	_gen_terrain()

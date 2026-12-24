@@ -824,6 +824,9 @@ func _build_setup() -> void:
 	if "--roguetest" in OS.get_cmdline_user_args(): _roguetest.call_deferred()
 	if "--hubwalk" in OS.get_cmdline_user_args(): _hubwalk.call_deferred()
 	if "--markettest" in OS.get_cmdline_user_args(): _markettest.call_deferred()
+	if "--startstress" in OS.get_cmdline_user_args(): _startstress.call_deferred()
+	for a2 in OS.get_cmdline_user_args():
+		if a2.begins_with("--runtest="): _runtest.call_deferred(a2.split("=")[1])
 	if "--combotest" in OS.get_cmdline_user_args(): _combotest.call_deferred()
 	if "--menushot" in OS.get_cmdline_user_args():
 		(func(): await get_tree().create_timer(3.0).timeout; await _snap("menu_logo"); get_tree().quit()).call_deferred()
@@ -1453,6 +1456,63 @@ func _markettest() -> void:
 	var tc: String = map.R.shop[0]; var h0: int = map.have_of(tc); map.hire(tc, 1); await get_tree().process_frame
 	print("MARKET castle hire ", tc, " ", h0, "->", map.have_of(tc)); map.close_castle(); map.buy_max()
 	print("MARKET ALL DONE")
+	get_tree().quit()
+
+# масовий старт боїв забігу: різні поверхи, зерна, герої
+func _startstress() -> void:
+	await get_tree().create_timer(0.5).timeout
+	Snd.cfg.quality = 0; Snd.cfg.shadows = false; Snd.apply()
+	for hid in ["ratybor", "zoryana", "bohdana", "vseslav"]:
+		rogue._new_campaign(hid); await get_tree().create_timer(1.0).timeout
+		map._hide_panel(); rogue._new_run(); _close_dlgs()
+		for k in 14:
+			for fl in [2, 0, 1, 5, 9]:
+				if k > 6 and fl != 2: continue
+				rogue.run().seed = 1000 + k * 77; rogue.run().floor = fl; rogue.run().step = fl + 1
+				printerr("ST ", hid, " k", k, " floor ", fl + 1)
+				rogue._fight("fight")
+				printerr("ST   foes ", battle.units.filter(func(u): return u.side == "foe").map(func(u): return "%s×%d" % [u.t, u.count]), " w=", battle.weather, " over=", battle.over)
+				await get_tree().create_timer(0.35).timeout
+				battle.over = "stop"; battle.visible = false; battle.set_world(false); map_key = ""; map.visible = true; map.set_world(true)
+				await get_tree().process_frame
+	printerr("ST DONE"); get_tree().quit()
+
+# повний забіг через Браму зі справжніми боями (автобій), натискаючи перші доступні кнопки вікон
+func _runtest(hid: String) -> void:
+	await get_tree().create_timer(0.5).timeout
+	Snd.cfg.bigui = true; Snd.cfg.quality = 0; Snd.cfg.shadows = false; Snd.apply()
+	rogue._new_campaign(hid); await get_tree().create_timer(2.0).timeout
+	map._hide_panel(); G.lvl = 12; G.lead = 1500; G.gold = 5000
+	G.army = [["archer", 200], ["sword", 180], ["knight", 50], ["priest", 60]]
+	rogue.on_ui("gate"); await get_tree().create_timer(0.4).timeout
+	var idle := 0; var t0 := Time.get_ticks_msec(); var last := ""
+	while Time.get_ticks_msec() - t0 < 900000:
+		if battle.visible:
+			Engine.time_scale = 6.0
+			var tag := "%s r%d" % [map_key, battle.round_n]
+			if tag != last:
+				last = tag; printerr("RUN battle ", tag, " foes ", battle.units.filter(func(u): return u.side == "foe" and u.count > 0).map(func(u): return "%s×%d" % [u.t, u.count]))
+			if not battle.auto_b and battle.over == "": battle._set_auto(true)
+			if battle.over != "" and battle.result_panel.visible:
+				var rb := _first_button(battle.result_panel)
+				printerr("RUN over ", battle.over, " -> ", rb.text if rb else "нема кнопки")
+				if rb: rb.pressed.emit()
+			await get_tree().create_timer(1.0).timeout; idle = 0; continue
+		Engine.time_scale = 1.0
+		var b := _first_button(_modal_root())
+		for c in get_children():   # у торговця бот нічого не купує — одразу далі
+			if c is Control and c.has_method("_title") and c.get("box") != null and not c.is_queued_for_deletion():
+				for x in c.box.get_children(): if x is Button and x.text.begins_with("Далі в дорогу"): b = x
+		if b != null and not b.disabled:
+			var nm: String = b.text.replace("\n", " ").left(60)
+			printerr("RUN press [", nm, "] floor ", rogue.run().get("floor", "-"))
+			if nm == "До замку": break
+			b.pressed.emit(); idle = 0
+		else:
+			idle += 1
+			if idle > 20: printerr("RUN stuck"); await _snap("run_stuck"); break
+		await get_tree().create_timer(0.4).timeout
+	printerr("RUN DONE sparks ", G.rg.get("sparks"), " lvl ", G.lvl, " army ", G.army)
 	get_tree().quit()
 
 func _close_dlgs() -> void:
