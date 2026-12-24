@@ -793,6 +793,43 @@ func _generate() -> void:
 		objs[v].home = v
 	objs[castle] = {"kind": "castle"}
 
+## навички після перемоги (перша допомога, некромантія) — однаково для пригоди й рогалика
+func _after_win_skills() -> String:
+	var msg := ""
+	# перша допомога: частина полеглих повертається
+	if G.skr("aid") > 0:
+		var back := 0
+		for t in last_losses:
+			var n := int(floor(int(last_losses[t]) * 0.15 * G.skr("aid")))
+			if n <= 0: continue
+			var ok := false
+			for a in G.army:
+				if a[0] == t: a[1] = mini(int(a[1]) + n, max_of(t)); ok = true
+			if not ok and G.army.size() < G.max_stacks(): G.army.append([t, mini(n, max_of(t))])
+			back += n
+		if back > 0: msg += " Перша допомога повернула %d воїнів." % back
+	# некромантія: убиті вороги встають скелетами; кому бракує місця чи лідерства — ідуть до гарнізону замку
+	if G.skr("necro") > 0 and last_killed > 0:
+		var sk_n := maxi(1, int(floor(last_killed * 0.04 * G.skr("necro"))))
+		var room := maxi(0, max_of("boneshot") - have_of("boneshot"))
+		if have_of("boneshot") == 0 and G.army.size() >= G.max_stacks(): room = 0
+		var put := mini(sk_n, room)
+		if put > 0:
+			var found := false
+			for a in G.army:
+				if a[0] == "boneshot": a[1] = int(a[1]) + put; found = true
+			if not found: G.army.append(["boneshot", put])
+			msg += " Некромантія підняла %d кістяних снайперів." % put
+		var rest := sk_n - put
+		if rest > 0:
+			var gr := garrison(); var gi := -1
+			for k in gr.size(): if gr[k][0] == "boneshot": gi = k
+			if gi >= 0: gr[gi][1] = int(gr[gi][1]) + rest
+			elif gr.size() < GAR_SLOTS: gr.append(["boneshot", rest])
+			else: rest = 0
+			if rest > 0: msg += " Некромантія: %d кістяних снайперів чекають у гарнізоні замку (в армії бракує місця або лідерства)." % rest
+	return msg
+
 ## бій забігу кампанії-рогалика: золото, досвід героя й загонів — як у звичайних боях
 func _rogue_done(res: String, survivors: Array) -> void:
 	var msg := ""
@@ -808,6 +845,7 @@ func _rogue_done(res: String, survivors: Array) -> void:
 		msg = "Перемога! +%d золота, +%d досвіду.%s" % [wg, wx, G.add_exp(wx)]
 		if G.lvl > lvl0: Snd.say("levelup")
 		msg += G.pet_win()
+		msg += _after_win_skills()
 		var spm := G.spirit_add(wx / 4)
 		if spm != "": msg += spm
 		var types := []
@@ -2818,27 +2856,7 @@ func battle_done(key: String, res: String, survivors: Array) -> void:
 		elif not fo.get("quest", false): _quest_note(G.quest_progress("kill", G.land))
 		_quest_note(G.quest_progress("hunt", G.land, key))
 		var drng := RandomNumberGenerator.new(); drng.randomize()
-		# перша допомога: частина полеглих повертається
-		if G.skr("aid") > 0:
-			var back := 0
-			for t in last_losses:
-				var n := int(floor(int(last_losses[t]) * 0.15 * G.skr("aid")))
-				if n <= 0: continue
-				var ok := false
-				for a in G.army:
-					if a[0] == t: a[1] = mini(int(a[1]) + n, max_of(t)); ok = true
-				if not ok and G.army.size() < G.max_stacks(): G.army.append([t, mini(n, max_of(t))])
-				back += n
-			if back > 0: msg += " Перша допомога повернула %d воїнів." % back
-		# некромантія: убиті вороги встають скелетами
-		if G.skr("necro") > 0:
-			var sk_n := int(floor(last_killed * 0.04 * G.skr("necro")))
-			if sk_n > 0:
-				var placed := false
-				for a in G.army:
-					if a[0] == "boneshot": a[1] = mini(int(a[1]) + sk_n, max_of("boneshot")); placed = true
-				if not placed and G.army.size() < G.max_stacks(): G.army.append(["boneshot", mini(sk_n, max_of("boneshot"))]); placed = true
-				if placed: msg += " Некромантія підняла %d кістяних снайперів." % sk_n
+		msg += _after_win_skills()
 		if objs[o_v].get("guard", false) or drng.randf() < 0.35 + 0.1 * G.skr("loot"):
 			var did := G.roll_item(int(R.get("t", 0)) + (2 if objs[o_v].get("guard", false) else 0), drng)
 			G.give_item(did); msg += " Трофей: %s!" % G.item(did).n

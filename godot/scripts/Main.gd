@@ -11,6 +11,7 @@ var battle: Control
 var races: Array = []
 var menu_bg: TextureRect
 var menu_pc: PanelContainer
+var new_btn: Button
 var setup_pc: PanelContainer
 var map: Control
 var map_key := ""
@@ -47,20 +48,23 @@ func _ready() -> void:
 
 func _build_menu(cc: Control) -> void:
 	menu_pc = PanelContainer.new(); cc.add_child(menu_pc)
-	var vb := VBoxContainer.new(); vb.custom_minimum_size = Vector2(460, 0); vb.add_theme_constant_override("separation", 14); menu_pc.add_child(vb)
+	var vb := VBoxContainer.new(); vb.custom_minimum_size = Vector2(580, 0); vb.add_theme_constant_override("separation", 10); menu_pc.add_child(vb)
 	# логотип «Звитяга: Шлях Героя»
-	var lg := TextureRect.new(); lg.texture = load("res://assets/ui/logo.png"); lg.custom_minimum_size = Vector2(460, 172)
+	var lg := TextureRect.new(); lg.texture = load("res://assets/ui/logo.png"); lg.custom_minimum_size = Vector2(460, 150)
 	lg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; lg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; vb.add_child(lg)
 	var st := Label.new(); st.text = "Покрокова тактична гра"; st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; vb.add_child(st)
 	cont_btn = _mbtn(vb, "Продовжити", func(): _play(false))
-	_mbtn(vb, "Нова гра", func(): _new_game_dialog())
-	load_btn = _mbtn(vb, "Завантажити", func(): _slots_dialog(false))
-	_mbtn(vb, "Налаштування", func(): open_settings())
-	_mbtn(vb, "Навчання", func(): _tutorial_dialog())
-	_mbtn(vb, "Рогалик", func(): rogue.open_menu())
-	_mbtn(vb, "Випробування", func(): _trials_dialog())
-	_mbtn(vb, "Гаряче місце (2 гравці)", func(): _hotseat_dialog())
-	_mbtn(vb, "Тестовий бій", func(): _show_setup())
+	# решта пунктів — у дві колонки, щоб усе вміщалося на екрані Steam Deck
+	var mg := GridContainer.new(); mg.columns = 2; mg.add_theme_constant_override("h_separation", 10); mg.add_theme_constant_override("v_separation", 10); vb.add_child(mg)
+	new_btn = _mbtn(mg, "Нова гра", func(): _new_game_dialog())
+	_mbtn(mg, "Рогалик", func(): rogue.open_menu())
+	load_btn = _mbtn(mg, "Завантажити", func(): _slots_dialog(false))
+	_mbtn(mg, "Випробування", func(): _trials_dialog())
+	_mbtn(mg, "Навчання", func(): _tutorial_dialog())
+	_mbtn(mg, "Гаряче місце (2 гравці)", func(): _hotseat_dialog())
+	_mbtn(mg, "Налаштування", func(): open_settings())
+	_mbtn(mg, "Тестовий бій", func(): _show_setup())
+	for mb in mg.get_children(): mb.size_flags_horizontal = Control.SIZE_EXPAND_FILL; mb.add_theme_font_size_override("font_size", 21)
 	_mbtn(vb, "Вийти", func(): get_tree().quit())
 	var cr := Label.new(); cr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; cr.add_theme_font_size_override("font_size", 13)
 	cr.modulate = Color(1, 1, 1, 0.6); cr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -103,7 +107,7 @@ func _show_menu() -> void:
 	_menu3d(true)
 	if map: map.visible = false; map.set_world(false)
 	cont_btn.disabled = not G.has_save(); load_btn.disabled = not G.has_save()
-	(cont_btn if G.has_save() else menu_pc.get_child(0).get_child(3)).grab_focus()
+	(cont_btn if G.has_save() else new_btn).grab_focus()
 	Snd.music("menu"); Engine.time_scale = 1.0
 	_cloud_check.call_deferred()
 
@@ -826,6 +830,7 @@ func _build_setup() -> void:
 	if "--markettest" in OS.get_cmdline_user_args(): _markettest.call_deferred()
 	if "--minetest" in OS.get_cmdline_user_args(): _minetest.call_deferred()
 	if "--questtest" in OS.get_cmdline_user_args(): _questtest.call_deferred()
+	if "--necrotest" in OS.get_cmdline_user_args(): _necrotest.call_deferred()
 	if "--startstress" in OS.get_cmdline_user_args(): _startstress.call_deferred()
 	for a2 in OS.get_cmdline_user_args():
 		if a2.begins_with("--runtest="): _runtest.call_deferred(a2.split("=")[1])
@@ -1524,6 +1529,32 @@ func _questtest() -> void:
 				map._quest_dialog(gv, ""); map._hide_panel()
 			if q.state != "done": printerr("Q ПОМИЛКА: не здано ", q.type)
 	printerr("Q типи: ", seen, " рівень ", G.lvl)
+	get_tree().quit()
+
+# меню на екрані Steam Deck і навички після перемоги в забігу
+func _necrotest() -> void:
+	Snd.cfg.bigui = true; Snd.cfg.bigfont = "--bigfont" in OS.get_cmdline_user_args(); Snd.changed.emit()
+	await get_tree().create_timer(1.5).timeout
+	printerr("N меню: ", menu_pc.get_global_rect(), " екран ", get_viewport().get_visible_rect().size)
+	await _snap("menu_deck")
+	cloud_btn = _mbtn(menu_pc.get_child(0), "Продовжити з хмари: рівень 12\nSteam Deck, 24.12 о 21:00", func(): pass); cloud_btn.custom_minimum_size.y = 62; menu_pc.get_child(0).move_child(cloud_btn, 2)
+	await get_tree().create_timer(0.4).timeout
+	printerr("N меню з хмарою: ", menu_pc.get_global_rect()); cloud_btn.queue_free()
+	rogue._new_campaign("ratybor"); await get_tree().create_timer(1.5).timeout; map._hide_panel()
+	G.lead = 2000; G.rg.sparks = 50; rogue.on_ui("stele"); await get_tree().create_timer(0.5).timeout; await _snap("stele_deck"); _close_dlgs()
+	for rk in [0, 1, 3]:
+		for full in [false, true]:
+			G.sk = {"aid": 2, "necro": rk}; G.gar = {}
+			G.army = [["archer", 100], ["sword", 80], ["knight", 20], ["priest", 30]]
+			if full: while G.army.size() < G.max_stacks(): G.army.append([["pike", 30], ["xbow", 20], ["halberd", 10], ["monk", 10]][G.army.size() - 4])
+			rogue._new_run(); _close_dlgs(); await get_tree().process_frame
+			rogue._fight("fight"); await get_tree().create_timer(0.8).timeout
+			for u in battle.units:
+				if u.side == "foe": u.count = 0
+				elif u.t == "sword": u.count = 40
+			var killed: int = battle.foes_killed()
+			battle.over = "win"; _on_finished("win"); await get_tree().create_timer(0.5).timeout; _close_dlgs()
+			printerr("N ранг ", rk, " повна армія ", full, " вбито ", killed, " → снайперів в армії ", map.have_of("boneshot"), ", у гарнізоні ", map.garrison(), ", мечників ", map.have_of("sword"))
 	get_tree().quit()
 
 # масовий старт боїв забігу: різні поверхи, зерна, герої
