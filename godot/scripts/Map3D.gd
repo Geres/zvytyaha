@@ -1162,7 +1162,7 @@ func diversify(st: Array, key: String, minimal := false) -> Array:
 		for t in Db.U:
 			if pool.size() >= add_n * 3: break
 			var u: Dictionary = Db.U[t]
-			if not order.has(t) and not pool.has(t) and not Db.player_only(t) and not bool(u.get("boss", false)) and float(u.hp) <= share and float(u.hp) >= share / 60.0 and int(u.get("price", 0)) > 0:
+			if t != "boneshot" and not order.has(t) and not pool.has(t) and not Db.player_only(t) and not bool(u.get("boss", false)) and float(u.hp) <= share and float(u.hp) >= share / 60.0 and int(u.get("price", 0)) > 0:
 				pool.append(t)
 	var picks := []
 	while picks.size() < add_n and pool.size() > 0:

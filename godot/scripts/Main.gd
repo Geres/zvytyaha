@@ -838,6 +838,7 @@ func _build_setup() -> void:
 	if "--necrotest" in OS.get_cmdline_user_args(): _necrotest.call_deferred()
 	if "--evonew" in OS.get_cmdline_user_args(): _evonew.call_deferred()
 	if "--evomarket" in OS.get_cmdline_user_args(): _evomarket.call_deferred()
+	if "--allmarket" in OS.get_cmdline_user_args(): _allmarket.call_deferred()
 	if "--dragontest" in OS.get_cmdline_user_args(): _dragontest.call_deferred()
 	if "--booktest" in OS.get_cmdline_user_args(): _booktest.call_deferred()
 	if "--startstress" in OS.get_cmdline_user_args(): _startstress.call_deferred()
@@ -1624,6 +1625,30 @@ func _evomarket() -> void:
 			printerr("EM купівля ", want, ": ", map.have_of(want), " з ", map.max_of(want), " за ", g0 - G.gold); break
 	_close_dlgs(); map.open_castle(); await get_tree().create_timer(0.5).timeout; await _snap("castle_evo")
 	var h0: int = map.have_of("archer_e1"); map.hire("archer_e1", 1); printerr("EM замок archer_e1 ", h0, "->", map.have_of("archer_e1")); map.close_castle()
+	get_tree().quit()
+
+# Ринок: кожне військо гри є в продажу й купується справжньою кнопкою
+func _allmarket() -> void:
+	await get_tree().create_timer(0.5).timeout
+	Snd.cfg.bigui = true; Snd.changed.emit()
+	rogue._new_campaign("ratybor"); await get_tree().create_timer(1.0).timeout; map._hide_panel()
+	var sold := {}
+	rogue._market(); await get_tree().process_frame
+	for rc in rogue.RACES:
+		rogue._mrace = rc[0]; rogue._market_fill(); await get_tree().process_frame
+		for row in rogue._mlist.get_children(): if not row.is_queued_for_deletion() and row.has_meta("t"): sold[str(row.get_meta("t"))] = true
+	var miss := []
+	for t in Db.U: if not sold.has(t) and int(Db.U[t].get("stage", 0)) == 0: miss.append(t)
+	printerr("AM у продажу ", sold.size(), " · немає: ", miss)
+	for t in ["wolf", "mushroom", "cavefrog"]:
+		G.lead = 2000; G.gold = 100000; G.army = [["archer", 1]]; rogue._mrace = str(Db.U[t].race); rogue._market_fill(); await get_tree().process_frame
+		for row in rogue._mlist.get_children():
+			if row.is_queued_for_deletion() or str(row.get_meta("t", "")) != t: continue
+			var bs: Array = row.find_children("*", "Button", true, false).filter(func(b): return not b.disabled)
+			bs[-1].pressed.emit(); break
+		await get_tree().process_frame; await get_tree().process_frame
+		printerr("AM ", Db.U[t].n, " ціна ", Db.U[t].price, " лід ", Db.U[t].lead, " куплено ", map.have_of(t), " з ", map.max_of(t), " за ", 100000 - G.gold)
+	rogue._mrace = "none"; rogue._market_fill(); await get_tree().create_timer(0.3).timeout; await _snap("market_undead")
 	get_tree().quit()
 
 # чорні дракони займають 400 лідерства; зайві йдуть у гарнізон

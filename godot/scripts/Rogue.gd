@@ -148,7 +148,7 @@ func _stele() -> void:
 
 # ---------- Ринок військ: усі війська гри за расами ----------
 const RACES := [["human", "Люди"], ["dwarf", "Гноми"], ["elf", "Ельфи"], ["orc", "Орки"], ["undead", "Нежить"], ["north", "Північ"],
-	["lizard", "Ящери"], ["demon", "Демони"], ["dragon", "Дракони"], ["beast", "Звірі"]]
+	["lizard", "Ящери"], ["demon", "Демони"], ["dragon", "Дракони"], ["beast", "Звірі"], ["none", "Підземелля"]]
 var _mrace := "human"
 var _mfill: Callable
 var _minfo: RichTextLabel
@@ -352,7 +352,7 @@ func _add_unit(t: String, n: int) -> String:
 			if a[0] == t: a[1] = int(a[1]) + put; found = true
 		if not found: G.army.append([t, put])
 	var extra := n - put
-	if extra > 0 and int(Db.U[t].price) <= 0:   # трофейні війська (чорні дракони) не мають ціни — зайві чекають у гарнізоні
+	if extra > 0 and str(Db.U[t].get("root", t)) == "dragon":   # зайві чорні дракони чекають у гарнізоні
 		var gr: Array = map().garrison()
 		var at := -1
 		for i in gr.size(): if gr[i][0] == t: at = i
@@ -523,10 +523,9 @@ func _camp() -> void:
 	d._btn("Тренування: атака військ +1 до кінця забігу", func(): _add_fx({"atk": 1}); d.queue_free(); _next_floor())
 	d._focus_first()
 
-## ціна в торговця зі знижкою; val — цінність трофейних військ, яких немає на Ринку (чорні дракони)
+## ціна в торговця зі знижкою
 func _shop_price(t: String, n: int) -> int:
-	var u: Dictionary = Db.U[t]
-	return roundi(maxi(int(u.price), int(u.get("val", 0))) * n * 0.6)
+	return roundi(int(Db.U[t].price) * n * 0.6)
 
 func _shop() -> void:
 	var r := _rng()
