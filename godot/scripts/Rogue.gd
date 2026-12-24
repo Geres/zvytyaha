@@ -26,6 +26,21 @@ const RELICS := [
 	{"id": "r_int", "n": "Книга зірок", "ds": "інтелект героя +3 (сильніша бойова навичка)", "fx": {"int": 3}},
 	{"id": "r_gold", "n": "Гаманець скнари", "ds": "золото за бої +40%", "fx": {"goldk": 0.4}}]
 
+## комбінації: дві реліквії разом дають ще й третій ефект
+const COMBOS := [
+	{"a": "r_atk", "b": "r_def", "n": "Броня героя", "ds": "ще атака і захист військ +2", "fx": {"atk": 2, "def": 2}},
+	{"a": "r_init", "b": "r_spd", "n": "Вихор", "ds": "ще ініціатива +1 і швидкість +1", "fx": {"init": 1, "spd": 1}},
+	{"a": "r_spell", "b": "r_mana", "n": "Архімаг", "ds": "ще сила заклинань +20% і +10 мани на початку бою", "fx": {"spell": 0.2, "start_mana": 10}},
+	{"a": "r_crit", "b": "r_atk", "n": "Смертельний удар", "ds": "ще шанс подвійного удару +10%", "fx": {"crit": 0.1}},
+	{"a": "r_drain", "b": "r_def", "n": "Безсмертний полк", "ds": "ще 10% шкоди лікує загін і захист +1", "fx": {"drain": 0.1, "def": 1}},
+	{"a": "r_int", "b": "r_spell", "n": "Зоряний мудрець", "ds": "ще інтелект героя +3", "fx": {"int": 3}},
+	{"a": "r_gold", "b": "r_mana", "n": "Скарбниця чарів", "ds": "ще золото за бої +40%", "fx": {"goldk": 0.4}},
+	{"a": "r_init", "b": "r_crit", "n": "Мисливець", "ds": "ще атака +2 і ініціатива +1", "fx": {"atk": 2, "init": 1}}]
+
+## трофеї босів забігу: унікальна річ, падає один раз за кожного боса
+const BOSSES := {"bonedragon": ["Кістяний дракон", "rg_tr_bone"], "reddragon": ["Вогняний дракон", "rg_tr_red"],
+	"hydra": ["Гідра", "rg_tr_hydra"], "lich": ["Ліч", "rg_tr_lich"]}
+
 ## постійні бонуси Стели (за Іскри)
 const UNLOCKS := [
 	{"id": "u_gold", "n": "Скарбничка", "ds": "кожен забіг починається з +300 золота", "cost": 8},
@@ -39,6 +54,7 @@ const UNLOCKS := [
 
 var main: Node
 var pending := {}       # нагорода за поточний бій забігу
+var pending_boss := ""
 
 func map() -> Node: return main.map
 func rg() -> Dictionary:
@@ -232,6 +248,8 @@ func show_map() -> void:
 	var R := run()
 	d._title("Забіг — поверх %d з %d" % [int(R.floor) + 1, FLOORS])
 	var rl := ", ".join((R.relics as Array).map(func(id): return _relic(id).n))
+	var cmb: Array = R.get("combos", [])
+	if cmb.size(): rl += " · [color=#ffd36b]комбінації: %s[/color]" % ", ".join(cmb)
 	d._text("Золото [color=#ffd36b]%d[/color] · армія: %s%s" % [G.gold, _army_txt(G.army), ("\nРеліквії: " + rl) if rl != "" else ""], 15)
 	var reach := _reachable()
 	var sc: VBoxContainer = d._scroll(340)
@@ -254,6 +272,7 @@ func show_map() -> void:
 	d._btn("До замку (забіг збережено)", func(): d.queue_free(), hb2)
 	d._btn("Покинути забіг", func(): d.queue_free(); _end_run(false), hb2)
 	await d.get_tree().process_frame
+	if not is_instance_valid(sc): return
 	for c in sc.get_children():
 		for b2 in c.get_children():
 			if b2 is Button and not b2.disabled: b2.grab_focus(); return
@@ -264,6 +283,31 @@ func _army_txt(st: Array) -> String:
 func _relic(id: String) -> Dictionary:
 	for r in RELICS: if r.id == id: return r
 	return {"n": id, "ds": "", "fx": {}}
+
+## отримати реліквію: її бонус + комбінації, що з нею склалися. Повертає назви нових комбінацій.
+func _gain_relic(id: String) -> String:
+	var R := run()
+	(R.relics as Array).append(id); _add_fx(_relic(id).fx)
+	if not R.has("combos"): R.combos = []
+	var got := []
+	for c in COMBOS:
+		if (R.combos as Array).has(c.n): continue
+		if (R.relics as Array).has(c.a) and (R.relics as Array).has(c.b):
+			(R.combos as Array).append(c.n); _add_fx(c.fx); got.append("«%s» (%s)" % [c.n, c.ds])
+	if got.size():
+		Snd.jingle("victory")
+		return "Комбінація реліквій: " + ", ".join(got) + "!"
+	return ""
+
+func _combo_hint(id: String) -> String:
+	var R := run()
+	for c in COMBOS:
+		if (R.get("combos", []) as Array).has(c.n): continue
+		var other := ""
+		if c.a == id: other = c.b
+		elif c.b == id: other = c.a
+		if other != "" and (R.relics as Array).has(other): return " [color=#ffd36b](складе комбінацію «%s»!)[/color]" % c.n
+	return ""
 
 func _add_fx(fx: Dictionary) -> void:
 	var R := run()
@@ -330,8 +374,12 @@ func _fight(kind: String) -> void:
 		var i := r.randi() % pool.size(); picks.append(pool[i]); pool.remove_at(i)
 	var foe := []
 	if kind == "boss":
-		var bts: Array = ["bonedragon", "reddragon", "hydra", "lich"].filter(func(t): return Db.U.has(t))
-		var bt: String = bts[r.randi() % mini(2, bts.size())]
+		var bts: Array = BOSSES.keys().filter(func(t): return Db.U.has(t))
+		# спершу — боси, чий трофей ще не здобуто
+		var fresh: Array = bts.filter(func(t): return not G.found.has(BOSSES[t][1]))
+		if fresh.size(): bts = fresh
+		var bt: String = bts[r.randi() % bts.size()]
+		pending_boss = bt
 		foe.append([bt, maxi(1, roundi(budget * 0.35 / float(Db.U[bt].hp)))]); budget *= 0.65
 		if picks.size() > 4: picks.resize(4)
 	for t in picks:
@@ -341,6 +389,7 @@ func _fight(kind: String) -> void:
 	pending = {"kind": kind, "gold": roundi((80 + 40 * f) * gk * (1.8 if kind == "elite" else (3.0 if kind == "boss" else 1.0))),
 		"exp": roundi((90 + 70 * f) * xpk * (1.6 if kind == "elite" else (2.5 if kind == "boss" else 1.0)))}
 	run().army_before = G.army.duplicate(true)
+	if kind == "boss": run().boss_t = pending_boss
 	map().rogue_pending = pending
 	G.save()
 	map().start_battle.emit("rg:%d:%s" % [int(run().step), kind], foe, "Забіг: %s · поверх %d" % [KINDS[kind][0], f + 1])
@@ -365,7 +414,15 @@ func _after_battle(res: String) -> void:
 	var kind := str(pending.get("kind", "fight"))
 	if kind == "elite": R.elites = int(R.elites) + 1
 	if kind == "boss":
-		R.floor = FLOORS; _end_run(true); return
+		R.floor = FLOORS
+		var bt: String = str(R.get("boss_t", pending_boss))
+		if BOSSES.has(bt) and Db.ITEMS.items.has(BOSSES[bt][1]):
+			var tid: String = BOSSES[bt][1]
+			if not G.found.has(tid):
+				G.give_item(tid); map().item_popup.call_deferred(tid, "Трофей боса: %s!" % BOSSES[bt][0])
+				G.diary_add("Здобув трофей забігу — %s." % G.item(tid).n.to_lower())
+				R.trophy = tid
+		_end_run(true); return
 	_rewards(kind == "elite")
 
 func _unit_offer(r: RandomNumberGenerator, strong: bool) -> Array:
@@ -396,7 +453,7 @@ func _rewards(elite: bool) -> void:
 				opts.append({"k": "unit", "t": a[0], "n": add, "txt": "Підкріплення: %s +%d" % [Db.U[a[0]].n, add]})
 			"relic":
 				var rl: Dictionary = free_relics[r.randi() % free_relics.size()]; free_relics.erase(rl)
-				opts.append({"k": "relic", "id": rl.id, "txt": "Реліквія «%s»: %s" % [rl.n, rl.ds]})
+				opts.append({"k": "relic", "id": rl.id, "txt": "Реліквія «%s»: %s%s" % [rl.n, rl.ds, "  ★ складе комбінацію" if _combo_hint(rl.id) != "" else ""]})
 			"gold":
 				var g := 150 + 60 * int(R.floor)
 				opts.append({"k": "gold", "n": g, "txt": "Скарбничка: +%d золота" % g})
@@ -416,7 +473,7 @@ func _rewards(elite: bool) -> void:
 func _take(o: Dictionary) -> String:
 	match str(o.k):
 		"unit": return _add_unit(str(o.t), int(o.n))
-		"relic": (run().relics as Array).append(o.id); _add_fx(_relic(str(o.id)).fx)
+		"relic": return _gain_relic(str(o.id))
 		"gold": G.gold += int(o.n)
 	return ""
 
@@ -453,8 +510,8 @@ func _shop() -> void:
 		var rb: Button = d._btn("Реліквія «%s» (%s) — %d золота" % [rl.n, rl.ds, rp], func(): pass)
 		rb.pressed.connect(func():
 			if G.gold < rp or rb.disabled: return
-			G.gold -= rp; (run().relics as Array).append(rl.id); _add_fx(rl.fx); rb.disabled = true; rb.text += " ✓"
-			info.text = "Золото: [color=#ffd36b]%d[/color]" % G.gold)
+			G.gold -= rp; var cm := _gain_relic(rl.id); rb.disabled = true; rb.text += " ✓"
+			info.text = "Золото: [color=#ffd36b]%d[/color] %s" % [G.gold, cm])
 	d._btn("Далі в дорогу", func(): d.queue_free(); _next_floor())
 	d._focus_first()
 
@@ -471,7 +528,11 @@ func _chest() -> void:
 	d._text("У старій скрині кілька речей. Можна взяти одну:", 16)
 	for i in mini(2, free_relics.size()):
 		var rl: Dictionary = free_relics[r.randi() % free_relics.size()]; free_relics.erase(rl)
-		d._btn("«%s»: %s" % [rl.n, rl.ds], func(): (run().relics as Array).append(rl.id); _add_fx(rl.fx); d.queue_free(); _next_floor())
+		var cb: Button = d._btn("«%s»: %s" % [rl.n, rl.ds], func():
+			var cm := _gain_relic(rl.id); d.queue_free()
+			if cm != "": map()._hint(cm)
+			_next_floor())
+		if _combo_hint(rl.id) != "": cb.text += "  ★ комбінація"
 	d._btn("Лише золото: +%d" % g, func(): G.gold += g; d.queue_free(); _next_floor())
 	d._focus_first()
 
@@ -524,6 +585,7 @@ func _end_run(win: bool) -> void:
 	var m := rg()
 	var R := run()
 	var fl := int(R.get("floor", 0))
+	var trophy := str(R.get("trophy", ""))
 	var sparks := fl + 2 * int(R.get("elites", 0)) + (10 if win else 0)
 	m.sparks = int(m.sparks) + sparks
 	m.best = maxi(int(m.best), fl)
@@ -533,6 +595,6 @@ func _end_run(win: bool) -> void:
 	G.save(); map().refresh()
 	var d := _dlg()
 	d._title("Перемога у забігу!" if win else "Забіг завершено")
-	d._text(("[color=#8fe08a][b]Бос переможений![/b][/color] " if win else "") + "Пройдено поверхів: [b]%d[/b] з %d.\nОтримано Іскор: [color=#ffd36b][b]+%d[/b][/color] (усього %d). Вивчайте бонуси на Стелі біля замку.\nАрмія: %s" % [fl, FLOORS, sparks, int(m.sparks), _army_txt(G.army)], 17)
+	d._text(("[color=#8fe08a][b]Бос переможений![/b][/color] " if win else "") + ("Трофей боса: [b]%s[/b] — уже у ваших речах.\n" % G.item(trophy).n if trophy != "" else "") + "Пройдено поверхів: [b]%d[/b] з %d.\nОтримано Іскор: [color=#ffd36b][b]+%d[/b][/color] (усього %d). Вивчайте бонуси на Стелі біля замку.\nАрмія: %s" % [fl, FLOORS, sparks, int(m.sparks), _army_txt(G.army)], 17)
 	d._btn("До замку", func(): d.queue_free())
 	d._focus_first()

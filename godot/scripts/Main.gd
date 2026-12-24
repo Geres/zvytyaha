@@ -823,6 +823,7 @@ func _build_setup() -> void:
 	if "--mixtest" in OS.get_cmdline_user_args(): _mixtest.call_deferred()
 	if "--roguetest" in OS.get_cmdline_user_args(): _roguetest.call_deferred()
 	if "--hubwalk" in OS.get_cmdline_user_args(): _hubwalk.call_deferred()
+	if "--combotest" in OS.get_cmdline_user_args(): _combotest.call_deferred()
 	if "--menushot" in OS.get_cmdline_user_args():
 		(func(): await get_tree().create_timer(3.0).timeout; await _snap("menu_logo"); get_tree().quit()).call_deferred()
 	if "--evoshot" in OS.get_cmdline_user_args():
@@ -1396,6 +1397,27 @@ func _hubwalk() -> void:
 		print("HUB ", k, " at ", tv, " hero ", map.hero_pos, " dist ", map.cube_dist(map.hero_pos, tv), " dialogs ", titles)
 		await _snap("hub_" + k)
 		_close_dlgs(); await get_tree().create_timer(0.3).timeout
+	get_tree().quit()
+
+# реліквії-комбінації й трофей боса забігу (без прогону бою)
+func _combotest() -> void:
+	await get_tree().create_timer(0.5).timeout
+	rogue._new_campaign("zoryana"); await get_tree().create_timer(2.5).timeout
+	map._hide_panel(); rogue._new_run(); _close_dlgs()
+	print("COMBO a ", rogue._gain_relic("r_atk"), " | hint def: ", rogue._combo_hint("r_def"))
+	print("COMBO b ", rogue._gain_relic("r_def"))
+	print("COMBO fx ", rogue.run().fx, " combos ", rogue.run().combos)
+	rogue._rewards(false); await get_tree().create_timer(0.4).timeout; _close_dlgs()
+	rogue.run().floor = 11; rogue.run().step = 20
+	rogue._fight("boss"); await get_tree().create_timer(2.0).timeout
+	var bf := []
+	for u in battle.units: if u.side == "foe": bf.append("%s×%d" % [u.t, u.count])
+	print("COMBO boss ", rogue.run().get("boss_t"), " foes ", bf, " hb atk ", battle.hb.get("atk"), " def ", battle.hb.get("def"))
+	battle.over = "win"; _on_finished("win"); await get_tree().create_timer(1.5).timeout
+	var got := []
+	for k in ["rg_tr_bone", "rg_tr_red", "rg_tr_hydra", "rg_tr_lich"]: if G.found.has(k): got.append(k)
+	print("COMBO trophies found ", got, " bag has ", G.bag.filter(func(x): return str(x).begins_with("rg_tr")), " run left ", G.rg.has("run"), " sparks ", G.rg.sparks)
+	await _snap("rg_trophy")
 	get_tree().quit()
 
 func _close_dlgs() -> void:
