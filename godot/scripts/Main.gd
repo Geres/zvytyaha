@@ -823,6 +823,7 @@ func _build_setup() -> void:
 	if "--mixtest" in OS.get_cmdline_user_args(): _mixtest.call_deferred()
 	if "--roguetest" in OS.get_cmdline_user_args(): _roguetest.call_deferred()
 	if "--hubwalk" in OS.get_cmdline_user_args(): _hubwalk.call_deferred()
+	if "--markettest" in OS.get_cmdline_user_args(): _markettest.call_deferred()
 	if "--combotest" in OS.get_cmdline_user_args(): _combotest.call_deferred()
 	if "--menushot" in OS.get_cmdline_user_args():
 		(func(): await get_tree().create_timer(3.0).timeout; await _snap("menu_logo"); get_tree().quit()).call_deferred()
@@ -1418,6 +1419,40 @@ func _combotest() -> void:
 	for k in ["rg_tr_bone", "rg_tr_red", "rg_tr_hydra", "rg_tr_lich"]: if G.found.has(k): got.append(k)
 	print("COMBO trophies found ", got, " bag has ", G.bag.filter(func(x): return str(x).begins_with("rg_tr")), " run left ", G.rg.has("run"), " sparks ", G.rg.sparks)
 	await _snap("rg_trophy")
+	get_tree().quit()
+
+# Ринок військ: справжні натискання «Макс», «+1», «+10» у всіх вкладках рас
+func _markettest() -> void:
+	await get_tree().create_timer(0.5).timeout
+	Snd.cfg.bigui = true; Snd.changed.emit()
+	rogue._new_campaign("zoryana"); await get_tree().create_timer(2.5).timeout
+	map._hide_panel(); rogue.on_ui("market"); await get_tree().create_timer(0.5).timeout
+	for rc in rogue.RACES:
+		rogue._mrace = rc[0]; rogue._market_fill(); await get_tree().create_timer(0.2).timeout
+		var n: int = rogue._mlist.get_child_count()
+		for i in n:
+			for bi in [3, 2, 1]:
+				G.gold = 100000
+				if i >= rogue._mlist.get_child_count(): continue
+				var row: Node = rogue._mlist.get_child(i)
+				if not row is HBoxContainer or row.get_child_count() <= bi: continue
+				var b: Button = row.get_child(bi)
+				if b.disabled: continue
+				print("MARKET press ", rc[0], " row ", i, " ", b.text, " ", (row.get_child(0) as Label).text.left(24))
+				rogue._mlist.get_parent().ensure_control_visible(b)
+				await get_tree().process_frame; await get_tree().process_frame
+				var p := b.get_global_rect().get_center()
+				for pr in [true, false]:
+					var ev := InputEventMouseButton.new(); ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = pr; ev.position = p; ev.global_position = p
+					Input.parse_input_event(ev); await get_tree().process_frame
+				await get_tree().create_timer(0.05).timeout
+				print("MARKET ok army ", G.army)
+		G.army = [["archer", 22]]
+	_close_dlgs(); await get_tree().process_frame
+	G.gold = 100000; map.open_castle(); await get_tree().process_frame
+	var tc: String = map.R.shop[0]; var h0: int = map.have_of(tc); map.hire(tc, 1); await get_tree().process_frame
+	print("MARKET castle hire ", tc, " ", h0, "->", map.have_of(tc)); map.close_castle(); map.buy_max()
+	print("MARKET ALL DONE")
 	get_tree().quit()
 
 func _close_dlgs() -> void:

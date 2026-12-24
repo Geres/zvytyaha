@@ -26,7 +26,7 @@ func _on_node_added(n: Node) -> void:
 		_scs.append(n)
 		n.tree_exiting.connect(func(): _scs.erase(n), CONNECT_ONE_SHOT)
 	if n is BaseButton:
-		_big_btn.call_deferred(n)
+		_big_btn_id.call_deferred(n.get_instance_id())   # кнопку можуть видалити раніше, ніж дійде черга
 	if n is ScrollContainer:
 		var sc := n as ScrollContainer
 		sc.follow_focus = true
@@ -35,6 +35,10 @@ func _on_node_added(n: Node) -> void:
 
 ## великий інтерфейс: дрібні кнопки стають щонайменше 46×46, зручні для пальця
 const BIG := 46.0
+func _big_btn_id(id: int) -> void:
+	var b := instance_from_id(id) as BaseButton
+	if b != null: _big_btn(b)
+
 func _big_btn(b: BaseButton) -> void:
 	if not is_instance_valid(b) or not bool(Snd.cfg.get("bigui", false)): return
 	var m := b.custom_minimum_size

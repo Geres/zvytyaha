@@ -188,10 +188,21 @@ func _market_fill() -> void:
 		hl.add_theme_font_size_override("font_size", 19); hl.add_theme_color_override("font_color", Color(grp[2])); _mlist.add_child(hl)
 		for t in grp[1]: _market_row(t)
 
+## купівля на Ринку; фокус лишається на тій самій кнопці — зручно з джойстика
+func _market_buy(t: String, n: int, bi: int) -> void:
+	map().hire(t, n); G.save(); map().refresh(); _market_fill()
+	await get_tree().process_frame
+	if not is_instance_valid(_mlist): return
+	for row in _mlist.get_children():
+		if row.is_queued_for_deletion() or str(row.get_meta("t", "")) != t: continue
+		var b: Button = row.get_child(bi)
+		if not b.disabled: b.grab_focus(); return
+	for c in _mtabs.get_children(): if c.button_pressed: c.grab_focus()
+
 func _market_row(t: String) -> void:
 	if true:
 		var u: Dictionary = Db.U[t]
-		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 8); _mlist.add_child(row)
+		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 8); row.set_meta("t", t); _mlist.add_child(row)
 		var l := Label.new(); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.add_theme_font_size_override("font_size", 15)
 		l.text = "%s · %d зол. · здоров'я %d, атака %d, захист %d%s · у вас %d (макс. %d)" % [u.n, map().unit_price(t), int(u.hp), int(u.a), int(u.d), (" · пострілів %d" % int(u.shots)) if int(u.get("shots", 0)) > 0 else "", map().have_of(t), map().max_of(t)]
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; row.add_child(l)
@@ -199,9 +210,9 @@ func _market_row(t: String) -> void:
 		for n in [1, 10]:
 			var b := Button.new(); b.text = "+%d" % n; b.custom_minimum_size = Vector2(60, 40); b.disabled = can < 1; row.add_child(b)
 			var nn: int = n
-			b.pressed.connect(func(): map().hire(t, nn); G.save(); map().refresh(); _market_fill())
+			b.pressed.connect(func(): _market_buy(t, nn, 1 if nn == 1 else 2))
 		var bm := Button.new(); bm.text = "Макс (%d)" % can; bm.custom_minimum_size = Vector2(110, 40); bm.disabled = can < 1; row.add_child(bm)
-		bm.pressed.connect(func(): map().hire(t, map().can_hire(t)); G.save(); map().refresh(); _market_fill())
+		bm.pressed.connect(func(): _market_buy(t, map().can_hire(t), 3))
 
 # ---------- Брама забігу ----------
 func _gate() -> void:

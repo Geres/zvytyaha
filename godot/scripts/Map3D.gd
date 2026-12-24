@@ -2466,6 +2466,9 @@ func _fill_elite() -> void:
 		row.add_child(b)
 
 func _fill_castle(focus_t := "") -> void:
+	# вікно замку ще не створене або закрите (купівля з Ринку, швидкий найм) — оновлювати нічого.
+	# У релізній збірці звернення до неіснуючого вікна закривало гру.
+	if not castle_open(): return
 	_castle_tabs_sync()
 	castle_head.text = "[b][color=#e8c77a]%s · %s[/color][/b]\nЗолото: [b]%d[/b]   Лідерство: [b]%d[/b]   Загонів: [b]%d/%d[/b]\n[color=#bfb39a]Кількість кожного загону обмежена лідерством героя. Ціна вказана за одного воїна. Загони в гарнізоні тренуються й набирають досвід, поки ви мандруєте.[/color]" % [R.castle, {"hire": "найм військ", "garrison": "гарнізон", "train": "казарма"}.get(castle_tab, ""), G.gold, G.lead_total(), G.army.size(), G.max_stacks()]
 	for c in castle_list.get_children(): c.queue_free()
