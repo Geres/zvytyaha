@@ -179,10 +179,13 @@ func _market_fill() -> void:
 		if str(u.race) != _mrace or Db.player_only(t) or int(u.get("price", 0)) <= 0 or bool(u.get("boss", false)): continue
 		units.append(t)
 	units.sort_custom(func(a, b): return int(Db.U[a].price) < int(Db.U[b].price))
+	# еволюції, до яких ви дійшли, — окремою групою зверху
+	var evo: Array = G.evo_unlocked().filter(func(t): return str(Db.U[t].race) == _mrace)
+	evo.sort_custom(func(a, b): return int(Db.U[a].price) * 10 + int(Db.U[a].stage) < int(Db.U[b].price) * 10 + int(Db.U[b].stage))
 	# групи: спершу ближній бій, потім дальній
 	var melee: Array = units.filter(func(t): return int(Db.U[t].get("shots", 0)) <= 0)
 	var ranged: Array = units.filter(func(t): return int(Db.U[t].get("shots", 0)) > 0)
-	for grp in [["Ближній бій", melee, "#e8a070"], ["Дальній бій", ranged, "#8fc8ff"]]:
+	for grp in [["Ваші еволюції", evo, "#ffd24a"], ["Ближній бій", melee, "#e8a070"], ["Дальній бій", ranged, "#8fc8ff"]]:
 		if (grp[1] as Array).is_empty(): continue
 		var hl := Label.new(); hl.text = "%s · %d" % [grp[0], (grp[1] as Array).size()]
 		hl.add_theme_font_size_override("font_size", 19); hl.add_theme_color_override("font_color", Color(grp[2])); _mlist.add_child(hl)

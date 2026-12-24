@@ -832,6 +832,7 @@ func _build_setup() -> void:
 	if "--questtest" in OS.get_cmdline_user_args(): _questtest.call_deferred()
 	if "--necrotest" in OS.get_cmdline_user_args(): _necrotest.call_deferred()
 	if "--evonew" in OS.get_cmdline_user_args(): _evonew.call_deferred()
+	if "--evomarket" in OS.get_cmdline_user_args(): _evomarket.call_deferred()
 	if "--startstress" in OS.get_cmdline_user_args(): _startstress.call_deferred()
 	for a2 in OS.get_cmdline_user_args():
 		if a2.begins_with("--runtest="): _runtest.call_deferred(a2.split("=")[1])
@@ -1591,6 +1592,31 @@ func _evonew() -> void:
 			await get_tree().create_timer(0.3).timeout
 		printerr("TOP після: ", tb.text, " | армія ", G.army, " макс лицарів ", map.max_of("knight_e2"), " золото ", G.gold)
 		map.army_pc.visible = false; await get_tree().create_timer(0.2).timeout
+	get_tree().quit()
+
+# еволюції на Ринку й у замку: видно, купуються, зберігаються
+func _evomarket() -> void:
+	await get_tree().create_timer(0.5).timeout
+	rogue._new_campaign("ratybor"); await get_tree().create_timer(1.5).timeout; map._hide_panel()
+	G.lead = 600; G.gold = 100000
+	printerr("EM до еволюції: ", G.evo_unlocked())
+	G.army = [["archer", 20], ["knight", 5]]; G.ux = {"archer": 1100, "knight": 1100}
+	G.evolve(0); G.ux["archer_e1"] = 1100; G.evolve(0); G.evolve(1)
+	G.army = [["sword", 10]]   # самих загонів уже немає, але стадії відкриті
+	G.save(); G.load_game(G.ROGUE_SLOT); printerr("EM після завантаження: ", G.evo_unlocked())
+	rogue._mrace = "human"; rogue.on_ui("market"); await get_tree().create_timer(0.5).timeout; await _snap("market_evo")
+	for want in ["archer_e2", "knight_e1"]:
+		for row in rogue._mlist.get_children():
+			if row.is_queued_for_deletion() or str(row.get_meta("t", "")) != want: continue
+			var b: Button = row.get_child(3); var g0 := G.gold
+			var p := b.get_global_rect().get_center()
+			for pr in [true, false]:
+				var ev := InputEventMouseButton.new(); ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = pr; ev.position = p; ev.global_position = p
+				Input.parse_input_event(ev); await get_tree().process_frame
+			await get_tree().create_timer(0.3).timeout
+			printerr("EM купівля ", want, ": ", map.have_of(want), " з ", map.max_of(want), " за ", g0 - G.gold); break
+	_close_dlgs(); map.open_castle(); await get_tree().create_timer(0.5).timeout; await _snap("castle_evo")
+	var h0: int = map.have_of("archer_e1"); map.hire("archer_e1", 1); printerr("EM замок archer_e1 ", h0, "->", map.have_of("archer_e1")); map.close_castle()
 	get_tree().quit()
 
 # масовий старт боїв забігу: різні поверхи, зерна, герої

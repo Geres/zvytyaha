@@ -2585,6 +2585,9 @@ func _fill_castle(focus_t := "") -> void:
 	if G.bl("barracks") >= 2 and not "nomad" in shop: shop.append("nomad")
 	if G.bl("barracks") >= 3 and not "dwarfsmith" in shop: shop.append("dwarfsmith")
 	for pu in G.path_units(): if not pu in shop: shop.append(pu)
+	# відкриті еволюції військ цього замку (у рогалику — всі)
+	for et in G.evo_unlocked():
+		if not et in shop and (G.mode == "rogue" or str(Db.U[et].root) in shop): shop.append(et)
 	for t in shop:
 		var u: Dictionary = Db.U[t]
 		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); castle_list.add_child(row)

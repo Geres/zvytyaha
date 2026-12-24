@@ -133,6 +133,16 @@ const EVO_N := ["Базові", "Просунуті", "Елітні", "Леге�
 func can_evolve(t: String) -> bool:
 	return Db.U.has(t) and Db.U[t].has("evo") and rank_of(t) >= RANKS.size() - 1
 
+## еволюційні стадії, до яких гравець уже дійшов: їх можна наймати на Ринку й у замку
+func evo_unlocked() -> Array:
+	var out := []
+	var add := func(t: String):
+		if Db.U.has(t) and int(Db.U[t].get("stage", 0)) > 0 and int(Db.U[t].get("price", 0)) > 0 and not out.has(t): out.append(t)
+	for t in ux: add.call(str(t))
+	for a in army: add.call(str(a[0]))
+	for l in gar: for a in gar[l]: add.call(str(a[0]))
+	return out
+
 func evo_cost(t: String, n: int) -> int:
 	var root: String = str(Db.U[t].get("root", t))
 	var st := int(Db.U[t].get("stage", 0))
@@ -144,6 +154,7 @@ func evolve(i: int) -> String:
 	var t: String = army[i][0]; var n: int = army[i][1]
 	if not can_evolve(t): return ""
 	var nt: String = Db.U[t].evo
+	if not ux.has(nt): ux[nt] = 0   # стадію відкрито — її можна наймати
 	# якщо такий загін уже є — об'єднуємо
 	for j in army.size():
 		if j != i and army[j][0] == nt:
