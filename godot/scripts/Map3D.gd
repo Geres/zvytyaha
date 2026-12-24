@@ -832,9 +832,23 @@ func main_rogue_pending() -> Dictionary: return rogue_pending
 ## Карта кампанії-рогалика: замок, стела Іскор, брама забігу, ринок військ, золота шахта й промисли.
 func _hub_objects() -> void:
 	var gate := nbr(castle, 0)
-	# житла з завданнями тут не потрібні: ворогів на цій карті немає
+	# два джерела завдань: таверна (завдання для забігу) й одне житло (завдання на цій карті)
+	var givers := []; var homes := []
 	for v in objs.keys():
-		if objs[v].kind == "bld" and str(objs[v].get("role", "")) == "quest": objs.erase(v); ter[v] = "g"
+		if objs[v].kind != "bld": continue
+		var rl := str(objs[v].get("role", ""))
+		if rl == "tavern": givers.append(v)
+		elif rl == "quest": homes.append(v)
+	homes.sort()
+	for v in homes:
+		if givers.size() < 2: givers.append(v)
+		else: objs.erase(v); ter[v] = "g"
+	# завдання, яких тут не виконати (каравани, портали тощо), або від мешканців, яких уже немає, — прибрати
+	for id in G.quests:
+		var oq: Dictionary = G.quests[id]
+		if oq.state == "done": continue
+		if not str(oq.type) in RG_QUESTS or not Vector2i(int(oq.giver[0]), int(oq.giver[1])) in givers:
+			oq.state = "done"; G.set_quest_active(str(oq.get("target", "")), false)
 	var spots := {"stele": Vector2i(6, -2), "rgate": Vector2i(9, 0), "umarket": Vector2i(5, 2), "gold": Vector2i(2, 4),
 		"ore": Vector2i(7, 3), "herb": Vector2i(-1, 4), "hide": Vector2i(7, -4)}
 	for k in spots:
@@ -851,6 +865,16 @@ func _hub_objects() -> void:
 			"rgate": objs[v] = {"kind": "rgate"}
 			"umarket": objs[v] = {"kind": "umarket"}
 			_: objs[v] = {"kind": "site", "r": k, "key": "rg:site:%s" % k}
+	# скрині й загони прийнятих завдань
+	for id in G.quests:
+		var aq: Dictionary = G.quests[id]
+		if aq.state != "active": continue
+		var cl: Array = aq.cell if aq.type == "treasure" else (aq.spawn.cell if aq.type == "hunt" else [])
+		if cl.is_empty(): continue
+		var cv := Vector2i(int(cl[0]), int(cl[1]))
+		if objs.has(cv) or not passable(cv): continue
+		if aq.type == "treasure": objs[cv] = {"kind": "qchest", "key": aq.target}
+		else: objs[cv] = {"kind": "foe", "quest": true, "key": aq.target, "resp": 0, "qname": aq.spawn.name, "st": aq.spawn.st, "waves": 1}
 	for v in objs: objs[v].home = v
 	objs[castle] = {"kind": "castle"}
 
@@ -1873,6 +1897,7 @@ func _quest_dialog(v: Vector2i, head: String) -> void:
 		return
 	var k := "q:" + _bkey(v)
 	var left := 300.0 - (G.play_t - float(G.bld_t.get(k, -9999.0)))
+	if G.mode == "rogue": left = 0.0   # у рогалику нове завдання — одразу
 	if left > 0:
 		_show_panel(head + "«Дякуємо за допомогу! Зайдіть пізніше, можливо, знову знадобитеся.»\nНове завдання — через %s часу гри." % G.clock_str(left), [["Гаразд (A)", _hide_panel]])
 		return
@@ -1893,9 +1918,18 @@ func _reward_txt(r: Dictionary) -> String:
 	if r.has("lead"): parts.append("[color=#8fe08a]+%d лідерства[/color]" % int(r.lead))
 	return "Нагорода: " + ", ".join(parts)
 
+## завдання кампанії-рогалика: без караванів; таверна — для забігу, житло — на карті замку
+const RG_QUESTS := ["hunt", "treasure", "letter", "rg_win", "rg_elite", "rg_floor", "rg_boss"]
+func _rg_quest_types(giver: Vector2i) -> Array:
+	if str(objs[giver].get("role", "")) != "tavern": return ["hunt", "treasure", "letter"]
+	var out := ["rg_win", "rg_elite", "rg_floor"]
+	if int(G.rg.get("best", 0)) >= 8: out.append("rg_boss")
+	return out
+
 func _make_quest(giver: Vector2i) -> Dictionary:
 	var rng := RandomNumberGenerator.new(); rng.seed = hash("%d|%d|%d" % [G.land, giver.x * 100 + giver.y, G.qn])
 	var t := _tval()
+	if G.mode == "rogue": t = clampi(1 + G.lvl / 3, 1, 8)   # нагорода росте з рівнем героя
 	var reward := {"gold": 120 * t + 10 * rng.randi_range(0, 10), "exp": 70 * t + 5 * rng.randi_range(0, 10)}
 	if rng.randf() < 0.5: reward.item = G.roll_item(t, rng)
 	else: reward.lead = 10 + 5 * t
@@ -1911,16 +1945,27 @@ func _make_quest(giver: Vector2i) -> Dictionary:
 		if objs[v4].kind == "bld" and v4 != giver: blds.append(v4)
 	var types := ["hunt", "treasure", "letter", "kills", "chests", "flags", "escort", "defend", "cross"]
 	if guards_alive.size() > 0: types.append("guard")
+	if G.mode == "rogue": types = _rg_quest_types(giver)
 	var ty: String = types[rng.randi() % types.size()]
 	var id := "Q%d" % G.qn
 	var q := {"id": id, "land": G.land, "giver": [giver.x, giver.y], "type": ty, "need": 1, "prog": 0, "reward": reward, "state": "active"}
 	var gk: Array = R.groups.keys()
 	match ty:
+		"rg_win":
+			q.need = 3; q.title = "Випробування Брами"; q.desc = "Виграйте 3 бої в забігах через Браму."
+		"rg_elite":
+			q.title = "Полювання на еліту"; q.desc = "Переможіть у елітному бою в забігу через Браму."; reward.gold = int(reward.gold * 1.4)
+		"rg_floor":
+			q.need = clampi(int(G.rg.get("best", 0)) + 2, 4, 11); q.title = "Углиб Брами"; q.desc = "Пройдіть %d поверхів за один забіг." % q.need; reward.gold = int(reward.gold * 1.3)
+		"rg_boss":
+			q.title = "Голова боса"; q.desc = "Переможіть боса на останньому поверсі забігу."; reward.gold = int(reward.gold * 2.5); reward.exp = int(reward.exp * 2)
 		"hunt":
 			if free_c.is_empty(): return {}
 			var g: Dictionary = R.groups[gk[rng.randi() % maxi(1, gk.size() - 1)]]
 			var st := []
-			for a in g.st: st.append([a[0], int(ceil(int(a[1]) * 1.3))])
+			var hk := 1.3
+			if G.mode == "rogue": hk = maxf(1.0, 0.6 * _power(G.army) / maxf(1.0, _power(g.st)))   # під силу вашої армії
+			for a in g.st: st.append([a[0], int(ceil(int(a[1]) * hk))])
 			var cell: Vector2i = free_c[rng.randi() % free_c.size()]
 			var names := ["Розбійницька зграя", "Мародери", "Нічні грабіжники", "Звірі-людожери", "Дезертири", "Банда з лісу"]
 			var nm: String = names[rng.randi() % names.size()]
@@ -2064,7 +2109,7 @@ func _refresh_markers() -> void:
 			if not q.is_empty():
 				if q.state == "ready": sym = "?"
 				else: sym = "…"; col = Color("#bfb39a")
-			elif 300.0 - (G.play_t - float(G.bld_t.get("q:" + _bkey(v), -9999.0))) <= 0: sym = "!"
+			elif G.mode == "rogue" or 300.0 - (G.play_t - float(G.bld_t.get("q:" + _bkey(v), -9999.0))) <= 0: sym = "!"
 		for q2 in G.active_quests():
 			if q2.type == "letter" and q2.state == "active" and int(q2.land) == G.land and Vector2i(int(q2.target[0]), int(q2.target[1])) == v: sym = "✉"; col = Color("#8ad0ff")
 		if o.role in ["artshop", "unitshop"] and sym == "": sym = "$"; col = Color("#ffc860")
@@ -2927,6 +2972,7 @@ func _world_tick() -> void:
 	for m in G.check_medals():
 		medal_toast(m)
 	if paid: refresh()
+	_prod_tick()   # шахта й промисли — в обох кампаніях, незалежно від випадкових подій
 	_raid_tick()
 	_caravan_tick()
 	if _ev_next < 0: _ev_next = G.play_t + 240.0
@@ -3470,11 +3516,11 @@ func _prod_tick() -> void:
 	var parts := []
 	for k in got: parts.append("%s +%d" % [G.RES_N[k], int(got[k])])
 	_hint("Промисли привезли ресурси: %s." % ", ".join(parts)); Snd.sfx("coin")
+	G.save(); refresh()
 
 func _gnome_tick() -> void:
 	if G.mode == "rogue": return
 	_mage_tick()
-	_prod_tick()
 	for v in objs.keys():
 		if objs[v].kind in ["gnome", "mage"] and G.play_t > float(objs[v].until):
 			if obj_nodes.has(v): obj_nodes[v].queue_free(); obj_nodes.erase(v)

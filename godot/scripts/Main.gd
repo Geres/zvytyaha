@@ -824,6 +824,8 @@ func _build_setup() -> void:
 	if "--roguetest" in OS.get_cmdline_user_args(): _roguetest.call_deferred()
 	if "--hubwalk" in OS.get_cmdline_user_args(): _hubwalk.call_deferred()
 	if "--markettest" in OS.get_cmdline_user_args(): _markettest.call_deferred()
+	if "--minetest" in OS.get_cmdline_user_args(): _minetest.call_deferred()
+	if "--questtest" in OS.get_cmdline_user_args(): _questtest.call_deferred()
 	if "--startstress" in OS.get_cmdline_user_args(): _startstress.call_deferred()
 	for a2 in OS.get_cmdline_user_args():
 		if a2.begins_with("--runtest="): _runtest.call_deferred(a2.split("=")[1])
@@ -1456,6 +1458,72 @@ func _markettest() -> void:
 	var tc: String = map.R.shop[0]; var h0: int = map.have_of(tc); map.hire(tc, 1); await get_tree().process_frame
 	print("MARKET castle hire ", tc, " ", h0, "->", map.have_of(tc)); map.close_castle(); map.buy_max()
 	print("MARKET ALL DONE")
+	get_tree().quit()
+
+# Золота шахта: нарахування саме через звичайний хід гри (без прямого виклику)
+func _minetest() -> void:
+	await get_tree().create_timer(0.5).timeout
+	rogue._new_campaign("ratybor"); await get_tree().create_timer(2.0).timeout
+	map._hide_panel()
+	var gv := Vector2i(-1, -1); var ov := Vector2i(-1, -1)
+	for v in map.objs:
+		if map.objs[v].kind == "site" and map.objs[v].r == "gold": gv = v
+		if map.objs[v].kind == "site" and map.objs[v].r == "ore": ov = v
+	for bv in [gv, ov]:
+		G.gold = 5000; map.site_interact(bv); await get_tree().create_timer(0.2).timeout
+		var b := _first_button(map.panel); printerr("MINE build: ", b.text); b.pressed.emit(); await get_tree().create_timer(0.3).timeout
+	var g0 := G.gold; var o0 := int(G.res.get("ore", 0))
+	G.play_t += 290.0; await get_tree().create_timer(3.0).timeout
+	printerr("MINE +290с: золото +", G.gold - g0, " руда +", int(G.res.get("ore", 0)) - o0)
+	G.play_t += 12.0; await get_tree().create_timer(3.0).timeout
+	printerr("MINE +5хв: золото +", G.gold - g0, " руда +", int(G.res.get("ore", 0)) - o0, " на екрані ", map.top_vals.gold.text if map.top_vals.has("gold") else "?")
+	# борг за час, коли нарахування не працювало: три поставки разом, після збереження й завантаження
+	G.play_t += 900.0; G.save(); G.load_game(G.ROGUE_SLOT); g0 = G.gold; _make_map(); await get_tree().create_timer(5.0).timeout
+	printerr("MINE борг 15хв після завантаження: +", G.gold - g0)
+	get_tree().quit()
+
+# завдання рогалика: два джерела, без караванів, приймаються, виконуються, здаються, переживають завантаження
+func _questtest() -> void:
+	await get_tree().create_timer(0.5).timeout
+	rogue._new_campaign("ratybor"); await get_tree().create_timer(1.5).timeout
+	# старе завдання з караваном має зникнути
+	G.quests["Qold"] = {"id": "Qold", "land": 0, "giver": [1, 1], "type": "escort", "need": 1, "prog": 0, "reward": {"gold": 1, "exp": 1}, "state": "active", "target": "qp:Qold", "cell": [9, 9], "title": "Супровід каравану"}
+	G.save(); G.load_game(G.ROGUE_SLOT); _make_map(); await get_tree().create_timer(1.5).timeout; map._hide_panel()
+	printerr("Q старий караван: ", G.quests["Qold"].state)
+	var seen := {}
+	for round_i in 14:
+		var givers: Array = map.objs.keys().filter(func(v): return map.objs[v].kind == "bld" and map.objs[v].role in ["quest", "tavern"])
+		if round_i == 0: printerr("Q джерел: ", givers.size(), " позначок «!»: ", map._markers.values().filter(func(l): return l.text == "!").size()); await _snap("rg_quests")
+		var qs := []
+		for v in givers:
+			map._quest_dialog(v, ""); await get_tree().process_frame; await get_tree().process_frame
+			var b: Button = _first_button(map.panel)
+			if b.text != "Допомогти (A)": printerr("Q ПОМИЛКА: немає завдання у ", v, " ", b.text); continue
+			b.pressed.emit(); var q := G.quest_for_giver(0, v); seen[q.type] = int(seen.get(q.type, 0)) + 1; qs.append(q.id)
+			if round_i < 4: printerr("Q ", map.objs[v].role, ": ", q.title, " — ", q.desc, " · ", map._reward_txt(q.reward))
+		if round_i % 5 == 0:   # збереження й нове завантаження посеред завдань
+			G.save(); G.load_game(G.ROGUE_SLOT); _make_map(); await get_tree().create_timer(1.2).timeout; map._hide_panel()
+		if round_i == 3: G.rg.best = 9
+		for id in qs:
+			var q: Dictionary = G.quests[id]; var gv := Vector2i(int(q.giver[0]), int(q.giver[1]))
+			match q.type:
+				"hunt", "treasure":
+					var tv := Vector2i(-1, -1)
+					for v in map.objs: if map.objs[v].get("key", "") == q.target: tv = v
+					if tv.x < 0 or map.find_path(map.hero_pos, tv).is_empty(): printerr("Q ПОМИЛКА: ціль недосяжна ", q.type, tv)
+					elif q.type == "hunt":
+						if map.foe_group(map.objs[tv]).st.is_empty(): printerr("Q ПОМИЛКА: порожній загін")
+						map.battle_done(q.target, "win", G.army)
+					else: G.quest_progress("treasure", 0, q.target); map._remove_obj(tv); map.objs.erase(tv)
+				"letter": map.bld_interact(Vector2i(int(q.target[0]), int(q.target[1])))
+				"rg_floor": G.quest_progress("rg_floor", 0, str(q.need))
+				_: for i in int(q.need): G.quest_progress(q.type, 0)
+			map._hide_panel()
+			if q.type != "letter":
+				if q.state != "ready": printerr("Q ПОМИЛКА: не зараховано ", q.type)
+				map._quest_dialog(gv, ""); map._hide_panel()
+			if q.state != "done": printerr("Q ПОМИЛКА: не здано ", q.type)
+	printerr("Q типи: ", seen, " рівень ", G.lvl)
 	get_tree().quit()
 
 # масовий старт боїв забігу: різні поверхи, зерна, герої

@@ -1351,14 +1351,20 @@ func quest_progress(type: String, land_i: int, key := "") -> Array:
 	var done_now := []
 	for id in quests:
 		var q: Dictionary = quests[id]
-		if q.state != "active" or int(q.land) != land_i: continue
+		if q.state != "active" or int(q.get("tland", q.land) if q.type == "cross" else q.land) != land_i: continue
+		if q.type == "rg_floor":   # рогалик: дійти до поверху (рахується найкращий забіг)
+			if type == "rg_floor" and int(key) > int(q.prog):
+				q.prog = mini(int(key), int(q.need))
+				if int(q.prog) >= int(q.need): q.state = "ready"; done_now.append(q)
+			continue
 		var hit := false
 		match q.type:
 			"kills": hit = type == "kill"
 			"chests": hit = type == "chest"
 			"flags": hit = type == "flag"
 			"guard": hit = type == "guard"
-			"hunt", "treasure": hit = key != "" and key == str(q.get("target", ""))
+			"rg_win", "rg_elite", "rg_boss": hit = type == q.type
+			"hunt", "treasure", "escort", "defend", "cross": hit = key != "" and key == str(q.get("target", ""))
 		if hit:
 			q.prog = int(q.prog) + 1
 			if int(q.prog) >= int(q.need):

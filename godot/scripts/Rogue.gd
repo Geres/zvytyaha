@@ -368,6 +368,7 @@ func _enter(nd: Dictionary) -> void:
 func _next_floor() -> void:
 	var R := run()
 	R.floor = int(R.floor) + 1
+	map()._quest_note(G.quest_progress("rg_floor", G.land, str(int(R.floor))))
 	G.save(); map().refresh()
 	if int(R.floor) >= FLOORS: _end_run(true); return
 	show_map()
@@ -434,6 +435,9 @@ func _after_battle(res: String) -> void:
 		_end_run(false); return
 	var kind := str(pending.get("kind", "fight"))
 	if kind == "elite": R.elites = int(R.elites) + 1
+	map()._quest_note(G.quest_progress("rg_win", G.land))
+	if kind == "elite": map()._quest_note(G.quest_progress("rg_elite", G.land))
+	if kind == "boss": map()._quest_note(G.quest_progress("rg_boss", G.land)); map()._quest_note(G.quest_progress("rg_floor", G.land, str(FLOORS)))
 	if kind == "boss":
 		R.floor = FLOORS
 		var bt: String = str(R.get("boss_t", pending_boss))
