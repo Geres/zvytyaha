@@ -175,7 +175,8 @@ func new_game() -> void:
 	save()
 
 func exp_next() -> int:
-	return 300 * lvl * lvl
+	# у кампанії-рогалику рівні даються вчетверо швидше
+	return (75 if mode == "rogue" else 300) * lvl * lvl
 
 const LVL_LEAD := 120   # нагорода за рівень (утричі більша)
 
