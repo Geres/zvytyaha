@@ -831,6 +831,7 @@ func _build_setup() -> void:
 	if "--minetest" in OS.get_cmdline_user_args(): _minetest.call_deferred()
 	if "--questtest" in OS.get_cmdline_user_args(): _questtest.call_deferred()
 	if "--necrotest" in OS.get_cmdline_user_args(): _necrotest.call_deferred()
+	if "--evonew" in OS.get_cmdline_user_args(): _evonew.call_deferred()
 	if "--startstress" in OS.get_cmdline_user_args(): _startstress.call_deferred()
 	for a2 in OS.get_cmdline_user_args():
 		if a2.begins_with("--runtest="): _runtest.call_deferred(a2.split("=")[1])
@@ -1555,6 +1556,41 @@ func _necrotest() -> void:
 			var killed: int = battle.foes_killed()
 			battle.over = "win"; _on_finished("win"); await get_tree().create_timer(0.5).timeout; _close_dlgs()
 			printerr("N ранг ", rk, " повна армія ", full, " вбито ", killed, " → снайперів в армії ", map.have_of("boneshot"), ", у гарнізоні ", map.garrison(), ", мечників ", map.have_of("sword"))
+	get_tree().quit()
+
+# еволюція військ, яких не купити: через вікно армії, усі стадії, старт бою з кожною
+func _evonew() -> void:
+	await get_tree().create_timer(0.5).timeout
+	rogue._new_campaign("ratybor"); await get_tree().create_timer(1.5).timeout; map._hide_panel()
+	for t in ["dragon", "wolf", "bandit", "scorp", "mummy", "zombie", "spider", "boneshot", "mushroom", "cavefrog"]:
+		G.army = [["archer", 20], [t, 7]]; G.ux = {t: G.rank_need(9)}
+		if t == "dragon":
+			map.open_army(); await get_tree().create_timer(0.6).timeout; await _snap("evo_dragon"); map.army_pc.visible = false; await get_tree().process_frame
+		var chain := [t]
+		for k in 3:
+			G.ux[chain[-1]] = G.rank_need(9)
+			var m: String = G.evolve(1)
+			if m == "": printerr("EVO ПОМИЛКА ", chain[-1]); break
+			chain.append(str(G.army[1][0]))
+			map.start_battle.emit("rg:1:fight", [["wolf", 5]], "тест"); await get_tree().create_timer(0.7).timeout
+			if t == "dragon": await _snap("evo_dragon_%d" % (k + 1))
+			battle.over = "stop"; battle.visible = false; battle.set_world(false); map_key = ""; map.visible = true; map.set_world(true)
+			await get_tree().process_frame
+		printerr("EVO ", chain, " · ", Db.U[chain[-1]].n)
+	# кнопка «Докупити до максимуму» у вікні армії: справжнє натискання
+	for gold in [1000000, 500, 0]:
+		G.lead = 600; G.gold = gold; G.army = [["archer", 10], ["knight_e2", 3], ["dragon", 2], ["elf", 5]]
+		map.open_army(); await get_tree().create_timer(0.4).timeout
+		var tb: Button = map.army_pc.top_btn; printerr("TOP до: ", tb.text, " | вимкнена ", tb.disabled)
+		if gold > 1000: await _snap("army_top")
+		if not tb.disabled:
+			var p := tb.get_global_rect().get_center()
+			for pr in [true, false]:
+				var ev := InputEventMouseButton.new(); ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = pr; ev.position = p; ev.global_position = p
+				Input.parse_input_event(ev); await get_tree().process_frame
+			await get_tree().create_timer(0.3).timeout
+		printerr("TOP після: ", tb.text, " | армія ", G.army, " макс лицарів ", map.max_of("knight_e2"), " золото ", G.gold)
+		map.army_pc.visible = false; await get_tree().create_timer(0.2).timeout
 	get_tree().quit()
 
 # масовий старт боїв забігу: різні поверхи, зерна, герої

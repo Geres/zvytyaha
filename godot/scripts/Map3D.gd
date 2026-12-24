@@ -2480,22 +2480,39 @@ func hire(t: String, n: int) -> void:
 	_hint("Найнято: %s ×%d." % [Db.U[t].n, n])
 	_fill_castle(t); refresh()
 
-func buy_max() -> void:
+## загони армії, які зараз можна докупити: у рогалику — всі, що продаються на Ринку; у пригоді — військо цього замку.
+## Еволюціоновані загони поповнюються за ціною звичайних (те саме, що найняти звичайних і безкоштовно еволюціонувати).
+func top_up_types() -> Array:
 	var shop: Array = R.get("shop", []).duplicate()
 	if G.bl("barracks") >= 2: shop.append("nomad")
 	if G.bl("barracks") >= 3: shop.append("dwarfsmith")
 	for pu in G.path_units(): if not pu in shop: shop.append(pu)
-	var spent := 0; var g0 := G.gold
-	# спершу найдорожчі загони
-	var mine := G.army.filter(func(a): return a[0] in shop)
-	mine.sort_custom(func(a, b): return int(Db.U[a[0]].price) > int(Db.U[b[0]].price))
-	for a in mine:
-		var n := can_hire(a[0])
-		if n > 0: hire(a[0], n)
-	spent = g0 - G.gold
-	_hint("Армію докуплено на %d золота." % spent if spent > 0 else "Нічого докупити: немає золота, лідерства або загонів цього замку.")
+	var out := []
+	for a in G.army:
+		var t: String = a[0]
+		if int(Db.U[t].get("price", 0)) <= 0: continue   # трофейні війська не продаються
+		var root := str(Db.U[t].get("root", t))
+		if G.mode == "rogue" or t in shop or root in shop: out.append(t)
+	out.sort_custom(func(x, y): return int(Db.U[x].price) > int(Db.U[y].price))   # спершу найдорожчі
+	return out
+
+## скільки золота треба, щоб докупити армію до максимуму
+func top_up_cost() -> int:
+	var c := 0
+	for t in top_up_types(): c += maxi(0, max_of(t) - have_of(t)) * unit_price(t)
+	return c
+
+func buy_max() -> int:
+	var g0 := G.gold
+	for t in top_up_types():
+		var n := can_hire(t)
+		if n > 0: hire(t, n)
+	var spent := g0 - G.gold
+	_hint("Армію докуплено на %d золота." % spent if spent > 0 else "Нічого докупити: немає золота, лідерства або загонів, які тут продають.")
+	if spent > 0: G.save()
 	if castle_open(): _fill_castle()
 	refresh()
+	return spent
 
 ## швидкий найм: біля свого замку — докупити армію одним натиском (з паузи чи кругового меню)
 func near_castle() -> bool:

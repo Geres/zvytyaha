@@ -7,6 +7,7 @@ signal changed
 var list: VBoxContainer
 var hero_tex: Texture2D
 var head_lbl: RichTextLabel
+var top_btn: Button      # «Докупити до максимуму»
 
 func _ready() -> void:
 	position = Vector2(60, 58); size = Vector2(1160, 700)
@@ -20,6 +21,9 @@ func _ready() -> void:
 	head_lbl = RichTextLabel.new(); head_lbl.bbcode_enabled = true; head_lbl.fit_content = true; head_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head_lbl.add_theme_font_size_override("normal_font_size", 17); head_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE; head.add_child(head_lbl)
 	var close := Button.new(); close.text = "Закрити (B)"; close.custom_minimum_size = Vector2(150, 42); close.pressed.connect(func(): closed.emit()); head.add_child(close)
+	top_btn = Button.new(); top_btn.custom_minimum_size = Vector2(0, 48); top_btn.add_theme_font_size_override("font_size", 19)
+	top_btn.icon = Db.skill_icon("coins-pile", Color("#4a3a28"), Color("#ffe9b0")); top_btn.add_theme_constant_override("icon_max_width", 28)
+	top_btn.pressed.connect(_top_up); vb.add_child(top_btn)
 	var note := Label.new(); note.modulate = Color(1, 1, 1, 0.65); note.add_theme_font_size_override("font_size", 14)
 	note.text = "Характеристики вже з урахуванням рангу, навичок і спорядження. Порядок загонів визначає, де вони стануть на полі бою. Наведіть на здібність, щоб побачити, що вона дає."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; vb.add_child(note)
@@ -38,7 +42,28 @@ func _row(icon: Texture2D, txt: String, btns: Array) -> void:
 		var bt := Button.new(); bt.text = b[0]; bt.custom_minimum_size = Vector2(b[3] if b.size() > 3 else 52, 46); bt.disabled = b[2]
 		bt.pressed.connect(b[1]); row.add_child(bt)
 
+## чи можна зараз докуповувати: у рогалику — будь-де на карті замку, у пригоді — біля замку
+func _top_up_state() -> void:
+	var mp := get_parent()
+	if mp == null or not mp.has_method("top_up_cost"): top_btn.visible = false; return
+	if G.mode != "rogue" and not mp.near_castle():
+		top_btn.text = "Докупити армію до максимуму — підійдіть до замку цієї землі"; top_btn.disabled = true; return
+	var cost: int = mp.top_up_cost()
+	var can: bool = mp.top_up_types().any(func(t): return mp.can_hire(t) > 0)
+	top_btn.disabled = not can
+	if cost <= 0: top_btn.text = "Армію докуплено до максимуму"
+	elif not can: top_btn.text = "Докупити до максимуму · потрібно %d золота, у вас %d" % [cost, G.gold]
+	elif G.gold >= cost: top_btn.text = "Докупити всю армію до максимуму · %d золота" % cost
+	else: top_btn.text = "Докупити, на скільки вистачить золота · є %d з %d" % [G.gold, cost]
+
+func _top_up() -> void:
+	var mp := get_parent()
+	if mp == null or not mp.has_method("buy_max"): return
+	if int(mp.buy_max()) > 0: Snd.sfx("coin")
+	refresh(); changed.emit()
+
 func refresh() -> void:
+	_top_up_state()
 	for c in list.get_children(): c.queue_free()
 	var bb := G.battle_bonus()
 	var used := 0
