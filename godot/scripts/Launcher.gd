@@ -27,8 +27,6 @@ func _ready() -> void:
 	t.add_theme_font_override("font", Db.font(true)); t.add_theme_font_size_override("font_size", 60); t.add_theme_color_override("font_color", GOLD); vb.add_child(t)
 	local = _read_json(FileAccess.get_file_as_string("res://data/version.json"))
 	if OS.get_environment("ZV_BUILD_OVERRIDE") != "": local.build = int(OS.get_environment("ZV_BUILD_OVERRIDE"))   # для перевірки оновлення
-	var ver := Label.new(); ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ver.modulate = Color(1, 1, 1, 0.7)
-	ver.text = "Версія %s · %s" % [str(local.get("build", 0)), _platform_name()]; vb.add_child(ver)
 	status = Label.new(); status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.add_theme_font_size_override("font_size", 20); vb.add_child(status)
 	notes = Label.new(); notes.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; notes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -52,9 +50,6 @@ func _can_update() -> bool:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--"): return false
 	return OS.get_name() in ["Windows", "Linux", "macOS"]
-
-func _platform_name() -> String:
-	return {"Windows": "Windows", "Linux": "Steam Deck / Linux", "macOS": "Mac"}.get(OS.get_name(), OS.get_name())
 
 func _asset() -> String:
 	if OS.get_name() == "macOS": return "Zvytyaha-macOS.zip"
@@ -85,7 +80,7 @@ func _on_version(result: int, code: int, _h: PackedStringArray, body: PackedByte
 		_play(); return
 	var sizes: Dictionary = remote.get("size", {})
 	var mb := float(sizes.get(_asset(), 0)) / 1048576.0
-	status.text = "Доступна нова версія %d%s." % [rb, (" (%.0f МБ)" % mb) if mb > 0 else ""]
+	status.text = "Доступна нова версія %s%s." % [str(remote.get("ver", rb)), (" (%.0f МБ)" % mb) if mb > 0 else ""]
 	notes.text = str(remote.get("notes", ""))
 	if OS.get_name() == "macOS":
 		# на Mac застосунок — це тека .app; простіше завантажити новий архів у браузері
@@ -149,7 +144,7 @@ func _install() -> void:
 	if OS.get_name() != "Windows":
 		OS.execute("chmod", ["+x", exe])
 	bar.value = 100
-	status.text = "Оновлення до версії %d встановлено!" % int(remote.get("build", 0))
+	status.text = "Оновлення до версії %s встановлено!" % str(remote.get("ver", remote.get("build", 0)))
 	notes.text = "Гра перезапуститься. На Steam Deck в ігровому режимі, якщо гра не відкрилась сама, запустіть її з бібліотеки ще раз."
 	_buttons([["Перезапустити", _restart], ["Вийти", func(): get_tree().quit()]])
 	print("UPDATED to ", remote.get("build"))

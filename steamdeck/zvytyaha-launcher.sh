@@ -26,13 +26,14 @@ rm -f "$DIR/.launcher.new" ) &
 # без мережі не чекаємо довго: 2 с на з'єднання, 5 с усього
 remote=$(curl -fsSL --connect-timeout 2 --max-time 5 "$REL/version.json?t=$(date +%s)" 2>/dev/null)
 rbuild=$(printf '%s' "$remote" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("build",0))' 2>/dev/null || echo 0)
+rver=$(printf '%s' "$remote" | python3 -c 'import json,sys; v=json.load(sys.stdin); print(v.get("ver",v.get("build","")))' 2>/dev/null)
 lbuild=$(cat "$DIR/build.txt" 2>/dev/null || echo 0)
 
 if [ ! -x "$GAME" ] || { [ "$rbuild" -gt 0 ] 2>/dev/null && [ "$rbuild" -gt "$lbuild" ] 2>/dev/null; }; then
   tmp="$GAME.download"
   if [ "$HAVE_ZENITY" = "1" ]; then
     ( curl -fL --progress-bar "$REL/Zvytyaha-Godot.x86_64" -o "$tmp" 2>&1 | stdbuf -oR -eR tr '\r' '\n' | grep --line-buffered -oE '[0-9]+\.[0-9]' | sed -u 's/\..*//' ) \
-      | zenity --progress --auto-close --no-cancel --title="Звитяга" --text="Завантажую версію $rbuild…" 2>/dev/null
+      | zenity --progress --auto-close --no-cancel --title="Звитяга" --text="Завантажую версію $rver…" 2>/dev/null
   else
     curl -fL "$REL/Zvytyaha-Godot.x86_64" -o "$tmp"
   fi

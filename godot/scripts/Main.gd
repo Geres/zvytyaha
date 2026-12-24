@@ -46,13 +46,18 @@ func _ready() -> void:
 		add_child(lc)
 		lc.done.connect(func(): lc.queue_free(); _show_menu(); _crash_note())
 
+## версія гри з data/version.json (номер записує збірка)
+func _version() -> String:
+	var j: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/version.json"))
+	return str(j.get("ver", "1.0.0")) if typeof(j) == TYPE_DICTIONARY else "1.0.0"
+
 func _build_menu(cc: Control) -> void:
 	menu_pc = PanelContainer.new(); cc.add_child(menu_pc)
 	var vb := VBoxContainer.new(); vb.custom_minimum_size = Vector2(580, 0); vb.add_theme_constant_override("separation", 10); menu_pc.add_child(vb)
 	# логотип «Звитяга: Шлях Героя»
 	var lg := TextureRect.new(); lg.texture = load("res://assets/ui/logo.png"); lg.custom_minimum_size = Vector2(460, 150)
 	lg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; lg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; vb.add_child(lg)
-	var st := Label.new(); st.text = "Покрокова тактична гра"; st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; vb.add_child(st)
+	var st := Label.new(); st.text = "Покрокова тактична гра  ·  Версія %s" % _version(); st.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; vb.add_child(st)
 	cont_btn = _mbtn(vb, "Продовжити", func(): _play(false))
 	# решта пунктів — у дві колонки, щоб усе вміщалося на екрані Steam Deck
 	var mg := GridContainer.new(); mg.columns = 2; mg.add_theme_constant_override("h_separation", 10); mg.add_theme_constant_override("v_separation", 10); vb.add_child(mg)

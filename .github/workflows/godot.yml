@@ -73,8 +73,9 @@ jobs:
           ! grep -q "SCRIPT ERROR" test.log
       - name: Записати номер версії
         run: |
+          # версія для гравця: збірка 103 — це 1.0.0, далі кожна збірка +0.0.1 (номер build лишається для перевірки оновлень)
           NOTES=$(git log -1 --pretty=%s)
-          python3 -c "import json,sys; json.dump({'build': int(sys.argv[1]), 'sha': sys.argv[2][:7], 'notes': sys.argv[3][:200]}, open('godot/data/version.json','w', encoding='utf-8'), ensure_ascii=False)" "${{ github.run_number }}" "${{ github.sha }}" "$NOTES"
+          python3 -c "import json,sys; json.dump({'build': int(sys.argv[1]), 'ver': '1.0.%d' % max(0, int(sys.argv[1]) - 103), 'sha': sys.argv[2][:7], 'notes': sys.argv[3][:200]}, open('godot/data/version.json','w', encoding='utf-8'), ensure_ascii=False)" "${{ github.run_number }}" "${{ github.sha }}" "$NOTES"
           cat godot/data/version.json
       - name: Експортувати гру
         run: |
