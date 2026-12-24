@@ -226,8 +226,9 @@ func _on_node(n: Node) -> void:
 ## Озвучка українською: assets/audio/voice/<ключ>_<n>.ogg (див. README там же). Немає файлу — тиша.
 var _voice: AudioStreamPlayer
 var _vlast := 0
-## озвучку тимчасово вимкнено — щоб увімкнути, поставити false (і зняти if: false у godot.yml)
-const VOICE_OFF := true
+## Озвучка вмикається сама, коли є репліки Fish Speech (tools/gen_voice_fish.py → assets/audio/voice/fish/)
+const FISH := "res://assets/audio/voice/fish/"
+var VOICE_OFF := not ResourceLoader.exists(FISH + "_probe.ogg")
 
 func say(key: String) -> void:
 	if VOICE_OFF or float(cfg.get("voice", 0.9)) <= 0.01: return
@@ -241,8 +242,10 @@ func say(key: String) -> void:
 	if opts.is_empty():
 		var g := "f" if G.hero_id in ["zoryana", "bohdana"] else "m"
 		for i in range(1, 6):
+			var fp := FISH + "hero_%s/%s_%d.ogg" % [g, key, i]
 			var tp := "res://assets/audio/voice/tts/hero_%s/%s_%d.ogg" % [g, key, i]
-			if ResourceLoader.exists(tp): opts.append(tp)
+			if ResourceLoader.exists(fp): opts.append(fp)
+			elif ResourceLoader.exists(tp): opts.append(tp)
 	if opts.is_empty(): return
 	_vlast = now
 	if _voice == null: _voice = AudioStreamPlayer.new(); add_child(_voice)
@@ -255,7 +258,9 @@ static func vclean(t: String) -> String:
 	return re.sub(t, "", true).replace("«", "").replace("»", "").strip_edges()
 
 static func vpath(t: String) -> String:
-	return "res://assets/audio/voice/tts/%s.ogg" % vclean(t).md5_text()
+	var h := vclean(t).md5_text()
+	if ResourceLoader.exists(FISH + h + ".ogg"): return FISH + h + ".ogg"
+	return "res://assets/audio/voice/tts/%s.ogg" % h
 
 ## Промовляє репліку; повертає тривалість у секундах (0 — озвучки немає).
 func speak(t: String) -> float:

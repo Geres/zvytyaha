@@ -4,3 +4,7 @@ desktop/app/
 godot/.godot/
 godot/build/
 godot/assets/audio/voice/tts/
+
+# пробні файли Fish Speech (не для гри)
+godot/assets/audio/voice/fish_test/
+godot/tools/__pycache__/
