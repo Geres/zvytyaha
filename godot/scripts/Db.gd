@@ -12,6 +12,8 @@ var SLOT: Array = []
 var FSLOT: Array = []
 var ROCKS: Array = []
 var REGS: Array = []
+var BOSSES: Dictionary = {}   # боси рогалика: загін-основа -> {n, item, clan}
+var CLANS: Dictionary = {}    # володіння босів: {n, c, mode, kin}
 var ITEMS: Dictionary = {}
 var GEN := {1: [], 2: [], 3: []}
 var _icon_cache := {}
@@ -41,6 +43,15 @@ func _ready() -> void:
 		if tr < 4 and not ITEMS.items[id].get("boss", false): GEN[tr].append(id)
 	FIG = JSON.parse_string(FileAccess.get_file_as_string("res://data/figs.json"))
 	_evo_alias()
+	var bj: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/bosses.json"))
+	BOSSES = bj.bosses; CLANS = bj.clans
+	for b in BOSSES:   # бос — окрема істота rgb_<основа>: одна, велика, з власним ім'ям; здоров'я й шкоду задає забіг
+		var u: Dictionary = (U[b] as Dictionary).duplicate(true)
+		for k in ["evo", "stage", "root", "ult", "ult2"]: u.erase(k)
+		u.n = BOSSES[b].n; u.price = 0; u.lead = 0; u.evo_only = true; u.rgboss = true; u.a = int(u.a) + 3; u.d = int(u.d) + 3
+		if not (u.ab as Array).has("fearless"): u.ab.append("fearless")
+		U["rgb_" + str(b)] = u
+		ALIAS["rgb_" + str(b)] = [look_of(b), "#" + Color(str(ALIAS[b][1]) if ALIAS.has(b) else "#ffffff").lerp(Color(str(CLANS[BOSSES[b].clan].c)).lightened(0.4), 0.35).to_html(false)]
 
 ## нові елітні загони показуються моделлю й портретом схожого загону (з іншим відтінком)
 var ALIAS := {"porcupine": ["panther", "#7a5434"], "porcupine_king": ["panther", "#7a5434"], "wolf_alpha": ["wolf", "#f0f0ff"], "eagle_storm": ["eagle", "#8ab0ff"], "bear_great": ["bear", "#5a3a20"], "lionguard": ["royalguard", "#ffe08a"], "moonarcher": ["ranger", "#b8c8ff"], "anvilguard": ["dwarf", "#c8c8d0"], "orcjugger": ["troll", "#c09070"],
@@ -128,6 +139,8 @@ func apply_biome(n: Node, b: String) -> void:
 		for i in mi.mesh.get_surface_count():
 			var base = mi.mesh.surface_get_material(i)
 			if not (base is BaseMaterial3D) or base.albedo_texture == null: continue
+			var terr: bool = str(base.albedo_texture.resource_path).get_file() == "hexagons_medieval.png" or str(base.albedo_texture.resource_name).find("hexagons") >= 0
+			if not terr: continue   # лише палітра місцевості: кольори загонів (еволюції, дракони, звірі) не чіпати
 			if b == "" or b == "meadow":
 				mi.set_surface_override_material(i, null); continue
 			var key := "%d:%s" % [base.get_instance_id(), b]

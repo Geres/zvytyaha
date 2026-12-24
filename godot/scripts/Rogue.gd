@@ -37,9 +37,14 @@ const COMBOS := [
 	{"a": "r_gold", "b": "r_mana", "n": "Скарбниця чарів", "ds": "ще золото за бої +40%", "fx": {"goldk": 0.4}},
 	{"a": "r_init", "b": "r_crit", "n": "Мисливець", "ds": "ще атака +2 і ініціатива +1", "fx": {"atk": 2, "init": 1}}]
 
-## трофеї босів забігу: унікальна річ, падає один раз за кожного боса
-const BOSSES := {"bonedragon": ["Кістяний дракон", "rg_tr_bone"], "reddragon": ["Вогняний дракон", "rg_tr_red"],
-	"hydra": ["Гідра", "rg_tr_hydra"], "lich": ["Ліч", "rg_tr_lich"]}
+## боси забігу (data/bosses.json): 6 володінь по 5 босів; трофей падає один раз, 5 трофеїв володіння — комплект
+const TAUNTS := {"necro": "Живі йдуть, а мертві лишаються. Лишайся й ти!", "drake": "Мій вогонь старший за ваші королівства.", "swamp": "Болото пам'ятає кожного, хто в нього ступив…",
+	"abyss": "Безодня вже знає твоє ім'я, герою!", "giant": "Дрібнота під ногами! Розтопчу!", "wood": "Праліс не пускає тих, хто прийшов із залізом."}
+func boss_clan() -> String: return str(Db.BOSSES.get(pending_boss, {}).get("clan", "necro"))
+func boss_mode() -> String: return str(Db.CLANS[boss_clan()].mode)
+func boss_taunt() -> String: return str(TAUNTS[boss_clan()])
+func clan_bosses(c: String) -> Array: return Db.BOSSES.keys().filter(func(b): return c == "" or str(Db.BOSSES[b].clan) == c)
+func clan_got(c: String) -> int: return clan_bosses(c).filter(func(b): return G.found.has(Db.BOSSES[b].item)).size()
 
 ## постійні бонуси Стели (за Іскри)
 const UNLOCKS := [
@@ -340,13 +345,28 @@ func _gate() -> void:
 	var d := _dlg()
 	d._title("Брама забігу")
 	d._text("Забіг на %d поверхів зі справжньою армією. Втрати лишаються, герой і загони отримують досвід. Поразка завершує забіг: армія повертається до замку малим загоном, а здобуті Іскри зберігаються.\nВаша армія: %s" % [FLOORS, _army_txt(G.army)], 16)
+	# володіння: чий бос чекає нагорі й чий трофей можна здобути
+	var fl := HFlowContainer.new(); fl.add_theme_constant_override("h_separation", 6); fl.add_theme_constant_override("v_separation", 6); fl.add_to_group("zv_tabs"); d.box.add_child(fl)
+	var ct: RichTextLabel = d._text("", 15)
+	var pick := func(c: String):
+		G.rg["clan"] = c
+		for b in fl.get_children(): b.button_pressed = str(b.get_meta("c")) == c
+		if c == "": ct.text = "Нагорі чекатиме бос з будь-якого володіння. Спершу трапляються ті, чийого трофея ще немає. Здобуто трофеїв: %d з %d." % [clan_got(""), Db.BOSSES.size()]; return
+		var ls := clan_bosses(c).map(func(b): return "[color=%s]%s %s[/color]" % ["#8fe08a" if G.found.has(Db.BOSSES[b].item) else "#d8ccb0", "✓" if G.found.has(Db.BOSSES[b].item) else "·", Db.BOSSES[b].n])
+		ct.text = "Боси: %s\n%s" % [", ".join(ls), G.set_ds("rg_" + c)]
+	for c in [""] + Db.CLANS.keys():
+		var cc: String = c
+		var b := Button.new(); b.toggle_mode = true; b.custom_minimum_size = Vector2(0, 44); b.set_meta("c", cc)
+		b.text = "Будь-яке" if cc == "" else "%s %d/5" % [Db.CLANS[cc].n, clan_got(cc)]
+		b.pressed.connect(func(): pick.call(cc)); fl.add_child(b)
+	pick.call(str(G.rg.get("clan", "")))
 	d._btn("Вирушити", func(): d.queue_free(); _new_run())
 	d._btn("Не зараз", func(): d.queue_free())
 	d._focus_first()
 
 func _new_run() -> void:
 	var m := rg(); m.runs = int(m.runs) + 1
-	var r := {"seed": randi(), "step": 0, "floor": 0, "lane": -1, "relics": [], "fx": {}, "revive": has_unl("u_revive"), "elites": 0}
+	var r := {"seed": randi(), "step": 0, "floor": 0, "lane": -1, "relics": [], "fx": {}, "revive": has_unl("u_revive"), "elites": 0, "clan": str(G.rg.get("clan", ""))}
 	if has_unl("u_temper"): r.fx = {"atk": 1, "def": 1}
 	if has_unl("u_gold"): G.gold += 300
 	G.rg.run = r
@@ -524,14 +544,21 @@ func _fight(kind: String) -> void:
 		var i := r.randi() % pool.size(); picks.append(pool[i]); pool.remove_at(i)
 	var foe := []
 	if kind == "boss":
-		var bts: Array = BOSSES.keys().filter(func(t): return Db.U.has(t))
+		var bts: Array = clan_bosses(str(run().get("clan", "")))
 		# спершу — боси, чий трофей ще не здобуто
-		var fresh: Array = bts.filter(func(t): return not G.found.has(BOSSES[t][1]))
+		var fresh: Array = bts.filter(func(t): return not G.found.has(Db.BOSSES[t].item))
 		if fresh.size(): bts = fresh
 		var bt: String = bts[r.randi() % bts.size()]
 		pending_boss = bt
-		foe.append([bt, maxi(1, roundi(budget * 0.35 / float(Db.U[bt].hp)))]); budget *= 0.65
-		if picks.size() > 4: picks.resize(4)
+		# один великий бос замість загону: здоров'я — третина сил бою; шкода не спадає з ранами, тому трохи менша за шкоду такого ж загону
+		var bu: Dictionary = Db.U["rgb_" + bt]; var bb: Dictionary = Db.U[bt]
+		bu.hp = maxi(int(bb.hp) * 3, roundi(budget * 0.35)); var eq := float(bu.hp) / float(bb.hp)
+		bu.dmg = [maxi(1, roundi(int(bb.dmg[0]) * eq * 0.5)), maxi(2, roundi(int(bb.dmg[1]) * eq * 0.5))]
+		foe.append(["rgb_" + bt, 1]); budget *= 0.65
+		# почет — війська володіння
+		var kin: Array = (Db.CLANS[boss_clan()].kin as Array).duplicate(); picks = []
+		while picks.size() < 4 and kin.size() > 0:
+			var ki := r.randi() % kin.size(); picks.append(kin[ki]); kin.remove_at(ki)
 	for t in picks:
 		foe.append([t, maxi(1, roundi(budget / picks.size() / float(Db.U[t].hp)))])
 	var xpk := 1.25 if has_unl("u_xp") else 1.0
@@ -542,7 +569,7 @@ func _fight(kind: String) -> void:
 	if kind == "boss": run().boss_t = pending_boss
 	map().rogue_pending = pending
 	G.save()
-	map().start_battle.emit("rg:%d:%s" % [int(run().step), kind], foe, "Забіг: %s · поверх %d" % [KINDS[kind][0], f + 1])
+	map().start_battle.emit("rg:%d:%s" % [int(run().step), kind], foe, ("Забіг · поверх %d — %s" % [f + 1, Db.BOSSES[pending_boss].n]) if kind == "boss" else "Забіг: %s · поверх %d" % [KINDS[kind][0], f + 1])
 
 ## результат бою забігу (Map3D уже повернув карту, видав золото й досвід)
 func _after_battle(res: String) -> void:
@@ -569,10 +596,10 @@ func _after_battle(res: String) -> void:
 	if kind == "boss":
 		R.floor = FLOORS
 		var bt: String = str(R.get("boss_t", pending_boss))
-		if BOSSES.has(bt) and Db.ITEMS.items.has(BOSSES[bt][1]):
-			var tid: String = BOSSES[bt][1]
+		if Db.BOSSES.has(bt) and Db.ITEMS.items.has(Db.BOSSES[bt].item):
+			var tid: String = Db.BOSSES[bt].item
 			if not G.found.has(tid):
-				G.give_item(tid); map().item_popup.call_deferred(tid, "Трофей боса: %s!" % BOSSES[bt][0])
+				G.give_item(tid); map().item_popup.call_deferred(tid, "Трофей боса «%s»! Володіння «%s»: %d з 5." % [Db.BOSSES[bt].n, Db.CLANS[Db.BOSSES[bt].clan].n, clan_got(str(Db.BOSSES[bt].clan))])
 				G.diary_add("Здобув трофей забігу — %s." % G.item(tid).n.to_lower())
 				R.trophy = tid
 		_end_run(true); return

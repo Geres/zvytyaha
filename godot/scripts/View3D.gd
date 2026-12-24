@@ -263,8 +263,16 @@ func reset_weather() -> void:
 func _model(t: String) -> Dictionary:
 	if Db.ALIAS.has(t):
 		var sp0: Dictionary = _model(str(Db.ALIAS[t][0])).duplicate()
+		var own: Color = sp0.get("tint", Color.WHITE)
 		sp0.tint = Color(str(Db.ALIAS[t][1]))
-		if t == "bonedragon": sp0.gray = true
+		if bool(sp0.get("gray", false)) and int(Db.U.get(t, {}).get("stage", 0)) > 0: sp0.tint = own.lerp(sp0.tint, 0.35)   # еволюція дракона лишається свого кольору
+		if t in ["bonedragon", "rgb_bonedragon"]: sp0.gray = true
+		if bool(Db.U.get(t, {}).get("rgboss", false)):   # бос забігу: один, удвічі більший за звичайного, з вогняним кільцем
+			sp0 = _model(t.substr(4)).duplicate()   # рідна модель і кольори загону-основи
+			sp0.n = 1; sp0.evo = true; sp0.evo3 = true
+			if sp0.has("len"): sp0.len = clampf(float(sp0.len) * 1.6, 2.6, 3.8)
+			elif sp0.has("scale"): sp0.scale = clampf(float(sp0.scale) * 1.7, 0.9, 1.3)
+			return sp0
 		if t in ["porcupine", "porcupine_king"]: sp0.quills = true; sp0.tint = Color.WHITE
 		if t in ["porcupine_king", "wolf_alpha", "eagle_storm", "bear_great"]:
 			sp0.len = float(sp0.get("len", 1.45)) * 1.3; sp0.evo = true   # еволюціонований звір — більший і з золотим сяйвом
@@ -287,7 +295,7 @@ func _model(t: String) -> Dictionary:
 	if MONSTERS.has(t):
 		var mo: Array = MONSTERS[t]
 		var fl: bool = mo.size() > 4 and mo[4]
-		return {"kind": "model", "beast": true, "path": MON + mo[0] + ".gltf", "tint": Color(mo[1]) if mo[1] != "" else Color.WHITE, "mats": {},
+		return {"kind": "model", "beast": true, "path": MON + mo[0] + ".gltf", "tint": Color(DRAGON_C[t]) if DRAGON_C.has(t) else (Color(mo[1]) if mo[1] != "" else Color.WHITE), "mats": {}, "gray": DRAGON_C.has(t),
 			"len": mo[2], "n": mo[3], "fly": fl, "idle": "Idle", "atk": "Attack", "scale": clampf(mo[2] * 0.4, 0.35, 1.0), "upright": true, "bow": t in BOW_MONSTERS}
 	if EXTRA.has(t):
 		var e: Dictionary = EXTRA[t]
@@ -395,6 +403,8 @@ const EXTRA := {
 const MON := "res://assets/monsters/"
 ## монстри-стрільці: замість палиці — лук у лівій руці й сагайдак за спиною
 const BOW_MONSTERS := ["goblinarch"]
+## кольори драконів: модель одна (руда), тому текстура знебарвлюється й фарбується
+const DRAGON_C := {"greendragon": "#4ab04a", "reddragon": "#d04030", "golddragon": "#f0b830", "dragon": "#4a4458", "frostdragon": "#8ac4ff", "bonedragon": "#ece4cc", "wyvern": "#7aa84a"}
 const MONSTERS := {
 	"goblin": ["Orc", "#c8ff9a", 0.8, 3], "goblinarch": ["Orc", "#d8ffb0", 0.8, 3], "grunt": ["Orc", "", 1.0, 3], "orcbow": ["Orc", "#e0f0c0", 1.0, 3],
 	"orc": ["Orc", "", 1.2, 2], "orcchamp": ["Orc_Skull", "", 1.3, 2], "warlord": ["Orc_Skull", "#ffd0a0", 1.45, 2], "orcshaman": ["Tribal", "", 1.1, 2],
@@ -989,7 +999,7 @@ func _make_pennant(col: Color) -> Texture2D:
 func update_unit(u) -> void:
 	if not squads.has(u): return
 	var s: Dictionary = squads[u]
-	s.lbl.text = str(u.count)
+	s.lbl.text = str(u.count) if not bool(Db.U[u.t].get("rgboss", false)) else str(u.total())   # у боса — залишок здоров'я
 	var lost: bool = u.side == "me" and u.count < u.n0
 	s.lbl.modulate = Color("#fff0e0") if lost else Color("#1a2230")
 	# колір прапорця показує бойовий дух: золотий — високий, зелений — добрий, помаранчевий/червоний — низький

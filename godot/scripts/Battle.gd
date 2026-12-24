@@ -503,7 +503,7 @@ func shoot(a: BUnit, b: BUnit) -> void:
 func start(my_army: Array, foe_st: Array, title: String) -> void:
 	units.clear(); flipped = false
 	# звірі-компаньйони (дикобраз) — лише на боці героя, ніколи у ворожих військах
-	foe_st = foe_st.filter(func(st): return not (Db.U.has(st[0]) and Db.player_only(st[0])))
+	foe_st = foe_st.filter(func(st): return not (Db.U.has(st[0]) and Db.player_only(st[0]) and not bool(Db.U[st[0]].get("rgboss", false))))
 	if foe_st.is_empty(): foe_st = [["wolf", 10]]
 	view.clear_units()
 	var types := []
@@ -981,7 +981,8 @@ func _boss_check() -> void:
 	var f := float(_foe_hp()) / float(_boss_hp0)
 	if boss_phase == 0 and f < 0.55:
 		boss_phase = 1
-		var summ: Dictionary = {"abyss": ["imp", "hound"], "ice": ["icewolf", "yeti"], "wild": ["wolf", "boar"], "sand": ["mummy", "scorp"]}
+		var summ: Dictionary = {"abyss": ["imp", "hound"], "ice": ["icewolf", "yeti"], "wild": ["wolf", "boar"], "sand": ["mummy", "scorp"],
+			"necro": ["skeleton", "ghost"], "drake": ["drake", "hatchling"], "swamp": ["lizard", "cavefrog"], "giant": ["orc", "ogre"]}
 		var kinds: Array = summ.get(boss_mode, ["skeleton", "ghost"])
 		var added := 0
 		for k in kinds:

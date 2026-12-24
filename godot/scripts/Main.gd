@@ -649,12 +649,13 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 	if key.ends_with(":rival") or key.ends_with(":boss"):
 		battle.foe_name = title.split(" — ")[-1].replace("Суперник: ", "")
 		battle.foe_style = ["bolt", "slow", "heal"][absi(hash(battle.foe_name)) % 3]
-	for a in st: G.seen[str(a[0])] = true
+	for a in st: if not str(a[0]).begins_with("rgb_"): G.seen[str(a[0])] = true
 	var boss: bool = key.ends_with(":boss") or key.ends_with(":rival")
 	Snd.music("boss" if boss else ["battle1", "battle2"][absi(hash(key)) % 2])
 	Engine.time_scale = float(Snd.cfg.speed)
 	if key.ends_with(":boss"):
 		var bt: String = G.BOSS_TAUNT.get(clampi(G.camp, 1, 3), G.BOSS_TAUNT[1])
+		if key.begins_with("rg:"): bt = rogue.boss_taunt()
 		if Snd.speak(bt) <= 0.0: Snd.say("boss")
 		battle.call_deferred("add_log", "[i]«%s»[/i]" % bt, "foe")
 	elif key.ends_with(":rival") or key.contains(":wboss") or key.ends_with(":fort"):
@@ -664,6 +665,7 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 	else:
 		Snd.say("battle_start")
 	battle.boss_mode = (["abyss", "abyss", "ice", "sand"][clampi(G.camp, 0, 3)]) if key.ends_with(":boss") else ("wild" if key.contains(":wboss") and not key.contains(":night") else "")
+	if key.begins_with("rg:") and key.ends_with(":boss"): battle.boss_mode = rogue.boss_mode()
 	battle.deploy_on = false   # розстановку військ перед боєм вимкнено
 	battle.start(G.army, st, title)
 	if "--botplay" in OS.get_cmdline_user_args(): battle._set_auto(true); Engine.time_scale = 8.0
@@ -838,6 +840,8 @@ func _build_setup() -> void:
 	if "--necrotest" in OS.get_cmdline_user_args(): _necrotest.call_deferred()
 	if "--evonew" in OS.get_cmdline_user_args(): _evonew.call_deferred()
 	if "--evomarket" in OS.get_cmdline_user_args(): _evomarket.call_deferred()
+	if "--bossfight" in OS.get_cmdline_user_args(): _bossfight.call_deferred()
+	if "--bosstest" in OS.get_cmdline_user_args(): _bosstest.call_deferred()
 	if "--arttest" in OS.get_cmdline_user_args(): _arttest.call_deferred()
 	if "--pettest" in OS.get_cmdline_user_args(): _pettest.call_deferred()
 	if "--allmarket" in OS.get_cmdline_user_args(): _allmarket.call_deferred()
@@ -1439,7 +1443,7 @@ func _combotest() -> void:
 	print("COMBO boss ", rogue.run().get("boss_t"), " foes ", bf, " hb atk ", battle.hb.get("atk"), " def ", battle.hb.get("def"))
 	battle.over = "win"; _on_finished("win"); await get_tree().create_timer(1.5).timeout
 	var got := []
-	for k in ["rg_tr_bone", "rg_tr_red", "rg_tr_hydra", "rg_tr_lich"]: if G.found.has(k): got.append(k)
+	for k in Db.BOSSES.values().map(func(b): return b.item): if G.found.has(k): got.append(k)
 	print("COMBO trophies found ", got, " bag has ", G.bag.filter(func(x): return str(x).begins_with("rg_tr")), " run left ", G.rg.has("run"), " sparks ", G.rg.sparks)
 	await _snap("rg_trophy")
 	get_tree().quit()
@@ -1629,6 +1633,47 @@ func _evomarket() -> void:
 	_close_dlgs(); map.open_castle(); await get_tree().create_timer(0.5).timeout; await _snap("castle_evo")
 	var h0: int = map.have_of("archer_e1"); map.hire("archer_e1", 1); printerr("EM замок archer_e1 ", h0, "->", map.have_of("archer_e1")); map.close_castle()
 	get_tree().quit()
+
+# один бій з босом до кінця: фази, ослаблення, трофей
+func _bossfight() -> void:
+	await get_tree().create_timer(0.5).timeout
+	Snd.cfg.bigui = true; Snd.changed.emit()
+	rogue._new_campaign("ratybor"); await get_tree().create_timer(1.0).timeout; map._hide_panel()
+	G.lvl = 20; G.army = [["knight_e3", 150], ["archer_e2", 300], ["priest", 100], ["golddragon_e1", 8], ["sword", 200]]
+	G.rg.run = {"seed": 7, "step": 20, "floor": 11, "lane": 0, "relics": [], "fx": {"atk": 8, "def": 8}, "revive": false, "elites": 0, "clan": "wood", "map": []}
+	rogue._fight("boss"); await get_tree().create_timer(1.0).timeout; await _snap("boss_fight0")
+	battle._set_auto(true); Engine.time_scale = 8.0; var t := 0; var ph := 0
+	while battle.over == "" and t < 4000:
+		await get_tree().process_frame; t += 1
+		if battle.boss_phase != ph: ph = battle.boss_phase; printerr("BF фаза ", ph, " раунд ", battle.round_n); await _snap("boss_phase%d" % ph)
+	Engine.time_scale = 1.0; printerr("BF кінець: ", battle.over, " раунд ", battle.round_n)
+	var r: String = battle.over; if battle.visible: _on_finished(r)
+	await get_tree().create_timer(1.5).timeout; await _snap("boss_win")
+	printerr("BF трофеї: ", Db.BOSSES.values().map(func(b): return b.item).filter(func(i): return G.found.has(i)), " забіг ", G.rg.has("run")); get_tree().quit()
+
+# 30 босів забігу: кожен виходить у бій зі своїм почтом, трофей падає, комплект дає бонуси
+func _bosstest() -> void:
+	await get_tree().create_timer(0.5).timeout
+	Snd.cfg.bigui = true; Snd.changed.emit()
+	rogue._new_campaign("ratybor"); await get_tree().create_timer(1.0).timeout; map._hide_panel()
+	G.rg.clan = "abyss"; rogue._gate(); await get_tree().create_timer(0.3).timeout; await _snap("boss_gate"); _close_dlgs()
+	for c in (["drake"] if "--one" in OS.get_cmdline_user_args() else Db.CLANS.keys()):
+		for i in 5:
+			G.army = [["knight", 60], ["archer", 200], ["priest", 60]]; G.rg.clan = c; G.rg.run = {"seed": 100 + i, "step": 20, "floor": 11, "lane": 0, "relics": [], "fx": {}, "revive": false, "elites": 0, "clan": c, "map": []}
+			rogue._fight("boss"); for k in 6: await get_tree().process_frame
+			var bf := []; var tot := 0
+			for u in battle.units:
+				if u.side == "foe": bf.append("%s×%d(%d)" % [u.name(), u.count, u.total()]); tot += u.total()
+			var bu: Dictionary = Db.U["rgb_" + rogue.pending_boss]
+			printerr("BS ", c, " ", i + 1, ": ", ", ".join(bf), " шкода ", bu.dmg, " фази ", battle.boss_mode)
+			if i in [2, 3] or "--one" in OS.get_cmdline_user_args(): await get_tree().create_timer(0.8).timeout; await _snap("boss_%s_%d" % [c, i])
+			battle.over = "win"; _on_finished("win"); for k in 6: await get_tree().process_frame
+			_close_dlgs(); map._pop_queue.clear()
+			await get_tree().process_frame
+		var b0: Dictionary = G.bonus().duplicate(); G.eq = {}
+		for id in Db.BOSSES.values().filter(func(b): return b.clan == c).map(func(b): return b.item): if G.found.has(id): G.eq[G.item(id).slot] = id
+		printerr("BS комплект ", c, ": ", rogue.clan_got(c), "/5 у слотах ", G.set_counts(), " · ", G.set_bonuses())
+	printerr("BS трофеїв разом ", rogue.clan_got("")); get_tree().quit()
 
 # Лавка артефактів і Кузня рун на карті рогалика
 func _arttest() -> void:

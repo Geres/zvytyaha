@@ -905,6 +905,7 @@ func _fx_line(fx: Dictionary) -> String:
 	var parts := []
 	for k in fx:
 		var v := float(fx[k])
+		if k == "drain": parts.append(str(FXN.drain)); continue
 		var pct: bool = absf(v) < 1.0 and not k in ["atk", "def", "spd", "shots", "int", "lead", "mana", "hhp", "hatk", "hdef", "hspd"]
 		parts.append(str(FXN.get(k, k + " %s")) % (str(roundi(v * 100)) if pct else str(int(v))))
 	return ", ".join(parts)
