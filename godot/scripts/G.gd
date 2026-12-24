@@ -2,7 +2,10 @@ extends Node
 ## Стан пригоди: герой, армія, золото, що вже зроблено на карті. Зберігається у user://save.json.
 
 const SAVE := "user://zvytyaha_save.json"
-const SLOTS := ["user://zvytyaha_save.json", "user://zvytyaha_save2.json", "user://zvytyaha_save3.json", "user://zvytyaha_auto.json"]
+const SLOTS := ["user://zvytyaha_save.json", "user://zvytyaha_save2.json", "user://zvytyaha_save3.json", "user://zvytyaha_auto.json", "user://zvytyaha_rogue.json"]
+const ROGUE_SLOT := 4   # окрема кампанія «Рогалик» (не показується серед слотів пригоди)
+var mode := ""          # "" — пригода, "rogue" — кампанія-рогалик
+var rg := {}            # кампанія-рогалик: Іскри, вивчені бонуси стели, рекорди
 var slot := 0                 # 0..2 — ручні слоти, 3 — автозбереження
 var diff := 1                 # складність 0 легка, 1 звичайна, 2 важка
 var hclass := "warrior"       # клас героя
@@ -161,7 +164,7 @@ func give_ux(types: Array, v: int) -> Array:
 	return up
 
 func new_game() -> void:
-	land = 0; gold = 400; lvl = 1; exp = 0; lead = 150
+	land = 0; gold = 400; lvl = 1; exp = 0; lead = 150; mode = ""; rg = {}
 	army = []
 	for t in Db.START_ARMY:
 		army.append([t, int(Db.START_ARMY[t])])
@@ -185,14 +188,14 @@ func add_exp(v: int) -> String:
 	return msg
 
 func has_save() -> bool:
-	for p in SLOTS:
-		if FileAccess.file_exists(p): return true
+	for i in 4:
+		if FileAccess.file_exists(SLOTS[i]): return true
 	return false
 
 ## найсвіжіший слот збереження
 func latest_slot() -> int:
 	var best := -1; var bt := -1
-	for i in SLOTS.size():
+	for i in 4:
 		if FileAccess.file_exists(SLOTS[i]):
 			var t := FileAccess.get_modified_time(SLOTS[i])
 			if t > bt: bt = t; best = i
@@ -209,6 +212,7 @@ func slot_info(i: int) -> String:
 	return "%s, рівень %d · %s · %s · %02d.%02d %02d:%02d" % [CLASSES.get(str(j.get("hclass", "warrior")), CLASSES.warrior).n, int(j.get("lvl", 1)), rn, clock_str(float(j.get("play_t", 0))), dt.day, dt.month, dt.hour, dt.minute]
 
 func autosave() -> void:
+	if mode == "rogue": save(); return
 	var s0 := slot; slot = 3; save(); slot = s0
 
 func save() -> void:
@@ -216,17 +220,18 @@ func save() -> void:
 	if f == null:
 		return
 	f.store_string(JSON.stringify({"land": land, "gold": gold, "lvl": lvl, "exp": exp, "lead": lead, "army": army,
-		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "sk": sk, "sp": sp, "hsp": hsp, "qlist": quests, "qn": qn, "bld_t": bld_t, "shops": shops, "blessing": blessing, "well_mana": well_mana, "diff": diff, "hclass": hclass, "hero_id": hero_id, "saved_at": int(Time.get_unix_time_from_system()), "arena": arena, "trials": trials, "cargo": cargo, "wboss_t": wboss_t, "pet": pet, "gift_day": gift_day, "relics": relics, "fatigue": fatigue, "towns": towns, "wagon": wagon, "presets": presets, "camp": camp, "cmd": cmd, "horse": horse, "lore": lore, "prestige": prestige, "marks": marks, "tourney_t": tourney_t, "raid_t": raid_t, "diary": diary, "engines": engines, "tbuild": tbuild, "tb_t": tb_t, "cards": cards, "ftemplates": ftemplates, "path": path, "formation": formation, "res": res, "titles": titles, "cquests": cquests, "tut": tut, "captured": captured, "book": book, "story": story, "won": won, "stats": stats, "comps": comps, "wife": wife, "kids": kids, "kid_t": kid_t, "spirit": spirit, "spirit_xp": spirit_xp, "ship": ship, "ngp": ngp, "medals": medals, "seen": seen, "event": event, "forts": forts, "build": build, "build_t": build_t, "karma": karma, "ending": ending, "fogs": fogs, "title_on": title_on, "ench": ench, "prod": prod, "prod_t": prod_t, "vet": vet, "vet_n": vet_n, "banner": banner, "v": 2}))
+		"hero": [hero.x, hero.y], "done": done, "play_t": play_t, "quests": quest_spawns, "pos": pos, "visited": visited.keys(), "ux": ux, "gar": gar, "bag": bag, "eq": eq, "alv": alv, "found": found.keys(), "sk": sk, "sp": sp, "hsp": hsp, "qlist": quests, "qn": qn, "bld_t": bld_t, "shops": shops, "blessing": blessing, "well_mana": well_mana, "diff": diff, "hclass": hclass, "hero_id": hero_id, "saved_at": int(Time.get_unix_time_from_system()), "arena": arena, "trials": trials, "cargo": cargo, "wboss_t": wboss_t, "pet": pet, "gift_day": gift_day, "relics": relics, "fatigue": fatigue, "towns": towns, "wagon": wagon, "presets": presets, "camp": camp, "cmd": cmd, "horse": horse, "lore": lore, "prestige": prestige, "marks": marks, "tourney_t": tourney_t, "raid_t": raid_t, "diary": diary, "engines": engines, "tbuild": tbuild, "tb_t": tb_t, "cards": cards, "ftemplates": ftemplates, "path": path, "formation": formation, "res": res, "titles": titles, "cquests": cquests, "tut": tut, "captured": captured, "book": book, "story": story, "won": won, "stats": stats, "comps": comps, "wife": wife, "kids": kids, "kid_t": kid_t, "spirit": spirit, "spirit_xp": spirit_xp, "ship": ship, "ngp": ngp, "medals": medals, "seen": seen, "event": event, "forts": forts, "build": build, "build_t": build_t, "karma": karma, "ending": ending, "fogs": fogs, "title_on": title_on, "ench": ench, "prod": prod, "prod_t": prod_t, "vet": vet, "vet_n": vet_n, "banner": banner, "mode": mode, "rg": rg, "v": 2}))
 
 func load_game(si := -1) -> bool:
 	if si < 0: si = latest_slot()
 	if si < 0 or not FileAccess.file_exists(SLOTS[si]):
 		return false
-	slot = si if si < 3 else 0
+	slot = si if (si < 3 or si == ROGUE_SLOT) else 0
 	var j = JSON.parse_string(FileAccess.get_file_as_string(SLOTS[si]))
 	if typeof(j) != TYPE_DICTIONARY:
 		return false
 	land = int(j.get("land", 0)); gold = int(j.get("gold", 400)); lvl = int(j.get("lvl", 1)); exp = int(j.get("exp", 0))
+	mode = str(j.get("mode", "")); rg = j.get("rg", {})
 	lead = int(j.get("lead", 150))
 	army = []
 	for a in j.get("army", []):
@@ -370,13 +375,16 @@ var ench := {}   # річ -> руна
 # ---------- промисли: будівлі на карті, що самі дають ресурси для рун кожні 5 хвилин гри ----------
 const PROD := {"ore": {"n": "Копальня", "ds": "добуває руду", "base": 600, "ic": "anvil-impact"},
 	"herb": {"n": "Травниця", "ds": "збирає цілющі трави", "base": 500, "ic": "sprout"},
-	"hide": {"n": "Мисливський стан", "ds": "постачає шкури", "base": 550, "ic": "wolf-head"}}
+	"hide": {"n": "Мисливський стан", "ds": "постачає шкури", "base": 550, "ic": "wolf-head"},
+	"gold": {"n": "Золота шахта", "ds": "добуває золото", "base": 450, "ic": "two-coins"}}
+func prod_max(r: String) -> int: return 5 if r == "gold" else 3
 const PROD_T := 300.0
 var prod := {}    # ключ ділянки -> {"r": ресурс, "land": земля, "lvl": рівень}
 var prod_t := 0.0
 func prod_cost(r: String, land: int, lvl: int) -> int:
 	return int(PROD[r].base) * (1 + int(Db.REGS[land].get("t", 0)) / 2) * (lvl + 1)
-func prod_amount(lvl: int) -> int:
+func prod_amount(lvl: int, r := "") -> int:
+	if r == "gold": return [0, 250, 550, 900, 1350, 1900][clampi(lvl, 0, 5)]
 	return [0, 2, 4, 7][clampi(lvl, 0, 3)]
 ## нарахувати те, що промисли напрацювали (раз на 5 хвилин гри, де б не був герой)
 func prod_tick() -> Dictionary:
@@ -387,8 +395,11 @@ func prod_tick() -> Dictionary:
 		prod_t += PROD_T
 		for k in prod:
 			var p: Dictionary = prod[k]
-			var a := prod_amount(int(p.lvl))
-			res[p.r] = int(res.get(p.r, 0)) + a; got[p.r] = int(got.get(p.r, 0)) + a
+			var a := prod_amount(int(p.lvl), str(p.r))
+			if p.r == "gold" and mode == "rogue" and (rg.get("unl", []) as Array).has("u_mine"): a = roundi(a * 1.3)
+			if p.r == "gold": gold += a
+			else: res[p.r] = int(res.get(p.r, 0)) + a
+			got[p.r] = int(got.get(p.r, 0)) + a
 	return got
 
 ## ціна руни для речі: ресурси × рідкість і золото
@@ -498,6 +509,7 @@ func bonus() -> Dictionary:
 	for x in SK:
 		if int(x.b) == 5 and skr(x.id) > 0:
 			for kk in x.fx: b[kk] = float(b.get(kk, 0.0)) + float(x.fx[kk]) * skr(x.id)
+	if mode == "rogue" and (rg.get("unl", []) as Array).has("u_lead"): b.lead += 100
 	var mc := medal_points()
 	b.gold += 0.005 * mc; b.lead += MEDAL_LEAD * mc
 	for a in ACH:
@@ -543,7 +555,7 @@ const TAUNTS := ["Ти не пройдеш далі, мандрівнику!", "
 const BOSS_TAUNT := {1: "Жалюгідний смертний… Безодня поглине тебе разом з усім твоїм королівством!", 2: "Ти прийшов у моє царство вічного холоду. Тут твоє серце замерзне назавжди!", 3: "Пісок пам'ятає всіх, хто кидав мені виклик. Ти станеш ще однією мумією в моїй гробниці!"}
 
 # ---------- ремесло ----------
-const RES_N := {"ore": "руда", "herb": "трави", "hide": "шкури"}
+const RES_N := {"ore": "руда", "herb": "трави", "hide": "шкури", "gold": "золота"}
 const RECIPES := [
 	{"id": "weapon", "n": "Викувати зброю", "need": {"ore": 6, "hide": 2}, "ds": "Нова зброя для героя, рідкісніша за звичайні знахідки."},
 	{"id": "armor", "n": "Зробити обладунки", "need": {"ore": 4, "hide": 4}, "ds": "Обладунки, шолом чи щит для героя."},

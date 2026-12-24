@@ -57,7 +57,7 @@ func _build_menu(cc: Control) -> void:
 	load_btn = _mbtn(vb, "Завантажити", func(): _slots_dialog(false))
 	_mbtn(vb, "Налаштування", func(): open_settings())
 	_mbtn(vb, "Навчання", func(): _tutorial_dialog())
-	_mbtn(vb, "Рогалик", func(): rogue.open())
+	_mbtn(vb, "Рогалик", func(): rogue.open_menu())
 	_mbtn(vb, "Випробування", func(): _trials_dialog())
 	_mbtn(vb, "Гаряче місце (2 гравці)", func(): _hotseat_dialog())
 	_mbtn(vb, "Тестовий бій", func(): _show_setup())
@@ -139,7 +139,7 @@ func cloud_continue(si: int) -> void:
 	_play(false, si)
 
 func _cloud_auto(now := false) -> void:
-	if not bool(Snd.cfg.get("cloud_auto", false)) or not Cloud.has_token() or not OS.get_cmdline_user_args().is_empty(): return
+	if G.mode == "rogue" or not bool(Snd.cfg.get("cloud_auto", false)) or not Cloud.has_token() or not OS.get_cmdline_user_args().is_empty(): return
 	if not now and Time.get_ticks_msec() - _cloud_t < 180000: return
 	_cloud_t = Time.get_ticks_msec(); Cloud.upload(self)
 
@@ -511,7 +511,10 @@ func _make_map() -> void:
 	map = preload("res://scripts/Map3D.gd").new()
 	map.start_battle.connect(_map_battle)
 	map.to_menu.connect(func(): G.save(); _show_menu())
-	map.want_save.connect(func(): _slots_dialog(true))
+	map.want_save.connect(func():
+		if G.mode == "rogue": G.save(); map._hint("Кампанію-рогалик збережено.")
+		else: _slots_dialog(true))
+	map.rogue_ui.connect(func(w): rogue.on_ui(w))
 	map.want_settings.connect(open_settings)
 	map.game_won.connect(_victory_screen)
 	map.travel.connect(func(_l): _make_map.call_deferred())
@@ -589,6 +592,12 @@ func _map_battle(key: String, st: Array, title: String) -> void:
 	battle.hero_int = G.hero_int()
 	battle.mana_max = G.mana_max()
 	battle.hb = G.battle_bonus()
+	if key.begins_with("rg:"):
+		# реліквії й тренування забігу кампанії-рогалика
+		var rfx: Dictionary = rogue.battle_fx()
+		for k in rfx:
+			if k == "int": battle.hero_int += int(rfx[k])
+			elif k != "goldk": battle.hb[k] = float(battle.hb.get(k, 0.0)) + float(rfx[k])
 	G.blessing = 0; G.well_mana = 0   # благословення і мана колодязя діють лише на один бій
 	var hs := G.hero_unit_stats()
 	var c: Dictionary = Db.U.captain
@@ -1330,38 +1339,40 @@ func _mixtest() -> void:
 			if n >= 6: break
 	get_tree().quit()
 
-# рогалик: меню, карта, старт бою, нагороди, табір, торговець, подія, кінець забігу (без прогону бою)
+# кампанія-рогалик: хаб, стела, ринок, шахта, забіг, бій, нагорода (без прогону бою)
 func _roguetest() -> void:
 	await get_tree().create_timer(0.5).timeout
-	var m0: Dictionary = Snd.cfg.get("rogue", {}).duplicate(true)
-	rogue._end_run()
-	rogue.open(); await get_tree().create_timer(0.6).timeout; await _snap("rogue_menu"); _close_dlgs()
-	rogue._new_run("zoryana"); await get_tree().create_timer(0.6).timeout
-	print("ROGUE map floors ", rogue.run.map.size(), " · ", rogue.run.map.map(func(r): return r.map(func(n): return n.k)))
-	await _snap("rogue_map"); _close_dlgs()
+	rogue._new_campaign("bohdana"); await get_tree().create_timer(2.5).timeout
+	var kinds := {}
+	for v in map.objs: kinds[map.objs[v].kind] = kinds.get(map.objs[v].kind, 0) + 1
+	print("ROGUE hub objs ", kinds, " mode ", G.mode, " slot ", G.slot, " gold ", G.gold)
+	map._hide_panel(); map.reveal_all(); await get_tree().create_timer(0.5).timeout
+	await _snap("rg_hub")
+	var gv := Vector2i(-1, -1)
+	for v in map.objs: if map.objs[v].kind == "site" and map.objs[v].r == "gold": gv = v
+	map.site_interact(gv); await get_tree().create_timer(0.3).timeout
+	await _snap("rg_mine")
+	map._hide_panel(); G.prod[map.objs[gv].key] = {"r": "gold", "land": 0, "lvl": 2}; G.prod_t = G.play_t
+	var g0 := G.gold; G.play_t += 301.0; map._prod_tick()
+	print("ROGUE mine lvl2 gold +", G.gold - g0)
+	rogue.on_ui("market"); await get_tree().create_timer(0.5).timeout; await _snap("rg_market"); _close_dlgs()
+	G.rg.sparks = 20; rogue.on_ui("stele"); await get_tree().create_timer(0.4).timeout; await _snap("rg_stele"); _close_dlgs()
+	rogue._new_run(); await get_tree().create_timer(0.4).timeout; await _snap("rg_runmap"); _close_dlgs()
 	rogue._enter(rogue._reachable()[0]); await get_tree().create_timer(2.0).timeout
 	var foes := []
 	for u in battle.units: if u.side == "foe": foes.append("%s×%d" % [u.t, u.count])
-	print("ROGUE battle visible ", battle.visible, " foes ", foes, " hero ", G.hero_id)
-	await _snap("rogue_battle")
-	battle.over = "win"; _on_finished("win"); await get_tree().create_timer(0.6).timeout
-	print("ROGUE after win gold ", rogue.run.gold, " hero restored ", G.hero_id)
-	await _snap("rogue_reward")
+	print("ROGUE battle ", battle.visible, " key ", map_key, " foes ", foes, " hb atk ", battle.hb.get("atk", 0))
+	var lv0 := G.lvl; var ex0 := G.exp
+	battle.over = "win"; _on_finished("win"); await get_tree().create_timer(1.0).timeout
+	print("ROGUE after win: exp ", ex0, "->", G.exp, " lvl ", lv0, "->", G.lvl, " gold ", G.gold, " map visible ", map.visible)
+	await _snap("rg_reward")
 	var b := _first_button(_modal_root()); if b: b.pressed.emit()
 	await get_tree().create_timer(0.5).timeout
-	print("ROGUE floor ", rogue.run.floor, " army ", rogue.run.army, " fx ", rogue.run.fx)
-	_close_dlgs(); rogue._camp(); await get_tree().create_timer(0.4).timeout; await _snap("rogue_camp"); _close_dlgs()
-	rogue.run.gold = 500; rogue._shop(); await get_tree().create_timer(0.4).timeout; await _snap("rogue_shop"); _close_dlgs()
-	rogue._event(); await get_tree().create_timer(0.4).timeout; await _snap("rogue_event"); _close_dlgs()
-	rogue._chest(); await get_tree().create_timer(0.4).timeout; _close_dlgs()
-	rogue.run.floor = 11; rogue._fight("boss"); await get_tree().create_timer(1.5).timeout
-	var bf := []
-	for u in battle.units: if u.side == "foe": bf.append("%s×%d" % [u.t, u.count])
-	print("ROGUE boss foes ", bf)
-	battle.over = "lose"; _on_finished("lose"); await get_tree().create_timer(0.6).timeout
-	await _snap("rogue_over")
-	print("ROGUE meta ", Snd.cfg.get("rogue", {}), " run file ", rogue.has_run())
-	Snd.cfg.rogue = m0; Snd.save_cfg()
+	print("ROGUE floor ", rogue.run().get("floor"), " army ", G.army)
+	_close_dlgs()
+	G.save(); var ok := G.load_game(G.ROGUE_SLOT)
+	print("ROGUE reload ok ", ok, " mode ", G.mode, " run floor ", G.rg.get("run", {}).get("floor"), " sparks ", G.rg.get("sparks"))
+	print("ROGUE has normal save listing excludes rogue: latest ", G.latest_slot())
 	get_tree().quit()
 
 func _close_dlgs() -> void:
@@ -2504,8 +2515,6 @@ func _on_finished(_res: String) -> void:
 	Snd.music("menu")
 	if battle.hotseat:
 		battle.hotseat = false; _show_menu(); return
-	if rogue.in_battle:
-		_show_menu(); rogue.battle_done(_res, battle.survivors()); return
 	if daily_on:
 		daily_on = false; _show_menu(); _daily_done(_res); return
 	if tut_id >= 0:

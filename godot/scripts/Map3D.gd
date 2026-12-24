@@ -8,6 +8,7 @@ signal travel(to_land: int)
 signal want_save
 signal want_settings
 signal game_won
+signal rogue_ui(what: String)   # кампанія-рогалик: стела, брама, ринок, результат бою забігу
 
 const MW := 24
 const MH := 18
@@ -586,6 +587,7 @@ func _generate() -> void:
 	portals = []
 	var rr := int(R.get("r", 0)); var cc := int(R.get("c", 0))
 	for d in [[0, 1, Vector2i(MW - 3, MH / 2 - 3)], [1, 0, Vector2i(MW - 7, MH - 3)], [-1, 0, Vector2i(MW - 7, 2)], [0, -1, Vector2i(2, 3)]]:
+		if G.mode == "rogue": break   # кампанія-рогалик: одна карта без порталів
 		var nr: int = rr + d[0]; var nc: int = cc + d[1]
 		if nr < 0 or nc < 0 or nr > 5 or nc > 5: continue
 		portals.append(d[2]); portal_to[d[2]] = nr * 6 + nc
@@ -627,6 +629,8 @@ func _generate() -> void:
 		var v: Vector2i = castle + d
 		if inside(v) and ter.get(v) == "g" and not road.has(v) and vi < village.size():
 			ter[v] = "b"; objs[v] = {"kind": "bld", "file": village[vi], "role": bld_role(village[vi])}; vi += 1
+	if G.mode == "rogue":
+		_hub_objects(); return
 	# вороги, скрині, прапорці
 	var free := []
 	var reach := reach_from(gate)   # лише туди, куди можна дійти
@@ -787,6 +791,67 @@ func _generate() -> void:
 		if not _all_reachable(gate): objs.erase(pv)
 	for v in objs:
 		objs[v].home = v
+	objs[castle] = {"kind": "castle"}
+
+## бій забігу кампанії-рогалика: золото, досвід героя й загонів — як у звичайних боях
+func _rogue_done(res: String, survivors: Array) -> void:
+	var msg := ""
+	if res == "win":
+		G.army = survivors
+		var pd: Dictionary = main_rogue_pending()
+		var bb := G.bonus()
+		var wg := int(int(pd.get("gold", 100)) * (1.0 + bb.gold + 0.15 * G.skr("loot")))
+		var wx := int(int(pd.get("exp", 100)) * (1.0 + bb.xp + (0.5 if G.skr("fame") > 0 else 0.0)))
+		G.gold += wg; G.fatigue = 0.0
+		G.stats.wins = int(G.stats.get("wins", 0)) + 1; G.stats.kills = int(G.stats.get("kills", 0)) + last_killed
+		var lvl0 := G.lvl
+		msg = "Перемога! +%d золота, +%d досвіду.%s" % [wg, wx, G.add_exp(wx)]
+		if G.lvl > lvl0: Snd.say("levelup")
+		msg += G.pet_win()
+		var spm := G.spirit_add(wx / 4)
+		if spm != "": msg += spm
+		var types := []
+		for a in survivors: types.append(a[0])
+		var ups := G.give_ux(types, maxi(20, wx / 2))
+		msg += " Загони отримали по %d досвіду." % maxi(20, wx / 2)
+		if ups.size() > 0: msg += " Нові ранги: " + ", ".join(ups) + "."
+		var vets := G.vet_add(types)
+		if vets.size() > 0: msg += " Ветерани: " + ", ".join(vets) + "."
+	else:
+		G.army = []
+		for t in Db.START_ARMY: G.army.append([t, int(Db.START_ARMY[t]) / 2 + 1])
+		msg = "Поразка… Герой повернувся до замку з невеликим загоном."
+	if G.army.is_empty():
+		for t in Db.START_ARMY: G.army.append([t, int(Db.START_ARMY[t]) / 2 + 1])
+	G.save(); _hint(msg); refresh()
+	rogue_ui.emit.call_deferred("win" if res == "win" else "lose")
+
+var rogue_pending := {}
+func main_rogue_pending() -> Dictionary: return rogue_pending
+
+## Карта кампанії-рогалика: замок, стела Іскор, брама забігу, ринок військ, золота шахта й промисли.
+func _hub_objects() -> void:
+	var gate := nbr(castle, 0)
+	# житла з завданнями тут не потрібні: ворогів на цій карті немає
+	for v in objs.keys():
+		if objs[v].kind == "bld" and str(objs[v].get("role", "")) == "quest": objs.erase(v); ter[v] = "g"
+	var spots := {"stele": Vector2i(6, -2), "rgate": Vector2i(9, 0), "umarket": Vector2i(5, 2), "gold": Vector2i(2, 4),
+		"ore": Vector2i(7, 3), "herb": Vector2i(-1, 4), "hide": Vector2i(7, -4)}
+	for k in spots:
+		var v: Vector2i = castle + spots[k]
+		v = Vector2i(clampi(v.x, 2, MW - 3), clampi(v.y, 2, MH - 3))
+		for i in 6:
+			var n := nbr(v, i)
+			if inside(n) and ter.get(n, "") in ["m", "w", "r", "b"] and not objs.has(n) and n != castle: ter[n] = "g"
+		if objs.has(v): objs.erase(v)
+		ter[v] = "g"
+		_carve(gate, v)
+		match k:
+			"stele": objs[v] = {"kind": "stele"}
+			"rgate": objs[v] = {"kind": "rgate"}
+			"umarket": objs[v] = {"kind": "umarket"}
+			_: objs[v] = {"kind": "site", "r": k, "key": "rg:site:%s" % k}
+	for v in objs: objs[v].home = v
 	objs[castle] = {"kind": "castle"}
 
 func _road_path(a: Vector2i, b: Vector2i) -> Array:
@@ -1147,6 +1212,24 @@ func _spawn_obj(v: Vector2i) -> void:
 		"harbor":
 			var hb2 := _scene("bld/building_watermill_blue.gltf").instantiate() as Node3D; bview._crisp(hb2); hb2.scale = Vector3.ONE * 0.8; root.add_child(hb2)
 			_beacon(root, Color("#4ac8ff"), 5.0, "Пристань")
+		"stele":
+			var st0 := _scene("nature/rock_single_A.gltf").instantiate() as Node3D; bview._crisp(st0); st0.scale = Vector3(1.2, 3.2, 1.2); root.add_child(st0)
+			var orb2 := MeshInstance3D.new(); var sp2 := SphereMesh.new(); sp2.radius = 0.25; sp2.height = 0.5; orb2.mesh = sp2
+			var om2 := StandardMaterial3D.new(); om2.albedo_color = Color("#ffd36b"); om2.emission_enabled = true; om2.emission = Color("#ffb020"); om2.emission_energy_multiplier = 2.0
+			orb2.material_override = om2; orb2.position.y = 2.4; root.add_child(orb2)
+			var ot2 := root.create_tween().set_loops(); ot2.tween_property(orb2, "position:y", 2.7, 1.2).set_trans(Tween.TRANS_SINE); ot2.tween_property(orb2, "position:y", 2.4, 1.2).set_trans(Tween.TRANS_SINE)
+			_glow(root, Color("#ffd36b")); _beacon(root, Color("#ffd36b"), 7.0, "Стела Іскор")
+		"rgate":
+			for sx in [-0.55, 0.55]:
+				var pil := _scene("bld/building_tower_base_blue.gltf").instantiate() as Node3D; bview._crisp(pil); pil.scale = Vector3(0.45, 0.9, 0.45); pil.position.x = sx; root.add_child(pil)
+			var arch := MeshInstance3D.new(); var tm2 := TorusMesh.new(); tm2.inner_radius = 0.5; tm2.outer_radius = 0.62; arch.mesh = tm2
+			var am2 := StandardMaterial3D.new(); am2.albedo_color = Color("#b070ff"); am2.emission_enabled = true; am2.emission = Color("#8a40ff"); am2.emission_energy_multiplier = 2.2
+			arch.material_override = am2; arch.rotation_degrees.x = 90; arch.position.y = 1.0; root.add_child(arch)
+			var at2 := root.create_tween().set_loops(); at2.tween_property(arch, "rotation_degrees:y", 360.0, 6.0).from(0.0)
+			_glow(root, Color("#b070ff")); _beacon(root, Color("#b070ff"), 8.0, "Брама забігу")
+		"umarket":
+			var mk := _scene("bld/building_market_red.gltf").instantiate() as Node3D; bview._crisp(mk); mk.scale = Vector3.ONE * 0.85; root.add_child(mk)
+			_beacon(root, Color("#ffd36b"), 6.0, "Ринок військ")
 		"qpoint":
 			var tent := _scene("props/tent.gltf").instantiate() as Node3D; bview._crisp(tent); tent.scale = Vector3.ONE * 1.2; root.add_child(tent)
 			_beacon(root, Color("#ffd84a"), 6.0, "Місце призначення каравану")
@@ -1163,7 +1246,7 @@ func _spawn_obj(v: Vector2i) -> void:
 		"site":
 			var built: bool = G.prod.has(o.key)
 			if built:
-				var fn: String = {"ore": "bld/building_mine_blue.gltf", "herb": "bld/building_windmill_green.gltf", "hide": "bld/building_lumbermill_red.gltf"}[o.r]
+				var fn: String = {"ore": "bld/building_mine_blue.gltf", "herb": "bld/building_windmill_green.gltf", "hide": "bld/building_lumbermill_red.gltf", "gold": "bld/building_mine_yellow.gltf"}[o.r]
 				var bn := _scene(fn).instantiate() as Node3D; bview._crisp(bn); bn.scale = Vector3.ONE * 0.8; root.add_child(bn)
 				var lv := int(G.prod[o.key].lvl)
 				for li in lv:
@@ -1335,11 +1418,14 @@ func _tip_text(v: Vector2i) -> String:
 		"caravan": return "[b]Купецький караван[/b]\nОхороняти чи пограбувати?"
 		"gnome": return "[b]Гном-торговець[/b]\nРідкісні речі, скоро піде"
 		"mage": return "[b]Мандрівний маг[/b]\nСувої заклинань і еліксири, скоро піде"
+		"stele": return "[b]Стела Іскор[/b]\nПостійні бонуси за Іскри із забігів"
+		"rgate": return "[b]Брама забігу[/b]\nПочати забіг на 12 поверхів"
+		"umarket": return "[b]Ринок військ[/b]\nУсі війська гри за расами"
 		"sphinx": return "[b]Сфінкс[/b]\nЗагадка: відповідь — артефакт, помилка — бій"
 		"site":
 			var pr: Dictionary = G.prod.get(o.key, {})
 			if pr.is_empty(): return "[b]Ділянка: %s[/b]\nМожна збудувати — %s кожні 5 хвилин" % [G.PROD[o.r].n, G.PROD[o.r].ds]
-			return "[b]%s, рівень %d[/b]\n+%d %s кожні 5 хвилин гри" % [G.PROD[o.r].n, int(pr.lvl), G.prod_amount(int(pr.lvl)), G.RES_N[o.r]]
+			return "[b]%s, рівень %d[/b]\n+%d %s кожні 5 хвилин гри" % [G.PROD[o.r].n, int(pr.lvl), G.prod_amount(int(pr.lvl), o.r), G.RES_N[o.r]]
 		"wisp": return "[b]Блукаючий вогник[/b]\nСкарб… або пастка"
 		"dungeon": return "[b]Підземелля[/b]\nПоверхи з чудовиськами й скарбами"
 		"harbor": return "[b]Пристань[/b]\nКорабель і морські походи"
@@ -1617,6 +1703,9 @@ func _interact(v: Vector2i) -> void:
 	if objs.has(v) and objs[v].kind == "sphinx": sphinx_interact(v); return
 	if objs.has(v) and objs[v].kind == "site": site_interact(v); return
 	if objs.has(v) and objs[v].kind == "wisp": wisp_interact(v); return
+	if objs.has(v) and objs[v].kind == "stele": rogue_ui.emit("stele"); return
+	if objs.has(v) and objs[v].kind == "rgate": rogue_ui.emit("gate"); return
+	if objs.has(v) and objs[v].kind == "umarket": rogue_ui.emit("market"); return
 	var o: Dictionary = objs[v]
 	match o.kind:
 		"foe":
@@ -2548,6 +2637,8 @@ func _power(st: Array) -> float:
 	return hp * dm
 
 func battle_done(key: String, res: String, survivors: Array) -> void:
+	if key.begins_with("rg:"):
+		_rogue_done(res, survivors); return
 	if key.contains(":dunr"):
 		_dun_battle(res, survivors); return
 	if key.contains(":voyr"):
@@ -3167,6 +3258,7 @@ func open_trade() -> void:
 
 # ---------- мандрівні боси: раз на годину гри на випадковій землі ----------
 func _wboss_check() -> void:
+	if G.mode == "rogue": return
 	if G.play_t < G.wboss_t or G.land == G.BOSS_LAND: return
 	if G.wboss_t <= 0.0: G.wboss_t = G.play_t + 1800.0; return
 	G.wboss_t = G.play_t + 3600.0
@@ -3224,6 +3316,7 @@ func screenshot() -> void:
 # ---------- каравани ----------
 var _car_t := -1.0
 func _caravan_tick() -> void:
+	if G.mode == "rogue": return
 	if "--pathtest" in OS.get_cmdline_user_args() or G.land == G.BOSS_LAND: return
 	for v in objs.keys():
 		var o: Dictionary = objs[v]
@@ -3247,6 +3340,7 @@ func _caravan_tick() -> void:
 var _gn_t := -1.0
 var _mg_t := -1.0
 func _mage_tick() -> void:
+	if G.mode == "rogue": return
 	if _mg_t < 0: _mg_t = G.play_t + 1800.0; return
 	if G.play_t < _mg_t: return
 	_mg_t = G.play_t + 3600.0
@@ -3341,19 +3435,19 @@ func site_interact(v: Vector2i) -> void:
 	var btns := []
 	if lvl == 0:
 		var c := G.prod_cost(r, G.land, 0)
-		txt += "\nТут можна збудувати промисел, що %s: [b]+%d %s кожні 5 хвилин гри[/b]. Приходити по ресурси не треба — вони надходять самі, навіть коли ви на іншій землі.\nЦіна: [b]%d[/b] золота (у вас %d)." % [pd.ds, G.prod_amount(1), G.RES_N[r], c, G.gold]
+		txt += "\nТут можна збудувати промисел, що %s: [b]+%d %s кожні 5 хвилин гри[/b]. Приходити по ресурси не треба — вони надходять самі, навіть коли ви на іншій землі.\nЦіна: [b]%d[/b] золота (у вас %d)." % [pd.ds, G.prod_amount(1, r), G.RES_N[r], c, G.gold]
 		btns.append(["Збудувати · %d (A)" % c, func():
 			if G.gold < c: _hint("Не вистачає золота."); return
 			G.gold -= c; G.prod[o.key] = {"r": r, "land": G.land, "lvl": 1}
 			if G.prod_t <= 0.0 or G.prod.size() == 1: G.prod_t = G.play_t
 			G.save(); _hide_panel(); _respawn_obj(v); refresh(); Snd.sfx("metal"); Snd.rumble(0.3, 0.4, 0.2)
-			_hint("%s збудовано! Кожні 5 хвилин гри: +%d %s." % [pd.n, G.prod_amount(1), G.RES_N[r]])])
+			_hint("%s збудовано! Кожні 5 хвилин гри: +%d %s." % [pd.n, G.prod_amount(1, r), G.RES_N[r]])])
 	else:
 		var left := G.PROD_T - fmod(G.play_t - G.prod_t, G.PROD_T)
-		txt += ", рівень %d\nДає [b]+%d %s[/b] кожні 5 хвилин гри. Наступна поставка — через %s.\nУсього промислів: %d." % [lvl, G.prod_amount(lvl), G.RES_N[r], G.clock_str(left), G.prod.size()]
-		if lvl < 3:
+		txt += ", рівень %d\nДає [b]+%d %s[/b] кожні 5 хвилин гри. Наступна поставка — через %s.\nУсього промислів: %d." % [lvl, G.prod_amount(lvl, r), G.RES_N[r], G.clock_str(left), G.prod.size()]
+		if lvl < G.prod_max(r):
 			var c2 := G.prod_cost(r, G.land, lvl)
-			txt += "\nПокращення до рівня %d: +%d %s за поставку, ціна [b]%d[/b] золота." % [lvl + 1, G.prod_amount(lvl + 1), G.RES_N[r], c2]
+			txt += "\nПокращення до рівня %d: +%d %s за поставку, ціна [b]%d[/b] золота." % [lvl + 1, G.prod_amount(lvl + 1, r), G.RES_N[r], c2]
 			btns.append(["Покращити · %d (A)" % c2, func():
 				if G.gold < c2: _hint("Не вистачає золота."); return
 				G.gold -= c2; G.prod[o.key].lvl = lvl + 1; G.save(); _hide_panel(); _respawn_obj(v); refresh(); Snd.sfx("metal")
@@ -3373,6 +3467,7 @@ func _prod_tick() -> void:
 	_hint("Промисли привезли ресурси: %s." % ", ".join(parts)); Snd.sfx("coin")
 
 func _gnome_tick() -> void:
+	if G.mode == "rogue": return
 	_mage_tick()
 	_prod_tick()
 	for v in objs.keys():
@@ -3513,6 +3608,7 @@ var _raid_key := ""
 var _raid_cell := Vector2i(-999, -999)
 var _raid_until := 0.0
 func _raid_tick() -> void:
+	if G.mode == "rogue": return
 	if "--pathtest" in OS.get_cmdline_user_args() or G.land == G.BOSS_LAND or G.lvl < 4: return
 	if _raid_key != "":
 		if G.play_t >= _raid_until: _raid_lost("Ви не встигли — вороги пограбували замок.")
@@ -3580,6 +3676,7 @@ func _pirates() -> void:
 # ---------- нічні вороги: з'являються вночі, зникають удень ----------
 var _night_on := false
 func _night_tick() -> void:
+	if G.mode == "rogue": return
 	var light := 0.5 + 0.5 * cos(fmod(G.play_t / 720.0, 1.0) * TAU)
 	var night := light < 0.25
 	if night == _night_on: return
