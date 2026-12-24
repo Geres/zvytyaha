@@ -2538,6 +2538,8 @@ func _row_lbl(txt: String, btns: Array) -> void:
 	for b in btns:
 		var bt := Button.new(); bt.text = b[0]; bt.custom_minimum_size = Vector2(b[3] if b.size() > 3 else 170, 44); bt.disabled = b[2]; bt.pressed.connect(b[1]); row.add_child(bt)
 
+## місць у гарнізоні замку (окремо від армії героя)
+const GAR_SLOTS := 15
 func garrison() -> Array:
 	if not G.gar.has(G.land): G.gar[G.land] = []
 	return G.gar[G.land]
@@ -2552,7 +2554,7 @@ func to_garrison(t: String) -> void:
 	for a in gr:
 		if a[0] == t: a[1] = int(a[1]) + n; merged = true
 	if not merged:
-		if gr.size() >= G.max_stacks(): return
+		if gr.size() >= GAR_SLOTS: return
 		gr.append([t, n])
 	G.army.remove_at(idx)
 	_hint("%s ×%d залишились у гарнізоні." % [Db.U[t].n, n])
@@ -2587,10 +2589,10 @@ func train(t: String) -> void:
 
 func _fill_garrison() -> void:
 	var gr := garrison()
-	_section("Гарнізон замку · %d/%d" % [gr.size(), G.max_stacks()], "Війська в гарнізоні не займають лідерства й чекають тут, поки ви їх не заберете. Забрати можна стільки, скільки дозволяє лідерство.")
+	_section("Гарнізон замку · %d/%d" % [gr.size(), GAR_SLOTS], "Війська в гарнізоні не займають лідерства й чекають тут, поки ви їх не заберете. Забрати можна стільки, скільки дозволяє лідерство.")
 	for a in G.army.duplicate():
 		var t: String = a[0]
-		var can := G.army.size() > 1 and (gr.size() < G.max_stacks() or gr.any(func(g): return g[0] == t))
+		var can := G.army.size() > 1 and (gr.size() < GAR_SLOTS or gr.any(func(g): return g[0] == t))
 		_row_lbl("[b]%s[/b] ×%d  [color=#9c917c]в армії[/color]" % [Db.U[t].n, int(a[1])], [["Залишити в гарнізоні", func(): to_garrison(t), not can, 220]])
 	if gr.is_empty():
 		_row_lbl("[color=#9c917c]Гарнізон порожній.[/color]", [])
