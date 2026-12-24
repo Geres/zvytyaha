@@ -63,7 +63,7 @@ func refresh() -> void:
 		var shots := int(u.shots) + (int(bb.shots) if int(u.shots) > 0 else 0)
 		var dm := mult * (1.0 + (float(bb.rng) if int(u.shots) > 0 else float(bb.melee)))
 		var mx := int(G.lead_total() / maxi(1, int(u.get("lead", 1))))
-		var nx := "" if rk >= G.RANKS.size() - 1 else " · досвід %d/%d" % [int(G.ux.get(t, 0)), int(G.RANKS[rk + 1][1])]
+		var nx := "" if rk >= G.RANKS.size() - 1 else " · досвід %d/%d" % [int(G.ux.get(t, 0)), G.rank_need(rk + 1)]
 		var txt := "[font_size=19][b]%s[/b][/font_size] ×%d [color=#9c917c](макс. %d)[/color]   [color=#e8c77a]%s «%s»[/color][color=#9c917c]%s[/color]\n" % [u.n, n, mx, G.ROM[rk], G.RANKS[rk][0], nx]
 		txt += "[color=#d8ccb0]здоров’я [b]%d[/b] · атака [b]%d[/b] · захист [b]%d[/b] · шкода [b]%d–%d[/b] · швидкість [b]%d[/b] · ініціатива [b]%d[/b]%s[/color]\n" % [
 			int(u.hp), a, d, roundi(int(u.dmg[0]) * dm), roundi(int(u.dmg[1]) * dm), spd, ini, (" · постріли [b]%d[/b]" % shots) if shots > 0 else ""]

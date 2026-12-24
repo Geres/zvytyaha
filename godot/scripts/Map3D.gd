@@ -2609,7 +2609,7 @@ func _fill_training() -> void:
 		var nx: Array = [] if top else G.RANKS[r + 1]
 		var c := G.train_cost(t, int(a[1]))
 		var txt := "[b]%s[/b]  [color=#e8c77a]%s «%s»[/color]\n[color=#bfb39a]%s · %s[/color]" % [Db.U[t].n, G.ROM[r], G.RANKS[r][0],
-			("досвід %d / %d" % [int(G.ux.get(t, 0)), int(nx[1])]) if not top else "найвищий ранг", G.rank_bonus(r)]
+			("досвід %d / %d" % [int(G.ux.get(t, 0)), G.rank_need(r + 1)]) if not top else "найвищий ранг", G.rank_bonus(r)]
 		_row_lbl(txt, [["Тренувати · %d" % c, func(): train(t), top or G.gold < c, 220]])
 
 ## швидкий бій із набагато слабшим ворогом: без входу на поле, з невеликими втратами

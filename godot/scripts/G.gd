@@ -112,10 +112,14 @@ const RANKS := [["Новобранці", 0], ["Бійці", 80], ["Ветера�
 	["Майстри", 1600], ["Лорди війни", 2300], ["Безсмертні", 3200], ["Легенди", 4400]]
 const ROM := ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"]
 
+## досвід, потрібний для рангу i (у кампанії-рогалику — учетверо менше)
+func rank_need(i: int) -> int:
+	return int(RANKS[i][1]) / (4 if mode == "rogue" else 1)
+
 func rank_of(t: String) -> int:
 	var x: int = ux.get(t, 0); var r := 0
 	for i in RANKS.size():
-		if x >= RANKS[i][1]: r = i
+		if x >= rank_need(i): r = i
 	return r
 
 func rank_bonus(r: int) -> String:
