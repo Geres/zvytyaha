@@ -523,6 +523,11 @@ func _camp() -> void:
 	d._btn("Тренування: атака військ +1 до кінця забігу", func(): _add_fx({"atk": 1}); d.queue_free(); _next_floor())
 	d._focus_first()
 
+## ціна в торговця зі знижкою; val — цінність трофейних військ, яких немає на Ринку (чорні дракони)
+func _shop_price(t: String, n: int) -> int:
+	var u: Dictionary = Db.U[t]
+	return roundi(maxi(int(u.price), int(u.get("val", 0))) * n * 0.6)
+
 func _shop() -> void:
 	var r := _rng()
 	var d := _dlg()
@@ -531,7 +536,7 @@ func _shop() -> void:
 	var goods := []
 	for i in 3:
 		var u := _unit_offer(r, i == 2)
-		goods.append({"t": u[0], "n": u[1], "p": roundi(int(Db.U[u[0]].price) * int(u[1]) * 0.6)})
+		goods.append({"t": u[0], "n": u[1], "p": _shop_price(str(u[0]), int(u[1]))})
 	var free_relics := RELICS.filter(func(x): return not (run().relics as Array).has(x.id))
 	var rl: Dictionary = free_relics[r.randi() % free_relics.size()] if free_relics.size() else {}
 	for g in goods:

@@ -1635,6 +1635,27 @@ func _dragontest() -> void:
 		var note: String = rogue._add_unit("dragon", 6)
 		printerr("DR лідерство ", G.lead_total(), " макс ", map.max_of("dragon"), "/", map.max_of("dragon_e3"), " армія ", G.army, " гарнізон ", map.garrison(), note)
 		map.from_garrison("dragon"); printerr("DR після «забрати»: ", G.army, " ", map.garrison())
+	var zero := {}
+	for tr in 10: for t in rogue._pool(tr): if rogue._shop_price(t, 1) <= 0: zero[t] = Db.U[t].n
+	printerr("DR безкоштовні в торговця: ", zero)
+	printerr("DR ціна 1/2 драконів: ", rogue._shop_price("dragon", 1), "/", rogue._shop_price("dragon", 2), " золотий ", rogue._shop_price("golddragon", 1), " лучники ×10 ", rogue._shop_price("archer", 10))
+	# справжній торговець: шукаємо забіг, де він пропонує драконів, і купуємо
+	G.rg.run = {"seed": 1, "step": 0, "floor": 11, "lane": 0, "relics": [], "fx": {}, "revive": false, "elites": 0}; var found := false
+	printerr("DR у доборі: ", rogue._pool(rogue._tier() + 2).has("dragon"))
+	for sd in 5000:
+		if found: break
+		rogue.run()["seed"] = sd; G.lead = 1700; G.army = [["archer", 10]]; map.garrison().clear(); G.gold = 100000
+		var rr: RandomNumberGenerator = rogue._rng(); var has := false
+		for i in 3: if rogue._unit_offer(rr, i == 2)[0] == "dragon": has = true
+		if not has: continue
+		rogue._shop(); await get_tree().process_frame
+		for b in find_children("*", "Button", true, false):
+			if not found and not b.is_queued_for_deletion() and b.text.begins_with("Чорні дракони"):
+				found = true; var g0: int = G.gold; printerr("DR торговець: ", b.text); b.pressed.emit()
+				printerr("DR купівля: -", g0 - G.gold, " ", G.army, " ", map.garrison())
+		if found: await _snap("trader")
+		_close_dlgs(); await get_tree().process_frame
+	printerr("DR знайдено ", found); G.rg.erase("run")
 	G.lead = 150; G.army = [["archer", 10], ["dragon", 5]]; map.garrison().clear(); G.sk["aid"] = 3; map.last_losses = {"dragon": 40}
 	map._after_win_skills(); printerr("DR старий загін не зменшився: ", G.army)
 	G.army = [["archer", 10]]; map._after_win_skills(); printerr("DR без порожніх загонів: ", G.army)
