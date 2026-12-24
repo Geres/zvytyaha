@@ -95,6 +95,11 @@ var mana_lbl: Label
 var mana_bar: ProgressBar
 const SPELL_IC := {"holy": "sunbeams", "resur": "ankh", "curse": "death-skull", "drainlife": "heart-drop", "roots": "vine-whip", "bark": "oak", "bolt": "heavy-lightning", "heal": "health-increase", "haste": "sprint", "stone": "stone-block", "fire": "fire", "slow": "snail", "vamp": "heart-drop", "armag": "crowned-explosion", "thorns": "thorny-vine", "swarm": "wasp-sting", "regrow": "sprout", "wild": "claw-slashes", "flamewall": "fire-wave", "meteor": "meteor-impact", "fireshield": "fire-shield", "inferno": "fire-ring", "freeze": "frozen-block", "blizzard": "snowing", "frostarmor": "ice-shield", "shatter": "ice-spell-cast"}
 var spell_box: GridContainer
+const SpellBook := preload("res://scripts/SpellBook.gd")
+var b_book: Button
+var book: Control
+var quick: Array = []      # швидкі клітинки: ід. заклинань
+const QUICK_N := 6
 var b_def: Button
 var b_wait: Button
 var b_auto: Button
@@ -159,22 +164,26 @@ func _build_ui() -> void:
 	b_tpl_save.text = "Зберегти шаблон"; b_tpl_save.pressed.connect(_tpl_save); mv.add_child(b_tpl_save)
 	b_deploy = Button.new(); b_deploy.text = "До бою! (Start)"; b_deploy.custom_minimum_size = Vector2(170, 30); b_deploy.add_theme_font_size_override("font_size", 14)
 	b_deploy.pressed.connect(func(): _end_deploy()); mv.add_child(b_deploy); b_deploy.visible = false
-	spell_box = GridContainer.new(); spell_box.columns = 5
-	spell_box.position = Vector2(26, 672); spell_box.size = Vector2(746, 70)
-	spell_box.add_theme_constant_override("h_separation", 4); spell_box.add_theme_constant_override("v_separation", 4)
+	# книга заклинань і 6 швидких клітинок (останні використані)
+	b_book = Button.new(); b_book.text = "Книга заклинань\nL1 / R1"; b_book.position = Vector2(26, 672); b_book.size = Vector2(196, 104); b_book.focus_mode = Control.FOCUS_NONE
+	b_book.icon = Db.skill_icon("spell-book", Color("#4a2a6a"), Color("#ffe9b0")); b_book.add_theme_constant_override("icon_max_width", 40); b_book.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER; b_book.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	b_book.add_theme_font_size_override("font_size", 16); b_book.pressed.connect(open_book); add_child(b_book)
+	spell_box = GridContainer.new(); spell_box.columns = 3
+	spell_box.position = Vector2(230, 672); spell_box.size = Vector2(542, 104)
+	spell_box.add_theme_constant_override("h_separation", 6); spell_box.add_theme_constant_override("v_separation", 6)
 	add_child(spell_box)
 	for sp in Db.SPELLS:
 		var b := Button.new()
-		b.text = ("%s · %d" % [sp.n, sp.cost]) if sp.has("rage") else ("%d %s · %d" % [Db.SPELLS.find(sp) + 1, sp.n, sp.cost])
+		b.text = "%s · %d" % [sp.n, sp.cost]; b.visible = false
 		if sp.has("rage"): b.modulate = Color("#ead0ff")
-		b.icon = Db.skill_icon(SPELL_IC.get(sp.id, "magic-swirl"), Color("#2a3a6a"), Color("#cfe4ff")); b.expand_icon = false
+		b.icon = Db.skill_icon(SPELL_IC.get(sp.id, "magic-swirl"), Color(SpellBook.school_of(sp.id)[3]), Color.WHITE); b.expand_icon = false
 		b.add_theme_constant_override("icon_max_width", 26); b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.toggle_mode = true
 		b.set_meta("id", sp.id)
 		b.tooltip_text = _spell_ds(sp)
 		b.pressed.connect(func(): _pick_spell(sp.id))
-		b.add_theme_font_size_override("font_size", 12)
-		b.custom_minimum_size = Vector2(146, 34); b.clip_text = true
+		b.add_theme_font_size_override("font_size", 14); b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(176, 48); b.clip_text = true
 		spell_box.add_child(b)
 
 	log_box = RichTextLabel.new()
@@ -196,6 +205,9 @@ func _build_ui() -> void:
 	foe_box.custom_minimum_size = Vector2(244, 10); foe_box.add_theme_font_size_override("normal_font_size", 14)
 	side.add_child(foe_box)
 
+	book = SpellBook.new(); book.battle = self
+	book.picked.connect(func(id: String): if spell_mode != id: _pick_spell(id))
+
 	result_panel = PanelContainer.new()
 	result_panel.position = Vector2(220, 200); result_panel.size = Vector2(560, 300)
 	result_panel.visible = false
@@ -210,6 +222,7 @@ func _build_ui() -> void:
 	var rpb := Button.new(); rpb.text = "Повтор бою"; rpb.custom_minimum_size = Vector2(0, 44)
 	rpb.pressed.connect(play_replay)
 	rv.add_child(rpb)
+	add_child(book)
 
 func _ico(b: Button, ic: String, bg: String) -> void:
 	b.icon = Db.skill_icon(ic, Color(bg), Color.WHITE); b.add_theme_constant_override("icon_max_width", 26)
@@ -565,6 +578,7 @@ func start(my_army: Array, foe_st: Array, title: String) -> void:
 		for u in units:
 			if u.side == "me" and u.t != "captain": u.mor = mini(2, u.mor + 1)
 	result_panel.visible = false
+	book.close(); _quick_fill()
 	add_log("[b]Бій: %s[/b]" % title, "")
 	if FORMATIONS_ON: _apply_formation()
 	if deploy_on and not hotseat and not auto_b:
@@ -1311,6 +1325,40 @@ func _spell_ds(sp: Dictionary) -> String:
 		"swarm": return "%s. Комбо: по отруєному Шипами ×1.5" % sp.ds
 	return sp.ds
 
+func book_open() -> bool: return book != null and book.visible
+
+func open_book() -> void:
+	var s := cur()
+	if book == null or busy or over != "" or replaying or auto_b or deploying or s == null or s.side != "me": return
+	spell_mode = ""; hint = ""; refresh(); book.open()
+
+## швидкі клітинки: спершу останні використані, далі — перші вивчені
+func _quick_fill() -> void:
+	var out: Array = (Snd.cfg.get("quick", []) as Array).filter(func(id): return book.known(str(id)))
+	for sch in SpellBook.SCHOOLS:
+		for id in sch[4]: if out.size() < QUICK_N and not out.has(id) and book.known(id) and id in ["bolt", "heal", "haste", "stone"]: out.append(id)
+	for sch in SpellBook.SCHOOLS:
+		for id in sch[4]: if out.size() < QUICK_N and not out.has(id) and book.known(id): out.append(id)
+	quick = out.slice(0, QUICK_N)
+	for i in quick.size():
+		for b in spell_box.get_children(): if b.get_meta("id") == quick[i]: spell_box.move_child(b, i); break
+
+## використане заклинання потрапляє у швидкі клітинки на місце найдавнішого
+func _quick_used(id: String) -> void:
+	var rec: Array = (Snd.cfg.get("quick", []) as Array).duplicate()
+	rec.erase(id); rec.push_front(id); Snd.cfg.quick = rec.slice(0, QUICK_N)
+	if not quick.has(id):
+		if quick.size() < QUICK_N: quick.append(id)
+		else:
+			var old := 0; var worst := -1
+			for i in quick.size():
+				var r: int = rec.find(quick[i]); r = 99 if r < 0 else r
+				if r >= worst: worst = r; old = i
+			quick[old] = id
+		for i in quick.size():
+			for b in spell_box.get_children(): if b.get_meta("id") == quick[i]: spell_box.move_child(b, i); break
+	Snd.save_cfg()
+
 func _pick_spell(id: String) -> void:
 	var s := cur()
 	if busy or over != "" or s == null or s.side != "me":
@@ -1361,7 +1409,7 @@ func combo(x: BUnit, kind: String) -> float:
 func cast(sp: Dictionary, u: BUnit) -> void:
 	if sp.has("rage"): rage -= int(sp.rage)
 	else: mana -= spc(sp); spell_used += 1
-	spell_mode = ""
+	spell_mode = ""; _quick_used(str(sp.id))
 	view.spell_fx(sp.id, u, "me"); Snd.say("spell")
 	Snd.sfx({"fire": "fire", "armag": "fire", "heal": "heal", "bolt": "spell", "frost": "spell"}.get(sp.id, "buff"))
 	var v := spv(sp)
@@ -1662,6 +1710,7 @@ var _rep := {}
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	if book_open(): _rep.clear(); return   # відкрито книгу — курсор на полі стоїть
 	var dirs := {
 		"u": Snd.joy_btn(JOY_BUTTON_DPAD_UP) or Snd.joy_axis(JOY_AXIS_LEFT_Y) < -0.5,
 		"d": Snd.joy_btn(JOY_BUTTON_DPAD_DOWN) or Snd.joy_axis(JOY_AXIS_LEFT_Y) > 0.5,
@@ -1680,6 +1729,18 @@ func _process(delta: float) -> void:
 
 func _input(e: InputEvent) -> void:
 	if not visible:
+		return
+	if book_open():
+		if e is InputEventJoypadButton and e.pressed:
+			match e.button_index:
+				JOY_BUTTON_B: book.close(); get_viewport().set_input_as_handled()
+				JOY_BUTTON_LEFT_SHOULDER: book.switch_school(-1); get_viewport().set_input_as_handled()
+				JOY_BUTTON_RIGHT_SHOULDER: book.switch_school(1); get_viewport().set_input_as_handled()
+				JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_START, JOY_BUTTON_BACK: get_viewport().set_input_as_handled()
+		elif e is InputEventKey and e.pressed and e.keycode in [KEY_ESCAPE, KEY_B]:
+			book.close(); get_viewport().set_input_as_handled()
+		elif e is InputEventKey and e.pressed and e.keycode in [KEY_Q, KEY_E]:
+			book.switch_school(-1 if e.keycode == KEY_Q else 1); get_viewport().set_input_as_handled()
 		return
 	if e is InputEventScreenTouch:
 		if e.pressed: _touches[e.index] = e.position
@@ -1718,8 +1779,8 @@ func _input(e: InputEvent) -> void:
 				var dk := get_tree().root.find_child("DeckUI", true, false)
 				if dk: dk.y_down("battle")
 				else: _on_wait()
-			JOY_BUTTON_LEFT_SHOULDER: _cycle_spell(-1)
-			JOY_BUTTON_RIGHT_SHOULDER: _cycle_spell(1)
+			JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
+				open_book(); get_viewport().set_input_as_handled(); return
 			JOY_BUTTON_BACK, JOY_BUTTON_RIGHT_STICK:
 				_cycle_speed(); Snd.rumble(0.2, 0.2, 0.06)
 				add_log("Швидкість бою ×%d" % int(Snd.cfg.speed), "")
@@ -1734,7 +1795,7 @@ func _input(e: InputEvent) -> void:
 			_trig = false
 var _trig := false
 
-# клавіатура: стрілки — курсор, Enter/пробіл — дія, Esc — скасувати, D — захист, W — чекати, A — автобій, 1–8 — заклинання
+# клавіатура: стрілки — курсор, Enter/пробіл — дія, Esc — скасувати, D — захист, W — чекати, A — автобій, B — книга заклинань, 1–6 — швидкі клітинки
 func _key(e: InputEventKey) -> void:
 	if over != "":
 		if e.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_ESCAPE]:
@@ -1757,21 +1818,12 @@ func _key(e: InputEventKey) -> void:
 		KEY_W: if not e.echo: _on_wait()
 		KEY_A: if not e.echo: _set_auto(not auto_b)
 		KEY_R: if not e.echo: use_active()
+		KEY_B: if not e.echo: open_book()
 		_:
-			var n := e.keycode - KEY_1
-			if n >= 0 and n < Db.SPELLS.size() and not e.echo:
-				_pick_spell(Db.SPELLS[n].id)
+			var n := e.keycode - KEY_1   # 1–6 — швидкі клітинки
+			if n >= 0 and n < quick.size() and not e.echo:
+				_pick_spell(str(quick[n]))
 	get_viewport().set_input_as_handled()
-
-func _cycle_spell(d: int) -> void:
-	var ids := [""]
-	for sp in Db.SPELLS:
-		if mana >= spc(sp) and spell_used < spell_lim() and not spell_locked(sp):
-			ids.append(sp.id)
-	if ids.size() < 2:
-		return
-	var j := maxi(0, ids.find(spell_mode))
-	spell_mode = ids[(j + d + ids.size()) % ids.size()]
 
 func _move_cursor(k: String) -> void:
 	cursor_on = true
@@ -1828,10 +1880,13 @@ func refresh() -> void:
 	rage_lbl.text = "Ярість %d / 100 · шкатулка %d" % [rage, G.spirit]; rage_bar.value = rage
 	b_pal.visible = false   # частокіл тепер ставиться сам
 	b_pal.text = "Частокіл (%d)" % (int(hb.get("palis", 0)) - palisade_n)
+	b_book.disabled = not mine
+	if book_open() and not mine: book.close()
 	for b in spell_box.get_children():
 		var sp := _spell(b.get_meta("id"))
 		b.disabled = not mine or not can_cast(sp)
-		b.visible = (G.spirit > 0) if sp.has("rage") else not spell_locked(sp)
+		b.visible = quick.has(sp.id)
+		b.text = "%s · %d" % [sp.n, spc(sp)]
 		if sp.has("rage"): b.tooltip_text = "%s. Коштує %d ярості.%s" % [sp.ds, int(sp.rage), (" Потрібен рівень шкатулки %d." % int(sp.slvl)) if G.spirit < int(sp.slvl) else ""]
 		else: b.tooltip_text = ("Потрібна навичка в гілці «Магія» або сувій" if spell_locked(sp) else _spell_ds(sp))
 		b.set_pressed_no_signal(spell_mode == sp.id)

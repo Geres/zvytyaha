@@ -405,7 +405,7 @@ func _build_padbar() -> void:
 func _modal_open() -> bool:
 	if dlg != null and is_instance_valid(dlg): return true
 	if menu_pc.is_visible_in_tree() or setup_pc.is_visible_in_tree(): return true
-	if battle.visible: return battle.result_panel.visible
+	if battle.visible: return battle.result_panel.visible or battle.book_open()
 	if map and is_instance_valid(map) and map.visible:
 		return map.panel.visible or map.castle_open() or map.hero_open() or map.shop_open() or map.panels_open() or map.popup_open() or map.overview_open()
 	return false
@@ -416,7 +416,7 @@ func _pad_tick() -> void:
 	if not pad_mode: return
 	var t := ""
 	if _modal_open(): t = "Ⓐ Вибрати   Ⓑ Назад   ✚ Кнопки   R-стік або палець — гортати   L1/R1 Вкладки"
-	elif battle.visible: t = "Ⓐ Дія   Ⓑ Скасувати   Ⓧ Захист   Ⓨ Чекати   L1/R1 Закляття   R2 Вміння загону   L2 Автобій"
+	elif battle.visible: t = "Ⓐ Дія   Ⓑ Скасувати   Ⓧ Захист   Ⓨ Чекати   L1/R1 Книга заклинань   R2 Вміння загону   L2 Автобій"
 	elif map and is_instance_valid(map) and map.visible: t = "Ⓐ Іти   Ⓧ До цілі   Ⓨ Герой   L1 Армія   R1 Навички   L3 Журнал   R3 Порада   ⧉ Карта   ☰ Меню"
 	_pad_lbl.text = t
 	_pad_bar.reset_size()
@@ -431,7 +431,7 @@ func _pad_tick() -> void:
 
 func _modal_root() -> Node:
 	if dlg != null and is_instance_valid(dlg): return dlg
-	if battle.visible: return battle.result_panel
+	if battle.visible: return battle.book.pc if battle.book_open() else battle.result_panel
 	if map and is_instance_valid(map) and map.visible:
 		for c in [map.pop_pc, map.castle_pc, map.hero_pc, map.shop_pc, map.dlg, map.army_pc, map.skills_pc, map.overview]:
 			if c != null and is_instance_valid(c) and c is Control and (c as Control).is_visible_in_tree(): return c
@@ -758,7 +758,7 @@ func _build_setup() -> void:
 	setup_box.add_child(go)
 	var back := Button.new(); back.text = "Назад"; back.custom_minimum_size = Vector2(0, 44); back.pressed.connect(_show_menu); setup_box.add_child(back)
 	var help := Label.new()
-	help.text = "Камера: Q/E або середня кнопка миші — обертати, коліщатко — наближати, правий стік на геймпаді. Миша: ліва кнопка — хід, атака, вибір; права — скасувати заклинання; наведення показує характеристики. Клавіатура: стрілки — курсор, Enter/пробіл — дія, D — захист, W — чекати, A — автобій, 1–8 — заклинання, Esc — скасувати, F11 або Alt+Enter — повний екран. Геймпад: хрестовина — курсор, A — дія, B — скасувати, X — захист, Y — чекати, LB/RB — заклинання, LT/RT — автобій. F11 — повний екран."
+	help.text = "Камера: Q/E або середня кнопка миші — обертати, коліщатко — наближати, правий стік на геймпаді. Миша: ліва кнопка — хід, атака, вибір; права — скасувати заклинання; наведення показує характеристики. Клавіатура: стрілки — курсор, Enter/пробіл — дія, D — захист, W — чекати, A — автобій, B — книга заклинань, 1–6 — швидкі заклинання, Esc — скасувати, F11 або Alt+Enter — повний екран. Геймпад: хрестовина — курсор, A — дія, B — скасувати, X — захист, Y — чекати, LB/RB — книга заклинань, LT/RT — автобій. F11 — повний екран."
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	help.add_theme_font_size_override("font_size", 15)
 	setup_box.add_child(help)
@@ -833,6 +833,7 @@ func _build_setup() -> void:
 	if "--necrotest" in OS.get_cmdline_user_args(): _necrotest.call_deferred()
 	if "--evonew" in OS.get_cmdline_user_args(): _evonew.call_deferred()
 	if "--evomarket" in OS.get_cmdline_user_args(): _evomarket.call_deferred()
+	if "--booktest" in OS.get_cmdline_user_args(): _booktest.call_deferred()
 	if "--startstress" in OS.get_cmdline_user_args(): _startstress.call_deferred()
 	for a2 in OS.get_cmdline_user_args():
 		if a2.begins_with("--runtest="): _runtest.call_deferred(a2.split("=")[1])
@@ -1617,6 +1618,57 @@ func _evomarket() -> void:
 			printerr("EM купівля ", want, ": ", map.have_of(want), " з ", map.max_of(want), " за ", g0 - G.gold); break
 	_close_dlgs(); map.open_castle(); await get_tree().create_timer(0.5).timeout; await _snap("castle_evo")
 	var h0: int = map.have_of("archer_e1"); map.hire("archer_e1", 1); printerr("EM замок archer_e1 ", h0, "->", map.have_of("archer_e1")); map.close_castle()
+	get_tree().quit()
+
+# книга заклинань: кнопки джойстика, дотик, швидкі клітинки
+func _booktest() -> void:
+	await get_tree().create_timer(0.5).timeout
+	Snd.cfg.bigui = true; Snd.cfg.quick = []; Snd.changed.emit()
+	var all := []
+	for sch in battle.SpellBook.SCHOOLS: all.append_array(sch[4])
+	printerr("BOOK без школи: ", Db.SPELLS.filter(func(s): return not s.id in all).map(func(s): return s.id))
+	rogue._new_campaign("ratybor"); await get_tree().create_timer(1.5).timeout; map._hide_panel()
+	G.army = [["griffin", 30], ["archer", 50]]; G.spirit = 4; G.lvl = 15
+	map.start_battle.emit("rg:1:fight", [["ogre", 60], ["troll", 40], ["orc", 90]], "тест"); battle.hb["locked"] = ["armag", "vamp"]
+	await get_tree().create_timer(1.5).timeout
+	battle.mana = 60; battle.mana_max = 60; battle.rage = 100
+	var t := 0.0
+	while (battle.busy or battle.cur() == null or battle.cur().side != "me") and t < 10.0: await get_tree().create_timer(0.2).timeout; t += 0.2
+	battle._quick_fill(); battle.refresh(); await get_tree().process_frame
+	printerr("BOOK швидкі: ", battle.quick); await _snap("book_bar")
+	_ptap(JOY_BUTTON_LEFT_SHOULDER); await get_tree().create_timer(0.4).timeout
+	printerr("BOOK L1 відкрила: ", battle.book_open(), " школа ", battle.book.cur, " вкладок ", battle.book.tabs.get_child_count()); await _snap("book_fire")
+	for i in 3: _ptap(JOY_BUTTON_RIGHT_SHOULDER); await get_tree().create_timer(0.3).timeout
+	printerr("BOOK після 3×R1: ", battle.book.cur); await _snap("book_nature")
+	var c0: Vector2i = battle.cursor
+	_ptap(JOY_BUTTON_DPAD_DOWN); await get_tree().create_timer(0.3).timeout
+	var fo := get_viewport().gui_get_focus_owner(); printerr("BOOK фокус: ", fo.get_meta("id") if fo and fo.has_meta("id") else fo, " курсор поля не рухався: ", battle.cursor == c0)
+	_ptap(JOY_BUTTON_B); await get_tree().create_timer(0.3).timeout; printerr("BOOK B закрила: ", not battle.book_open())
+	battle.book.cur = "fire"; _ptap(JOY_BUTTON_RIGHT_SHOULDER); await get_tree().create_timer(0.3).timeout
+	_ptap(JOY_BUTTON_DPAD_RIGHT); await get_tree().create_timer(0.2).timeout
+	fo = get_viewport().gui_get_focus_owner(); printerr("BOOK перед A: відкрита ", battle.book_open(), " фокус ", fo.get_meta("id") if fo and fo.has_meta("id") else fo, " хід ", battle.cur().side, " busy ", battle.busy)
+	_pjb(JOY_BUTTON_A, true); for i in 6: await get_tree().process_frame
+	printerr("BOOK A натиснута: ", battle.spell_mode, " відкрита ", battle.book_open())
+	_pjb(JOY_BUTTON_A, false); for i in 6: await get_tree().process_frame
+	printerr("BOOK A вибрала: ", battle.spell_mode, " книга закрита ", not battle.book_open())
+	for u in battle.units: if u.side == "foe" and u.count > 0: battle.cursor = Vector2i(u.c, u.r); break
+	var m0: int = battle.mana; var hp0 := 0
+	for u in battle.units: if u.side == "foe": hp0 += u.total()
+	_pjb(JOY_BUTTON_A, true); for i in 4: await get_tree().process_frame
+	_pjb(JOY_BUTTON_A, false); await get_tree().create_timer(1.0).timeout
+	var hp1 := 0
+	for u in battle.units: if u.side == "foe": hp1 += u.total()
+	printerr("BOOK закляття: мана ", m0, "->", battle.mana, " HP ворогів ", hp0, "->", hp1, " швидкі ", battle.quick)
+	battle.spell_used = 0; battle.open_book(); battle.book.cur = "light"; battle.book.fill(); await get_tree().create_timer(0.3).timeout
+	for card in battle.book.grid.get_children():
+		if card.get_meta("id") != "mshield": continue
+		var p: Vector2 = card.get_global_rect().get_center()
+		for pr in [true, false]:
+			var ev := InputEventMouseButton.new(); ev.button_index = MOUSE_BUTTON_LEFT; ev.pressed = pr; ev.position = p; ev.global_position = p
+			Input.parse_input_event(ev); await get_tree().process_frame
+		await get_tree().create_timer(0.3).timeout
+	printerr("BOOK дотик вибрав: ", battle.spell_mode)
+	battle.spell_mode = ""; battle.book.cur = "spirit"; battle.open_book(); await get_tree().create_timer(0.3).timeout; await _snap("book_spirit")
 	get_tree().quit()
 
 # масовий старт боїв забігу: різні поверхи, зерна, герої

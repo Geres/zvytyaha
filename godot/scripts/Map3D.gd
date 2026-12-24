@@ -804,7 +804,7 @@ func _after_win_skills() -> String:
 			if n <= 0: continue
 			var ok := false
 			for a in G.army:
-				if a[0] == t: a[1] = mini(int(a[1]) + n, max_of(t)); ok = true
+				if a[0] == t: a[1] = maxi(int(a[1]), mini(int(a[1]) + n, max_of(t))); ok = true
 			if not ok and G.army.size() < G.max_stacks(): G.army.append([t, mini(n, max_of(t))])
 			back += n
 		if back > 0: msg += " Перша допомога повернула %d воїнів." % back
