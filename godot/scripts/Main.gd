@@ -36,6 +36,7 @@ func _ready() -> void:
 	battle = preload("res://scripts/Battle.gd").new()
 	battle.visible = false
 	battle.finished.connect(_on_finished)
+	rogue = preload("res://scripts/Rogue.gd").new(); rogue.main = self; add_child(rogue)
 	add_child(battle)
 	battle.set_world(false)
 	_show_menu()
@@ -56,6 +57,7 @@ func _build_menu(cc: Control) -> void:
 	load_btn = _mbtn(vb, "Завантажити", func(): _slots_dialog(false))
 	_mbtn(vb, "Налаштування", func(): open_settings())
 	_mbtn(vb, "Навчання", func(): _tutorial_dialog())
+	_mbtn(vb, "Рогалик", func(): rogue.open())
 	_mbtn(vb, "Випробування", func(): _trials_dialog())
 	_mbtn(vb, "Гаряче місце (2 гравці)", func(): _hotseat_dialog())
 	_mbtn(vb, "Тестовий бій", func(): _show_setup())
@@ -151,6 +153,7 @@ func _play(fresh: bool, si := -1) -> void:
 
 # ---------- випробування: бої-головоломки з готовими арміями ----------
 var trial_id := ""
+var rogue: Node
 const TRIALS := [
 	["t1", "Троє проти драконів", "Три загони мають здолати п'ятьох драконів.", 8, [["knight", 40], ["archer", 80], ["priest", 30]], [["greendragon", 2], ["reddragon", 2], ["drake", 4]]],
 	["t2", "Остання застава", "Мала залога проти орди орків.", 6, [["pike", 60], ["xbow", 50], ["monk", 20]], [["orc", 120], ["orcbow", 80], ["grunt", 150], ["troll", 6]]],
@@ -809,6 +812,7 @@ func _build_setup() -> void:
 	if "--treetest" in OS.get_cmdline_user_args(): _treetest.call_deferred()
 	if "--gobshot" in OS.get_cmdline_user_args(): _gobshot.call_deferred()
 	if "--mixtest" in OS.get_cmdline_user_args(): _mixtest.call_deferred()
+	if "--roguetest" in OS.get_cmdline_user_args(): _roguetest.call_deferred()
 	if "--menushot" in OS.get_cmdline_user_args():
 		(func(): await get_tree().create_timer(3.0).timeout; await _snap("menu_logo"); get_tree().quit()).call_deferred()
 	if "--evoshot" in OS.get_cmdline_user_args():
@@ -1325,6 +1329,44 @@ func _mixtest() -> void:
 			n += 1
 			if n >= 6: break
 	get_tree().quit()
+
+# рогалик: меню, карта, старт бою, нагороди, табір, торговець, подія, кінець забігу (без прогону бою)
+func _roguetest() -> void:
+	await get_tree().create_timer(0.5).timeout
+	var m0: Dictionary = Snd.cfg.get("rogue", {}).duplicate(true)
+	rogue._end_run()
+	rogue.open(); await get_tree().create_timer(0.6).timeout; await _snap("rogue_menu"); _close_dlgs()
+	rogue._new_run("zoryana"); await get_tree().create_timer(0.6).timeout
+	print("ROGUE map floors ", rogue.run.map.size(), " · ", rogue.run.map.map(func(r): return r.map(func(n): return n.k)))
+	await _snap("rogue_map"); _close_dlgs()
+	rogue._enter(rogue._reachable()[0]); await get_tree().create_timer(2.0).timeout
+	var foes := []
+	for u in battle.units: if u.side == "foe": foes.append("%s×%d" % [u.t, u.count])
+	print("ROGUE battle visible ", battle.visible, " foes ", foes, " hero ", G.hero_id)
+	await _snap("rogue_battle")
+	battle.over = "win"; _on_finished("win"); await get_tree().create_timer(0.6).timeout
+	print("ROGUE after win gold ", rogue.run.gold, " hero restored ", G.hero_id)
+	await _snap("rogue_reward")
+	var b := _first_button(_modal_root()); if b: b.pressed.emit()
+	await get_tree().create_timer(0.5).timeout
+	print("ROGUE floor ", rogue.run.floor, " army ", rogue.run.army, " fx ", rogue.run.fx)
+	_close_dlgs(); rogue._camp(); await get_tree().create_timer(0.4).timeout; await _snap("rogue_camp"); _close_dlgs()
+	rogue.run.gold = 500; rogue._shop(); await get_tree().create_timer(0.4).timeout; await _snap("rogue_shop"); _close_dlgs()
+	rogue._event(); await get_tree().create_timer(0.4).timeout; await _snap("rogue_event"); _close_dlgs()
+	rogue._chest(); await get_tree().create_timer(0.4).timeout; _close_dlgs()
+	rogue.run.floor = 11; rogue._fight("boss"); await get_tree().create_timer(1.5).timeout
+	var bf := []
+	for u in battle.units: if u.side == "foe": bf.append("%s×%d" % [u.t, u.count])
+	print("ROGUE boss foes ", bf)
+	battle.over = "lose"; _on_finished("lose"); await get_tree().create_timer(0.6).timeout
+	await _snap("rogue_over")
+	print("ROGUE meta ", Snd.cfg.get("rogue", {}), " run file ", rogue.has_run())
+	Snd.cfg.rogue = m0; Snd.save_cfg()
+	get_tree().quit()
+
+func _close_dlgs() -> void:
+	for c in get_children():
+		if c is Control and c.has_method("_title"): c.queue_free()
 
 func _evoshot() -> void:
 	await get_tree().create_timer(0.3).timeout
@@ -2462,6 +2504,8 @@ func _on_finished(_res: String) -> void:
 	Snd.music("menu")
 	if battle.hotseat:
 		battle.hotseat = false; _show_menu(); return
+	if rogue.in_battle:
+		_show_menu(); rogue.battle_done(_res, battle.survivors()); return
 	if daily_on:
 		daily_on = false; _show_menu(); _daily_done(_res); return
 	if tut_id >= 0:
