@@ -179,11 +179,21 @@ func _market_fill() -> void:
 		if str(u.race) != _mrace or Db.player_only(t) or int(u.get("price", 0)) <= 0 or bool(u.get("boss", false)): continue
 		units.append(t)
 	units.sort_custom(func(a, b): return int(Db.U[a].price) < int(Db.U[b].price))
-	for t in units:
+	# групи: спершу ближній бій, потім дальній
+	var melee: Array = units.filter(func(t): return int(Db.U[t].get("shots", 0)) <= 0)
+	var ranged: Array = units.filter(func(t): return int(Db.U[t].get("shots", 0)) > 0)
+	for grp in [["Ближній бій", melee, "#e8a070"], ["Дальній бій", ranged, "#8fc8ff"]]:
+		if (grp[1] as Array).is_empty(): continue
+		var hl := Label.new(); hl.text = "%s · %d" % [grp[0], (grp[1] as Array).size()]
+		hl.add_theme_font_size_override("font_size", 19); hl.add_theme_color_override("font_color", Color(grp[2])); _mlist.add_child(hl)
+		for t in grp[1]: _market_row(t)
+
+func _market_row(t: String) -> void:
+	if true:
 		var u: Dictionary = Db.U[t]
 		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 8); _mlist.add_child(row)
 		var l := Label.new(); l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.add_theme_font_size_override("font_size", 15)
-		l.text = "%s · %d зол. · здоров'я %d, атака %d, захист %d%s · у вас %d (макс. %d)" % [u.n, map().unit_price(t), int(u.hp), int(u.a), int(u.d), " · стрілець" if int(u.get("shots", 0)) > 0 else "", map().have_of(t), map().max_of(t)]
+		l.text = "%s · %d зол. · здоров'я %d, атака %d, захист %d%s · у вас %d (макс. %d)" % [u.n, map().unit_price(t), int(u.hp), int(u.a), int(u.d), (" · пострілів %d" % int(u.shots)) if int(u.get("shots", 0)) > 0 else "", map().have_of(t), map().max_of(t)]
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; row.add_child(l)
 		var can: int = map().can_hire(t)
 		for n in [1, 10]:
