@@ -844,7 +844,7 @@ func _rogue_done(res: String, survivors: Array) -> void:
 		var lvl0 := G.lvl
 		msg = "Перемога! +%d золота, +%d досвіду.%s" % [wg, wx, G.add_exp(wx)]
 		if G.lvl > lvl0: Snd.say("levelup")
-		msg += G.pet_win()
+		msg += G.pet_win(4)   # у рогалику звірі ростуть учетверо швидше, як і герой
 		msg += _after_win_skills()
 		var spm := G.spirit_add(wx / 4)
 		if spm != "": msg += spm
@@ -888,7 +888,7 @@ func _hub_objects() -> void:
 		if not str(oq.type) in RG_QUESTS or not Vector2i(int(oq.giver[0]), int(oq.giver[1])) in givers:
 			oq.state = "done"; G.set_quest_active(str(oq.get("target", "")), false)
 	var spots := {"stele": Vector2i(6, -2), "rgate": Vector2i(9, 0), "umarket": Vector2i(5, 2), "gold": Vector2i(2, 4),
-		"ore": Vector2i(7, 3), "herb": Vector2i(-1, 4), "hide": Vector2i(7, -4)}
+		"ore": Vector2i(7, 3), "herb": Vector2i(-1, 4), "hide": Vector2i(7, -4), "runeforge": Vector2i(3, -4), "artshop": Vector2i(9, -3)}
 	for k in spots:
 		var v: Vector2i = castle + spots[k]
 		v = Vector2i(clampi(v.x, 2, MW - 3), clampi(v.y, 2, MH - 3))
@@ -901,7 +901,7 @@ func _hub_objects() -> void:
 		match k:
 			"stele": objs[v] = {"kind": "stele"}
 			"rgate": objs[v] = {"kind": "rgate"}
-			"umarket": objs[v] = {"kind": "umarket"}
+			"umarket", "runeforge", "artshop": objs[v] = {"kind": k}
 			_: objs[v] = {"kind": "site", "r": k, "key": "rg:site:%s" % k}
 	# скрині й загони прийнятих завдань
 	for id in G.quests:
@@ -1292,6 +1292,12 @@ func _spawn_obj(v: Vector2i) -> void:
 		"umarket":
 			var mk := _scene("bld/building_market_red.gltf").instantiate() as Node3D; bview._crisp(mk); mk.scale = Vector3.ONE * 0.85; root.add_child(mk)
 			_beacon(root, Color("#ffd36b"), 6.0, "Ринок військ")
+		"runeforge":
+			var bs := _scene("bld/building_blacksmith_blue.gltf").instantiate() as Node3D; bview._crisp(bs); bs.scale = Vector3.ONE * 0.85; root.add_child(bs)
+			_glow(root, Color("#7ac8ff")); _beacon(root, Color("#7ac8ff"), 6.0, "Кузня рун")
+		"artshop":
+			var ab := _scene("bld/building_market_blue.gltf").instantiate() as Node3D; bview._crisp(ab); ab.scale = Vector3.ONE * 0.85; root.add_child(ab)
+			_beacon(root, Color("#c08aff"), 6.0, "Лавка артефактів")
 		"qpoint":
 			var tent := _scene("props/tent.gltf").instantiate() as Node3D; bview._crisp(tent); tent.scale = Vector3.ONE * 1.2; root.add_child(tent)
 			_beacon(root, Color("#ffd84a"), 6.0, "Місце призначення каравану")
@@ -1482,7 +1488,9 @@ func _tip_text(v: Vector2i) -> String:
 		"mage": return "[b]Мандрівний маг[/b]\nСувої заклинань і еліксири, скоро піде"
 		"stele": return "[b]Стела Іскор[/b]\nПостійні бонуси за Іскри із забігів"
 		"rgate": return "[b]Брама забігу[/b]\nПочати забіг на 12 поверхів"
-		"umarket": return "[b]Ринок військ[/b]\nУсі війська гри за расами"
+		"runeforge": return "[b]Кузня рун[/b]\nРуни для вдягнутих речей і переплавка"
+		"artshop": return "[b]Лавка артефактів[/b]\nУсі артефакти гри за рідкістю"
+		"umarket": return "[b]Ринок військ[/b]\nУсі війська гри за расами і звірі-компаньйони"
 		"sphinx": return "[b]Сфінкс[/b]\nЗагадка: відповідь — артефакт, помилка — бій"
 		"site":
 			var pr: Dictionary = G.prod.get(o.key, {})
@@ -1582,7 +1590,7 @@ func _dpad_step(k: String) -> bool:
 func find_path(a: Vector2i, b: Vector2i) -> Array:
 	if a == b:
 		return []
-	var goal_obj: bool = objs.has(b) and not G.done.has(objs[b].get("key", "~")) and objs[b].kind in ["foe", "castle", "portal", "bld", "fort", "harbor", "dungeon", "secret", "caravan", "gnome", "wisp", "mage", "sphinx", "site", "stele", "rgate", "umarket"]
+	var goal_obj: bool = objs.has(b) and not G.done.has(objs[b].get("key", "~")) and objs[b].kind in ["foe", "castle", "portal", "bld", "fort", "harbor", "dungeon", "secret", "caravan", "gnome", "wisp", "mage", "sphinx", "site", "stele", "rgate", "umarket", "runeforge", "artshop"]
 	var open := {a: 0}; var came := {}; var gs := {a: 0}
 	var found := false
 	while open.size() > 0:
@@ -1617,7 +1625,7 @@ func _all_reachable(st: Vector2i) -> bool:
 		var o: Dictionary = objs[v]
 		if o.get("sea", false): continue
 		var ok := reach.has(v)
-		if o.kind in ["bld", "castle", "portal", "foe", "fort", "harbor", "dungeon", "secret", "caravan", "gnome", "wisp", "mage", "sphinx", "site", "stele", "rgate", "umarket"]:
+		if o.kind in ["bld", "castle", "portal", "foe", "fort", "harbor", "dungeon", "secret", "caravan", "gnome", "wisp", "mage", "sphinx", "site", "stele", "rgate", "umarket", "runeforge", "artshop"]:
 			for i in 6: if reach.has(nbr(v, i)): ok = true
 		if not ok: return false
 	return true
@@ -1629,7 +1637,7 @@ func reach_from(st: Vector2i) -> Dictionary:
 		for i in 6:
 			var n := nbr(c, i)
 			if seen.has(n) or not passable(n): continue
-			if objs.has(n) and objs[n].kind in ["bld", "castle", "portal", "fort", "harbor", "dungeon", "secret", "caravan", "gnome", "wisp", "mage", "sphinx", "site", "stele", "rgate", "umarket"]: continue
+			if objs.has(n) and objs[n].kind in ["bld", "castle", "portal", "fort", "harbor", "dungeon", "secret", "caravan", "gnome", "wisp", "mage", "sphinx", "site", "stele", "rgate", "umarket", "runeforge", "artshop"]: continue
 			seen[n] = true; q.append(n)
 	return seen
 
@@ -1660,7 +1668,7 @@ func go_to(v: Vector2i) -> void:
 	bview.play(m, "Running_A", true)
 	for step in pth:
 		var o = objs.get(step)
-		var blocking: bool = o != null and not G.done.has(o.get("key", "~")) and o.kind in ["foe", "castle", "portal", "bld", "fort", "harbor", "dungeon", "secret", "caravan", "gnome", "wisp", "mage", "sphinx", "site", "stele", "rgate", "umarket"]
+		var blocking: bool = o != null and not G.done.has(o.get("key", "~")) and o.kind in ["foe", "castle", "portal", "bld", "fort", "harbor", "dungeon", "secret", "caravan", "gnome", "wisp", "mage", "sphinx", "site", "stele", "rgate", "umarket", "runeforge", "artshop"]
 		var dir := hex_pos(step) - hero.position
 		m.rotation.y = atan2(dir.x, dir.z)
 		if blocking:
@@ -1768,6 +1776,7 @@ func _interact(v: Vector2i) -> void:
 	if objs.has(v) and objs[v].kind == "stele": rogue_ui.emit("stele"); return
 	if objs.has(v) and objs[v].kind == "rgate": rogue_ui.emit("gate"); return
 	if objs.has(v) and objs[v].kind == "umarket": rogue_ui.emit("market"); return
+	if objs.has(v) and objs[v].kind in ["runeforge", "artshop"]: rogue_ui.emit(objs[v].kind); return
 	var o: Dictionary = objs[v]
 	match o.kind:
 		"foe":
@@ -2358,6 +2367,9 @@ func open_skills() -> void:
 	skills_pc.visible = true
 
 func panels_open() -> bool:
+	# вікна рогалика (Ринок, Стела, Брама, лавка) належать Main: поки вони відкриті, карта не забирає кнопки джойстика
+	var md: Variant = get_parent().get("dlg") if get_parent() != null else null
+	if is_instance_valid(md) and not (md as Node).is_queued_for_deletion(): return true
 	return (army_pc != null and army_pc.visible) or (skills_pc != null and skills_pc.visible) or (dlg != null and is_instance_valid(dlg))
 
 # ---------- огляд карти ----------

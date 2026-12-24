@@ -435,10 +435,12 @@ func build_comps(map) -> void:
 	for k in G.PETS:
 		var pd: Dictionary = G.PETS[k]
 		var own: bool = not G.pet.is_empty() and G.pet.t == k
-		var pb := _btn("%s — %s%s" % [G.pet_name() if own else pd.n, pd.ds, ("  (ваш, рівень %d: %d у бою%s)" % [int(G.pet.lvl), G.pet_count(), "" if int(G.pet.lvl) >= 10 else ", еволюція на 10-му"]) if own else "  · %d золота" % int(pd.price)], func():
+		var pb := _btn("%s — %s%s" % [G.pet_name() if own else pd.n, pd.ds, ("  (ваш, рівень %d: %d у бою%s)" % [int(G.pet.lvl), G.pet_count(), "" if int(G.pet.lvl) >= 10 else ", еволюція на 10-му"]) if own else ("  · у звіринці, взяти з собою" if G.pet_owned(k) else "  · %d золота" % int(pd.price))], func():
 			if own: return
-			if G.gold < int(pd.price): map._hint("Не вистачає золота."); return
-			G.gold -= int(pd.price); G.pet = {"t": k, "lvl": 1, "xp": 0}; Snd.sfx("roar"); map._hint("%s тепер з вами!" % pd.n)
+			var have_it: bool = G.pet_owned(k)   # у рогалику раніше куплений звір повертається безкоштовно
+			if not have_it and G.gold < int(pd.price): map._hint("Не вистачає золота."); return
+			if not have_it: G.gold -= int(pd.price)
+			G.pet_take(k); Snd.sfx("roar"); map._hint("%s тепер з вами!" % pd.n)
 			G.save(); map.refresh(); _rebuild(func(): build_comps(map)))
 		pb.alignment = HORIZONTAL_ALIGNMENT_LEFT; pb.add_theme_font_size_override("font_size", 15)
 		pb.icon = Db.skill_icon(pd.ic, Color("#4a3a28"), Color("#ffe9b0")); pb.add_theme_constant_override("icon_max_width", 30)
@@ -491,7 +493,7 @@ func build_comps(map) -> void:
 # ---------- кузня: 3 речі одного слоту й рідкості -> 1 рідкісніша ----------
 var _rune_sel := ""
 func build_forge(map) -> void:
-	_title("Кузня")
+	_title("Кузня рун" if G.mode == "rogue" else "Кузня")
 	var fv := _scroll(mini(600, int(get_viewport().get_visible_rect().size.y) - 200))
 	# ---- руни ----
 	var rl := Label.new(); rl.text = "Руни: зачарування вдягнутих речей"; rl.add_theme_color_override("font_color", GOLD); rl.add_theme_font_size_override("font_size", 22); fv.add_child(rl)

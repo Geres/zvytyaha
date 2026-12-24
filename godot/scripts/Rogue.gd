@@ -81,7 +81,7 @@ func has_campaign() -> bool: return FileAccess.file_exists(G.SLOTS[G.ROGUE_SLOT]
 func open_menu() -> void:
 	var d := _dlg()
 	d._title("Рогалик")
-	d._text("Окрема кампанія: одна карта з вашим замком. Там будуєте замок, наймаєте будь-які війська на Ринку, качаєте героя й загони, ставите Золоту шахту. Через [color=#c890ff]Браму забігу[/color] вирушаєте в забіг на %d поверхів, а за пройдені поверхи отримуєте [color=#ffd36b]Іскри[/color] — на Стелі за них вивчаються постійні бонуси." % FLOORS, 16)
+	d._text("Окрема кампанія: одна карта з вашим замком. Там будуєте замок, наймаєте будь-які війська і звіра-компаньйона на Ринку, качаєте героя й загони, ставите Золоту шахту. Через [color=#c890ff]Браму забігу[/color] вирушаєте в забіг на %d поверхів, а за пройдені поверхи отримуєте [color=#ffd36b]Іскри[/color] — на Стелі за них вивчаються постійні бонуси." % FLOORS, 16)
 	if has_campaign():
 		d._btn("Продовжити кампанію", func(): d.queue_free(); _continue())
 	d._btn("Нова кампанія-рогалик" if not has_campaign() else "Почати кампанію заново", func():
@@ -126,6 +126,8 @@ func on_ui(what: String) -> void:
 	match what:
 		"stele": _stele()
 		"market": _market()
+		"runeforge": map().open_forge()
+		"artshop": _artshop()
 		"gate": _gate()
 		"win", "lose": _after_battle(what)
 
@@ -148,7 +150,7 @@ func _stele() -> void:
 
 # ---------- Ринок військ: усі війська гри за расами ----------
 const RACES := [["human", "Люди"], ["dwarf", "Гноми"], ["elf", "Ельфи"], ["orc", "Орки"], ["undead", "Нежить"], ["north", "Північ"],
-	["lizard", "Ящери"], ["demon", "Демони"], ["dragon", "Дракони"], ["beast", "Звірі"], ["none", "Підземелля"]]
+	["lizard", "Ящери"], ["demon", "Демони"], ["dragon", "Дракони"], ["beast", "Звірі"], ["none", "Підземелля"], ["pets", "Компаньйони"]]
 var _mrace := "human"
 var _mfill: Callable
 var _minfo: RichTextLabel
@@ -173,6 +175,7 @@ func _market_fill() -> void:
 	_minfo.text = "Золото: [color=#ffd36b]%d[/color] · лідерство %d · загонів %d з %d" % [G.gold, G.lead_total(), G.army.size(), G.max_stacks()]
 	for c in _mtabs.get_children(): c.button_pressed = str(c.get_meta("r")) == _mrace
 	for c in _mlist.get_children(): c.queue_free()
+	if _mrace == "pets": _pets_fill(); return
 	var units := []
 	for t in Db.U:
 		var u: Dictionary = Db.U[t]
@@ -190,6 +193,39 @@ func _market_fill() -> void:
 		var hl := Label.new(); hl.text = "%s · %d" % [grp[0], (grp[1] as Array).size()]
 		hl.add_theme_font_size_override("font_size", 19); hl.add_theme_color_override("font_color", Color(grp[2])); _mlist.add_child(hl)
 		for t in grp[1]: _market_row(t)
+
+## вкладка «Компаньйони»: звір б'ється поруч, не займає лідерства й місця в армії, після бою завжди повертається
+func _pets_fill() -> void:
+	var hl := Label.new(); hl.text = "З героєм іде один звір. Лідерства не займає, росте з перемогами, на 10 рівні еволюціонує. Куплені лишаються у звіринці."
+	hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; hl.add_theme_font_size_override("font_size", 15); hl.modulate = Color(1, 1, 1, 0.75); _mlist.add_child(hl)
+	for k in G.PETS:
+		var pd: Dictionary = G.PETS[k]
+		var act: bool = not G.pet.is_empty() and G.pet.t == k
+		var own: bool = G.pet_owned(k)
+		var p: Dictionary = G.pet if act else ((G.rg.get("pets", {}) as Dictionary).get(k, {}) if own else {})
+		var lv := int(p.get("lvl", 1))
+		var evo: bool = lv >= 10 and G.PET_EVO.has(k)
+		var ut: String = str(G.PET_EVO[k][1]) if evo else str(k)
+		var u: Dictionary = Db.U[ut]
+		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); row.set_meta("t", "pet_" + str(k)); _mlist.add_child(row)
+		var ic := TextureRect.new(); ic.texture = Db.skill_icon(pd.ic, Color("#4a3a28"), Color("#ffe9b0")); ic.custom_minimum_size = Vector2(54, 54)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; row.add_child(ic)
+		var l := RichTextLabel.new(); l.bbcode_enabled = true; l.fit_content = true; l.scroll_active = false; l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.add_theme_font_size_override("normal_font_size", 15); l.add_theme_font_size_override("bold_font_size", 18)
+		l.text = "[b][color=#e8c77a]%s[/color][/b]%s\n%s\nУ бою %d · здоров'я %d, атака %d, захист %d%s" % [G.PET_EVO[k][0] if evo else pd.n,
+			"  [color=#8fe08a]рівень %d%s[/color]" % [lv, "" if lv >= 10 else " · досвід %d/%d" % [int(p.get("xp", 0)), 4 * lv]] if own else "", pd.ds,
+			int(pd.base) + int(pd.per) * (lv - 1), int(u.hp), int(u.a), int(u.d), " · пострілів %d" % int(u.shots) if int(u.get("shots", 0)) > 0 else ""]
+		row.add_child(l)
+		var b := Button.new(); b.custom_minimum_size = Vector2(150, 48)
+		b.text = "З вами" if act else ("Взяти з собою" if own else "Купити · %d" % int(pd.price))
+		b.disabled = act or (not own and G.gold < int(pd.price)); row.add_child(b)
+		b.pressed.connect(func():
+			if not G.pet_owned(k):
+				if G.gold < int(pd.price): return
+				G.gold -= int(pd.price)
+			G.pet_take(k); Snd.sfx("roar"); map()._hint("%s тепер з вами!" % G.pet_name())
+			G.save(); map().refresh(); _market_fill()
+			for c in _mtabs.get_children(): if c.button_pressed: c.grab_focus())
 
 ## купівля на Ринку; фокус лишається на тій самій кнопці — зручно з джойстика
 func _market_buy(t: String, n: int, bi: int) -> void:
@@ -216,6 +252,87 @@ func _market_row(t: String) -> void:
 			b.pressed.connect(func(): _market_buy(t, nn, 1 if nn == 1 else 2))
 		var bm := Button.new(); bm.text = "Макс (%d)" % can; bm.custom_minimum_size = Vector2(110, 40); bm.disabled = can < 1; row.add_child(bm)
 		bm.pressed.connect(func(): _market_buy(t, map().can_hire(t), 3))
+
+# ---------- Лавка артефактів: усі речі гри, вкладки за рідкістю ----------
+const ART_TABS := ["", "Звичайні", "Рідкісні", "Епічні", "Легендарні"]
+var _atier := 1
+var _asel := ""
+var _atabs: HFlowContainer
+var _alist: VBoxContainer
+var _ainfo: RichTextLabel
+var _aic: TextureRect
+var _atxt: RichTextLabel
+var _abuy: Button
+
+## ціна в лавці: у півтора раза більша за ціну продажу; трофеї босів удвічі дорожчі за легендарні речі
+func art_price(id: String) -> int:
+	return roundi(G.price_of(id) * 1.5 * (2.0 if bool(G.item(id).get("boss", false)) else 1.0) * (1.0 - 0.1 * G.skr("trade")))
+func art_owned(id: String) -> bool: return G.bag.has(id) or G.eq.values().has(id)
+
+func _artshop() -> void:
+	var d := _dlg()
+	d._title("Лавка артефактів")
+	_ainfo = d._text("", 16)
+	_atabs = HFlowContainer.new(); _atabs.add_theme_constant_override("h_separation", 6); _atabs.add_to_group("zv_tabs"); d.box.add_child(_atabs)
+	for t in [1, 2, 3, 4]:
+		var tt: int = t
+		var b := Button.new(); b.toggle_mode = true; b.custom_minimum_size = Vector2(0, 44); b.set_meta("tier", t)
+		b.text = "%s · %d" % [ART_TABS[t], Db.ITEMS.items.keys().filter(func(id): return int(G.item(id).tier) == tt).size()]
+		for c in ["font_color", "font_pressed_color", "font_hover_color", "font_focus_color", "font_hover_pressed_color"]: b.add_theme_color_override(c, Color(Db.ITEMS.rar[t].c).lightened(0.25))
+		b.pressed.connect(func(): _atier = tt; _asel = ""; _art_fill()); _atabs.add_child(b)
+	_alist = d._scroll(300)
+	# картка вибраної речі
+	var card := HBoxContainer.new(); card.add_theme_constant_override("separation", 12); card.custom_minimum_size = Vector2(0, 128); d.box.add_child(card)
+	_aic = TextureRect.new(); _aic.custom_minimum_size = Vector2(84, 84); _aic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; _aic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; card.add_child(_aic)
+	_atxt = RichTextLabel.new(); _atxt.bbcode_enabled = true; _atxt.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _atxt.add_theme_font_size_override("normal_font_size", 15); _atxt.add_theme_font_size_override("bold_font_size", 18); card.add_child(_atxt)
+	_abuy = Button.new(); _abuy.custom_minimum_size = Vector2(150, 56); _abuy.size_flags_vertical = Control.SIZE_SHRINK_CENTER; card.add_child(_abuy)
+	_abuy.pressed.connect(_art_buy)
+	_art_fill()
+	d._btn("Закрити", func(): d.queue_free())
+	await d.get_tree().process_frame
+	if is_instance_valid(_atabs): _atabs.get_child(_atier - 1).grab_focus()
+
+func _art_fill() -> void:
+	for c in _atabs.get_children(): c.button_pressed = int(c.get_meta("tier")) == _atier
+	for c in _alist.get_children(): _alist.remove_child(c); c.queue_free()
+	for s in Db.ITEMS.slots:
+		var ids: Array = Db.ITEMS.items.keys().filter(func(id): return int(G.item(id).tier) == _atier and str(G.item(id).slot) == str(s[0]))
+		if ids.is_empty(): continue
+		var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 8); _alist.add_child(row)
+		var l := Label.new(); l.text = str(s[1]); l.custom_minimum_size = Vector2(116, 0); l.add_theme_font_size_override("font_size", 16); l.add_theme_color_override("font_color", Color("#e8c77a")); row.add_child(l)
+		var fl := HFlowContainer.new(); fl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; fl.add_theme_constant_override("h_separation", 6); fl.add_theme_constant_override("v_separation", 6); row.add_child(fl)
+		for id in ids:
+			var iid: String = id
+			if _asel == "": _asel = iid
+			var b := Button.new(); b.custom_minimum_size = Vector2(66, 66); b.icon = Db.item_icon(iid); b.expand_icon = true; b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.set_meta("id", iid)
+			fl.add_child(b)
+			b.focus_entered.connect(func(): _asel = iid; _art_card())
+			b.pressed.connect(func(): _asel = iid; _art_card(); if not _abuy.disabled: _abuy.grab_focus())   # вибір, а далі «Купити»
+			if art_owned(iid):
+				b.self_modulate = Color(1, 1, 1, 0.45)
+				var ok := Label.new(); ok.text = "✓"; ok.add_theme_font_size_override("font_size", 22); ok.add_theme_color_override("font_color", Color("#7fff6a")); ok.add_theme_color_override("font_outline_color", Color.BLACK)
+				ok.add_theme_constant_override("outline_size", 5); ok.position = Vector2(44, 0); ok.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(ok)
+	_art_card()
+
+func _art_card() -> void:
+	_ainfo.text = "Золото: [color=#ffd36b]%d[/color] · куплене потрапляє в сумку героя" % G.gold
+	if _asel == "": return
+	var it: Dictionary = G.item(_asel); var pr := art_price(_asel); var own := art_owned(_asel)
+	var cur: String = str(G.eq.get(it.slot, ""))
+	_aic.texture = Db.item_icon(_asel)
+	_atxt.text = "[b][color=%s]%s[/color][/b]%s\n%s%s" % [Db.ITEMS.rar[int(it.tier)].c, it.n, "  [color=#ff9a6a]трофей боса[/color]" if bool(it.get("boss", false)) else "", G.ds_of(_asel),
+		"" if cur == "" or cur == _asel else "\n[color=#bfb39a]Замість «%s»:[/color] %s" % [G.item(cur).n, G.cmp_txt(_asel)]]
+	var su := str(G.set_of(_asel))
+	if su != "": _atxt.text += "\n" + G.set_ds(su)
+	_abuy.text = "Уже є" if own else "Купити\n%d зол." % pr
+	_abuy.disabled = own or G.gold < pr
+
+func _art_buy() -> void:
+	var id := _asel
+	if id == "" or art_owned(id) or G.gold < art_price(id): return
+	G.gold -= art_price(id); G.give_item(id); Snd.sfx("coin"); G.save(); map().refresh(); map()._hint("Куплено: %s. Річ у сумці героя." % G.item(id).n)
+	_art_fill()
+	for b in _alist.find_children("*", "Button", true, false): if str(b.get_meta("id", "")) == id: b.grab_focus(); break
 
 # ---------- Брама забігу ----------
 func _gate() -> void:

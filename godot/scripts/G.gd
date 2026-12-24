@@ -642,6 +642,19 @@ const PETS := {"wolf": {"n": "Вовк Сірко", "ds": "Швидкий зві
 	"eagle": {"n": "Сокіл Вітрило", "ds": "Літає над полем і атакує стрільців.", "base": 2, "per": 2, "price": 2000, "ic": "eagle-head"},
 	"bear": {"n": "Ведмідь Бурмило", "ds": "Могутній звір, що тримає удар.", "base": 1, "per": 1, "price": 2500, "ic": "bear-head"},
 	"porcupine": {"n": "Дикобраз Шпичак", "ds": "Стрілець: метає голки здалеку й ходить одним із перших (ініціатива 10).", "base": 3, "per": 2, "price": 2200, "ic": "arrow-cluster"}}
+## звір, якого герой уже має. У рогалику куплені звірі лишаються у звіринці (rg.pets) разом зі своїм рівнем
+func pet_owned(k: String) -> bool:
+	return (not pet.is_empty() and pet.t == k) or (mode == "rogue" and (rg.get("pets", {}) as Dictionary).has(k))
+
+## взяти звіра з собою: нового — з 1 рівня, у рогалику вже купленого — з його рівнем
+func pet_take(k: String) -> void:
+	var fresh := {"t": k, "lvl": 1, "xp": 0}
+	if mode != "rogue": pet = fresh; return
+	var ps: Dictionary = rg.get("pets", {})
+	if not pet.is_empty(): ps[pet.t] = pet.duplicate()
+	pet = (ps.get(k, fresh) as Dictionary).duplicate()
+	ps[k] = pet.duplicate(); rg["pets"] = ps
+
 func pet_count() -> int:
 	if pet.is_empty(): return 0
 	var d: Dictionary = PETS[pet.t]

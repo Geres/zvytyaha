@@ -838,6 +838,8 @@ func _build_setup() -> void:
 	if "--necrotest" in OS.get_cmdline_user_args(): _necrotest.call_deferred()
 	if "--evonew" in OS.get_cmdline_user_args(): _evonew.call_deferred()
 	if "--evomarket" in OS.get_cmdline_user_args(): _evomarket.call_deferred()
+	if "--arttest" in OS.get_cmdline_user_args(): _arttest.call_deferred()
+	if "--pettest" in OS.get_cmdline_user_args(): _pettest.call_deferred()
 	if "--allmarket" in OS.get_cmdline_user_args(): _allmarket.call_deferred()
 	if "--dragontest" in OS.get_cmdline_user_args(): _dragontest.call_deferred()
 	if "--booktest" in OS.get_cmdline_user_args(): _booktest.call_deferred()
@@ -1403,7 +1405,7 @@ func _hubwalk() -> void:
 	await get_tree().create_timer(0.5).timeout
 	rogue._new_campaign("ratybor"); await get_tree().create_timer(2.5).timeout
 	map._hide_panel()
-	for k in ["stele", "umarket", "rgate"]:
+	for k in (["runeforge", "artshop"] if "--new" in OS.get_cmdline_user_args() else ["stele", "umarket", "rgate", "runeforge", "artshop"]):
 		var tv := Vector2i(-1, -1)
 		for v in map.objs: if map.objs[v].kind == k: tv = v
 		map.go_to(tv)
@@ -1415,9 +1417,10 @@ func _hubwalk() -> void:
 		for c in get_children():
 			if c is Control and c.has_method("_title") and c.get("box") != null:
 				for l in c.box.get_children(): if l is Label: titles.append(l.text); break
-		print("HUB ", k, " at ", tv, " hero ", map.hero_pos, " dist ", map.cube_dist(map.hero_pos, tv), " dialogs ", titles)
+		printerr("HUB ", k, " at ", tv, " hero ", map.hero_pos, " dist ", map.cube_dist(map.hero_pos, tv), " dialogs ", titles)
 		await _snap("hub_" + k)
-		_close_dlgs(); await get_tree().create_timer(0.3).timeout
+		if map.dlg != null and is_instance_valid(map.dlg): map.dlg.queue_free()
+		_close_dlgs(); await get_tree().create_timer(0.3).timeout; await _snap("hubm_" + k)
 	get_tree().quit()
 
 # реліквії-комбінації й трофей боса забігу (без прогону бою)
@@ -1626,6 +1629,69 @@ func _evomarket() -> void:
 	_close_dlgs(); map.open_castle(); await get_tree().create_timer(0.5).timeout; await _snap("castle_evo")
 	var h0: int = map.have_of("archer_e1"); map.hire("archer_e1", 1); printerr("EM замок archer_e1 ", h0, "->", map.have_of("archer_e1")); map.close_castle()
 	get_tree().quit()
+
+# Лавка артефактів і Кузня рун на карті рогалика
+func _arttest() -> void:
+	await get_tree().create_timer(0.5).timeout
+	Snd.cfg.bigui = true; Snd.changed.emit()
+	rogue._new_campaign("ratybor"); await get_tree().create_timer(1.0).timeout; map._hide_panel()
+	G.gold = 10000; rogue._artshop(); await get_tree().create_timer(0.3).timeout
+	var tot := 0
+	for t in [1, 2, 3, 4]:
+		(rogue._atabs.get_child(t - 1) as Button).pressed.emit(); await get_tree().process_frame
+		var bs: Array = rogue._alist.find_children("*", "Button", true, false); tot += bs.size()
+		printerr("AR вкладка ", rogue._atabs.get_child(t - 1).text, ": речей ", bs.size(), " перша ", rogue._asel, " ціна ", rogue.art_price(rogue._asel))
+		if t == 3: await get_tree().create_timer(0.2).timeout; await _snap("art_3")
+	printerr("AR усього ", tot, " з ", Db.ITEMS.items.size(), " трофей ", rogue.art_price("rg_tr_bone"))
+	var g0: int = G.gold; var id: String = rogue._asel
+	for b in rogue._alist.find_children("*", "Button", true, false): if b.get_meta("id") == id: b.grab_focus()
+	await get_tree().process_frame
+	var fw := func(w: String): var f := get_viewport().gui_get_focus_owner(); printerr("AR ", w, " фокус ", f, " ", f.get_meta("id", "-") if f else "", " ", f.text if f is Button else "")
+	fw.call("до A"); _pjb(JOY_BUTTON_A, true); for i in 8: await get_tree().process_frame
+	fw.call("A натиснута"); _pjb(JOY_BUTTON_A, false); for i in 8: await get_tree().process_frame
+	fw.call("A відпущена")
+	printerr("AR фокус на «Купити»: ", get_viewport().gui_get_focus_owner() == rogue._abuy)
+	_pjb(JOY_BUTTON_A, true); for i in 8: await get_tree().process_frame
+	_pjb(JOY_BUTTON_A, false); for i in 8: await get_tree().process_frame
+	printerr("AR куплено ", id, " -", g0 - G.gold, " сумка ", G.bag, " кнопка: ", rogue._abuy.text)
+	await _snap("art_4")
+	_pjb(JOY_BUTTON_RIGHT_SHOULDER, true); for i in 4: await get_tree().process_frame
+	_pjb(JOY_BUTTON_RIGHT_SHOULDER, false); for i in 4: await get_tree().process_frame
+	printerr("AR R1 → вкладка ", rogue._atier, " навички не відкрились: ", map.skills_pc == null or not map.skills_pc.visible)
+	_pjb(JOY_BUTTON_B, true); for i in 4: await get_tree().process_frame
+	_pjb(JOY_BUTTON_B, false); for i in 4: await get_tree().process_frame
+	printerr("AR B закрила: ", not is_instance_valid(dlg)); _close_dlgs()
+	G.eq[G.item(id).slot] = id; G.bag.clear(); G.res = {"ore": 50, "herb": 50, "hide": 50}
+	var n0: int = G.gold; rogue.on_ui("runeforge"); await get_tree().create_timer(0.4).timeout; await _snap("runeforge")
+	for b in map.dlg.find_children("*", "Button", true, false): if b.text.begins_with("Руна Вогню"): b.pressed.emit(); break
+	await get_tree().process_frame; printerr("AR руна: ", G.ench, " золото ", n0, "->", G.gold, " ресурси ", G.res)
+	get_tree().quit()
+
+# звірі-компаньйони в рогалику: купівля, зміна, ріст, бій у Брамі, збереження
+func _pet_btn(k: String) -> Button:
+	for row in rogue._mlist.get_children():
+		if not row.is_queued_for_deletion() and str(row.get_meta("t", "")) == "pet_" + k: return row.get_child(2)
+	return null
+func _pettest() -> void:
+	await get_tree().create_timer(0.5).timeout
+	Snd.cfg.bigui = true; Snd.changed.emit()
+	rogue._new_campaign("ratybor"); await get_tree().create_timer(1.0).timeout; map._hide_panel()
+	G.gold = 4000; rogue._mrace = "pets"; rogue._market(); await get_tree().create_timer(0.3).timeout; await _snap("pets_0")
+	_pet_btn("wolf").pressed.emit(); await get_tree().process_frame
+	printerr("PT купив вовка: ", G.pet, " золото ", G.gold)
+	for i in 8: map.rogue_pending = {"gold": 1, "exp": 1}; map._rogue_done("win", G.army); _close_dlgs()
+	printerr("PT після 8 перемог: ", G.pet, " у бою ", G.pet_count())
+	await get_tree().create_timer(0.3).timeout
+	G.gold = 2300; rogue._mrace = "pets"; rogue._market(); await get_tree().process_frame
+	_pet_btn("porcupine").pressed.emit(); await get_tree().process_frame
+	printerr("PT купив дикобраза: ", G.pet, " золото ", G.gold, " ведмідь недоступний: ", _pet_btn("bear").disabled)
+	_pet_btn("wolf").pressed.emit(); await get_tree().process_frame
+	printerr("PT повернув вовка: ", G.pet, " золото ", G.gold, " звіринець ", G.rg.pets)
+	G.save(); G.pet = {}; G.load_game(G.ROGUE_SLOT); printerr("PT після завантаження: ", G.pet, " ", G.rg.pets.keys())
+	rogue._market_fill(); await get_tree().create_timer(0.3).timeout; await _snap("pets_1"); _close_dlgs()
+	map.start_battle.emit("rg:1:fight", [["orc", 20], ["goblin", 30]], "тест"); await get_tree().create_timer(1.5).timeout
+	for u in battle.units: if u.pet: printerr("PT у бою: ", u.t, " ×", u.count, " +атака ", u.b_a)
+	await _snap("pets_battle"); get_tree().quit()
 
 # Ринок: кожне військо гри є в продажу й купується справжньою кнопкою
 func _allmarket() -> void:
