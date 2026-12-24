@@ -822,6 +822,7 @@ func _build_setup() -> void:
 	if "--gobshot" in OS.get_cmdline_user_args(): _gobshot.call_deferred()
 	if "--mixtest" in OS.get_cmdline_user_args(): _mixtest.call_deferred()
 	if "--roguetest" in OS.get_cmdline_user_args(): _roguetest.call_deferred()
+	if "--hubwalk" in OS.get_cmdline_user_args(): _hubwalk.call_deferred()
 	if "--menushot" in OS.get_cmdline_user_args():
 		(func(): await get_tree().create_timer(3.0).timeout; await _snap("menu_logo"); get_tree().quit()).call_deferred()
 	if "--evoshot" in OS.get_cmdline_user_args():
@@ -1373,6 +1374,28 @@ func _roguetest() -> void:
 	G.save(); var ok := G.load_game(G.ROGUE_SLOT)
 	print("ROGUE reload ok ", ok, " mode ", G.mode, " run floor ", G.rg.get("run", {}).get("floor"), " sparks ", G.rg.get("sparks"))
 	print("ROGUE has normal save listing excludes rogue: latest ", G.latest_slot())
+	get_tree().quit()
+
+# кампанія-рогалик: герой сам іде до Стели, Ринку й Брами — чи відкриваються вікна
+func _hubwalk() -> void:
+	await get_tree().create_timer(0.5).timeout
+	rogue._new_campaign("ratybor"); await get_tree().create_timer(2.5).timeout
+	map._hide_panel()
+	for k in ["stele", "umarket", "rgate"]:
+		var tv := Vector2i(-1, -1)
+		for v in map.objs: if map.objs[v].kind == k: tv = v
+		map.go_to(tv)
+		var t := 0.0
+		while (map.busy or t < 0.5) and t < 30.0:
+			await get_tree().create_timer(0.25).timeout; t += 0.25
+		await get_tree().create_timer(0.5).timeout
+		var titles := []
+		for c in get_children():
+			if c is Control and c.has_method("_title") and c.get("box") != null:
+				for l in c.box.get_children(): if l is Label: titles.append(l.text); break
+		print("HUB ", k, " at ", tv, " hero ", map.hero_pos, " dist ", map.cube_dist(map.hero_pos, tv), " dialogs ", titles)
+		await _snap("hub_" + k)
+		_close_dlgs(); await get_tree().create_timer(0.3).timeout
 	get_tree().quit()
 
 func _close_dlgs() -> void:
