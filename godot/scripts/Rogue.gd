@@ -352,6 +352,14 @@ func _add_unit(t: String, n: int) -> String:
 			if a[0] == t: a[1] = int(a[1]) + put; found = true
 		if not found: G.army.append([t, put])
 	var extra := n - put
+	if extra > 0 and int(Db.U[t].price) <= 0:   # трофейні війська (чорні дракони) не мають ціни — зайві чекають у гарнізоні
+		var gr: Array = map().garrison()
+		var at := -1
+		for i in gr.size(): if gr[i][0] == t: at = i
+		if at >= 0: gr[at][1] = int(gr[at][1]) + extra
+		elif gr.size() < map().GAR_SLOTS: gr.append([t, extra])
+		else: return " Не вистачило лідерства на %d, а гарнізон повний." % extra
+		return " Не вистачило лідерства на %d — вони чекають у гарнізоні замку." % extra
 	if extra > 0:
 		var g := extra * int(Db.U[t].price) / 2; G.gold += g
 		return " Не вистачило лідерства на %d — за них %d золота." % [extra, g]

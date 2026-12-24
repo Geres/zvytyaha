@@ -833,6 +833,7 @@ func _build_setup() -> void:
 	if "--necrotest" in OS.get_cmdline_user_args(): _necrotest.call_deferred()
 	if "--evonew" in OS.get_cmdline_user_args(): _evonew.call_deferred()
 	if "--evomarket" in OS.get_cmdline_user_args(): _evomarket.call_deferred()
+	if "--dragontest" in OS.get_cmdline_user_args(): _dragontest.call_deferred()
 	if "--booktest" in OS.get_cmdline_user_args(): _booktest.call_deferred()
 	if "--startstress" in OS.get_cmdline_user_args(): _startstress.call_deferred()
 	for a2 in OS.get_cmdline_user_args():
@@ -1618,6 +1619,20 @@ func _evomarket() -> void:
 			printerr("EM купівля ", want, ": ", map.have_of(want), " з ", map.max_of(want), " за ", g0 - G.gold); break
 	_close_dlgs(); map.open_castle(); await get_tree().create_timer(0.5).timeout; await _snap("castle_evo")
 	var h0: int = map.have_of("archer_e1"); map.hire("archer_e1", 1); printerr("EM замок archer_e1 ", h0, "->", map.have_of("archer_e1")); map.close_castle()
+	get_tree().quit()
+
+# чорні дракони займають 400 лідерства; зайві йдуть у гарнізон
+func _dragontest() -> void:
+	await get_tree().create_timer(0.5).timeout
+	rogue._new_campaign("ratybor"); await get_tree().create_timer(1.5).timeout; map._hide_panel()
+	for l in [150, 1700]:
+		G.lead = l; G.army = [["archer", 10]]; map.garrison().clear()
+		var note: String = rogue._add_unit("dragon", 6)
+		printerr("DR лідерство ", G.lead_total(), " макс ", map.max_of("dragon"), "/", map.max_of("dragon_e3"), " армія ", G.army, " гарнізон ", map.garrison(), note)
+		map.from_garrison("dragon"); printerr("DR після «забрати»: ", G.army, " ", map.garrison())
+	G.lead = 150; G.army = [["archer", 10], ["dragon", 5]]; map.garrison().clear(); G.sk["aid"] = 3; map.last_losses = {"dragon": 40}
+	map._after_win_skills(); printerr("DR старий загін не зменшився: ", G.army)
+	G.army = [["archer", 10]]; map._after_win_skills(); printerr("DR без порожніх загонів: ", G.army)
 	get_tree().quit()
 
 # книга заклинань: кнопки джойстика, дотик, швидкі клітинки
